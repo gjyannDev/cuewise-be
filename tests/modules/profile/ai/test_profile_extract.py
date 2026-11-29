@@ -7,11 +7,10 @@ import json
 import pytest
 from google.api_core import exceptions as gx
 
-from app.core.ai.chat_fake import FakeChatModel, fake_reply
-from app.core.ai.chat_tracing import TracerHandle
-from app.core.ai.prompt_registry import prompt_registry
-from app.core.ai.prompt_store import ResolvedPrompt
-from app.core.ai.tracing import REDACTED, Tracer
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.prompts.prompts_store import ResolvedPrompt
+from app.ai.tracing.tracing_chat import TracerHandle
+from app.ai.tracing.tracing_tracer import REDACTED, Tracer
 from app.core.config import settings
 from app.modules.profile.ai.profile_extract import (
     ExtractionFailedError,
@@ -24,8 +23,9 @@ from app.modules.profile.constants.profile_constants import (
     PROFILE_TEMPERATURE,
     PROFILE_TOTAL_SECONDS,
 )
-from tests.core.ai.test_retry import Clock
-from tests.core.ai.test_tracing import FakeClient
+from tests.ai.resilience.test_retry import Clock
+from tests.ai.tracing.test_tracing import FakeClient
+from tests.fakes.fakes_chat import FakeChatModel, fake_reply
 from tests.modules.profile.profile_fixtures import RESUME_LINES, profile_json
 
 PROFILE_VERSION = prompt_registry().route("profile/profile_extract")
@@ -35,7 +35,7 @@ TEXT = "\n".join(RESUME_LINES[1:])  # the scrubbed résumé (no contact line)
 
 @pytest.fixture(autouse=True)
 def no_retry_waits(monkeypatch):
-    # Transport retries are RetryPolicy's (tests/core/ai); here one transport error ends the extraction at once.
+    # Transport retries are RetryPolicy's (tests/ai); here one transport error ends the extraction at once.
     monkeypatch.setattr(settings, "llm_max_retries", 0)
 
 

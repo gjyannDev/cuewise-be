@@ -4,11 +4,11 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.context import ContextManager
-from app.core.ai.dependencies import get_chat_model
-from app.core.ai.embedder import Embedder
-from app.core.ai.tracing import Tracer
+from app.ai.ai_dependencies import get_chat_model
+from app.ai.embeddings.embeddings_contract import Embedder
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.prompts.prompts_context import ContextManager
+from app.ai.tracing.tracing_tracer import Tracer
 from app.core.config import settings
 from app.db.session import get_db
 from app.modules.profile.dependencies.profile_dependencies import get_profile_service

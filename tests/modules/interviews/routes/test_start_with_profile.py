@@ -9,7 +9,6 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.core.ai.fake import FakeEmbedder
 from app.main import app
 from app.modules.interviews.constants.interviews_constants import (
     PROFILE_REQUIRED_MESSAGE,
@@ -24,6 +23,7 @@ from app.modules.interviews.dependencies.models.interviews_model import (
 )
 from app.modules.profile.models.profile_model import CandidateProfileRow
 from app.modules.profile.schemas.profile_schema import CandidateProfile, Project, Role
+from tests.fakes.fakes_clients import FakeEmbedder
 
 JOB = "We build Python REST APIs for payments."
 

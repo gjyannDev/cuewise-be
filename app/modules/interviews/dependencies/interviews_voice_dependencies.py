@@ -4,11 +4,11 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
-from app.core.ai.synthesizer import SpeechSynthesizer
-from app.core.ai.transcriber import Transcriber
+from app.ai.speech.speech_limits import SPEECH_LIMITER, TRANSCRIPTION_LIMITER
+from app.ai.speech.stt.stt_contract import Transcriber
+from app.ai.speech.tts.tts_contract import SpeechSynthesizer
 from app.core.errors import RateLimitedError
 from app.core.rate_limit import RateLimiter
-from app.core.speech.limits import SPEECH_LIMITER, TRANSCRIPTION_LIMITER
 from app.db.session import get_db
 from app.modules.auth.constants.auth_constants import Permission
 from app.modules.auth.dependencies.auth_dependencies import require_permissions
@@ -22,7 +22,7 @@ from ..dependencies.interviews_shared_dependencies import (
 from ..repositories.interviews_repository import InterviewsRepository
 from ..services.interviews_voice_service import VoiceService
 
-# The limiter instances are generic (core/speech); these dependencies apply them, because they need the signed-in user
+# The limiter instances are generic (ai/speech); these dependencies apply them, because they need the signed-in user
 # from auth and core never imports app.modules.
 
 

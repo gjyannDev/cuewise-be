@@ -4,13 +4,13 @@ import pytest
 from google.api_core import exceptions as gx
 from sqlalchemy import select
 
-from app.core.ai.chat_fake import fake_reply
 from app.core.config import settings
 from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_THRESHOLD,
     SUMMARY_TIME_CAP_SECONDS,
 )
 from app.modules.interviews.dependencies.models.interviews_model import InterviewSession
+from tests.fakes.fakes_chat import fake_reply
 
 LONG_JD = ("We build booking software for fitness studios in TypeScript and React, with a Python API. " * 9)[:900]
 SUMMARY = "Booking software for fitness studios: TypeScript, React, Python API."

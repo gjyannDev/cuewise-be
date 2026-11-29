@@ -4,7 +4,7 @@ import uuid
 
 from app.modules.auth.models.auth_model import User
 
-from ..ai.interviews_feedback import StoredResult
+from ..ai.calls.interviews_feedback import StoredResult
 from ..constants.interviews_constants import (
     FEEDBACK_INSUFFICIENT_MESSAGE,
     FeedbackStatus,

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.core.ai.json_reply import InvalidReplyError
+from app.ai.llm.llm_json_reply import InvalidReplyError
 from app.modules.profile.ai.profile_reply import EmptyProfileError, parse_profile_reply
 from app.modules.profile.constants.profile_constants import (
     MAX_PROJECTS,

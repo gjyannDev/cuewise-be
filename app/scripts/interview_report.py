@@ -30,12 +30,12 @@ from app.modules.interviews.dependencies.models.interviews_model import Intervie
 from app.modules.interviews.repositories.interviews_repository import (
     InterviewsRepository,
 )
-from app.modules.interviews.tooling.interviews_log import parse_log
-from app.modules.interviews.tooling.interviews_report import (
+from app.modules.interviews.tooling.reports.interviews_log import parse_log
+from app.modules.interviews.tooling.reports.interviews_report import (
     analyze_interview,
     analyze_rollup,
 )
-from app.modules.interviews.tooling.interviews_report_render import (
+from app.modules.interviews.tooling.reports.interviews_report_render import (
     render_html,
     render_text,
 )

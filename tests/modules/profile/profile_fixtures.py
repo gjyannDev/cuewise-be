@@ -3,11 +3,11 @@
 import json
 from contextlib import nullcontext
 
-from app.core.ai.chat_fake import FakeChatModel
-from app.core.ai.chat_tracing import TracerHandle
-from app.core.ai.provider import ChatMessage
-from app.core.ai.tracing import Tracer
+from app.ai.llm.llm_contract import ChatMessage
+from app.ai.tracing.tracing_chat import TracerHandle
+from app.ai.tracing.tracing_tracer import Tracer
 from tests.fake_langfuse import FakeLangfuse
+from tests.fakes.fakes_chat import FakeChatModel
 from tests.resume_files import Text, make_docx, make_pdf
 
 # A synthetic résumé (no real person). The contact line must never reach the model.

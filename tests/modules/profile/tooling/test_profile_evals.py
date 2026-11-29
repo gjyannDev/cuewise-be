@@ -4,8 +4,7 @@ the model, and a model that answers the labels exactly scores 1.0 everywhere (re
 import json
 from typing import Any
 
-from app.core.ai.chat_fake import FakeChatModel
-from app.core.ai.tracing import Tracer
+from app.ai.tracing.tracing_tracer import Tracer
 from app.modules.profile.tooling.profile_evals import (
     build_file,
     load_cases,
@@ -14,6 +13,7 @@ from app.modules.profile.tooling.profile_evals import (
 )
 from app.modules.profile.utils.profile_resume_utils import read_resume
 from tests.fake_langfuse import FakeLangfuse
+from tests.fakes.fakes_chat import FakeChatModel
 
 CASES = load_cases()
 

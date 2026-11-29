@@ -21,8 +21,8 @@ from app.modules.interviews.repositories.interviews_repository import (
 )
 from app.modules.interviews.schemas.interviews_schema import AnswerIn
 from app.modules.interviews.services.interviews_answer_service import AnswerService
-from tests.provider_chat import closed_soon
-from tests.provider_fakes import FakeStream
+from tests.fakes.fakes_provider import FakeStream
+from tests.fakes.fakes_provider_chat import closed_soon
 
 pytestmark = pytest.mark.anyio
 

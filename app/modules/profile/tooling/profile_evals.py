@@ -20,13 +20,7 @@ from typing import Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.prompt_registry import prompt_registry
-from app.core.ai.provider import LLMResult
-from app.core.ai.tracing import ExperimentRun, Tracer
-
-# The experiment helpers every eval shares; dev tooling, not app code (lifting them to core is a later refactor).
-from app.modules.interviews.tooling.interviews_eval_runs import (
+from app.ai.evals.evals_runs import (
     Score,
     final_line,
     git_commit,
@@ -37,6 +31,10 @@ from app.modules.interviews.tooling.interviews_eval_runs import (
     run_name,
     run_stamp,
 )
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.llm.llm_contract import LLMResult
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.tracing.tracing_tracer import ExperimentRun, Tracer
 
 from ..ai.profile_extract import PROFILE_ROUTE, ExtractionFailedError, extract_profile
 from ..ai.profile_reply import EmptyProfileError
@@ -176,8 +174,8 @@ def main(
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
     args = _parser().parse_args(argv)
-    from app.core.ai.factory import build_chat_model
-    from app.core.ai.tracing import build_tracer
+    from app.ai.llm.llm_factory import build_chat_model
+    from app.ai.tracing.tracing_tracer import build_tracer
     from app.core.config import settings
 
     model = args.model or settings.llm_provider_configs[0].model

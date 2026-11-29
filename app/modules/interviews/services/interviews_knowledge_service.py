@@ -11,10 +11,10 @@ import time
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
-from app.core.ai.embedder import Embedder, EmbeddingKind
-from app.core.ai.provider import LLMError
+from app.ai.embeddings.embeddings_contract import Embedder, EmbeddingKind
+from app.ai.llm.llm_contract import LLMError
 
-from ..ai.interviews_turn_log import log_embedding_call
+from ..ai.turn.interviews_turn_log import log_embedding_call
 from ..constants.interviews_constants import KNOWLEDGE_VECTOR_SIZE
 from ..repositories.interviews_knowledge_repository import KnowledgeRepository
 from ..utils.interviews_knowledge_utils import NoteChunk, embedding_text

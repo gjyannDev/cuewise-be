@@ -8,7 +8,7 @@ raises EmptyProfileError: the résumé held nothing usable, and asking again wou
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from app.core.ai.json_reply import InvalidReplyError, load_object
+from app.ai.llm.llm_json_reply import InvalidReplyError, load_object
 
 from ..constants.profile_constants import (
     DESCRIPTION_MAX_LENGTH,

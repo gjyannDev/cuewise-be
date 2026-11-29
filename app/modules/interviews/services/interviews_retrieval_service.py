@@ -21,13 +21,17 @@ from typing import NamedTuple
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.ai.embedder import Embedder, EmbeddingKind, EmbeddingSizeError
-from app.core.ai.provider import LLMError, LLMRateLimitError, LLMTimeoutError
-from app.core.ai.tracing import Step, Tracer
+from app.ai.embeddings.embeddings_contract import (
+    Embedder,
+    EmbeddingKind,
+    EmbeddingSizeError,
+)
+from app.ai.llm.llm_contract import LLMError, LLMRateLimitError, LLMTimeoutError
+from app.ai.tracing.tracing_tracer import Step, Tracer
 from app.core.logging import bind_log_context
 
-from ..ai.interviews_retrieve import nearest
-from ..ai.interviews_turn_log import log_embedding_call, log_retrieval
+from ..ai.retrieval.interviews_retrieve import nearest
+from ..ai.turn.interviews_turn_log import log_embedding_call, log_retrieval
 from ..constants.interviews_constants import (
     KNOWLEDGE_VECTOR_SIZE,
     RETRIEVAL_MIN_SIMILARITY,

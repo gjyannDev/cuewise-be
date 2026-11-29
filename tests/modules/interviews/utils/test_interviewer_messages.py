@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from app.core.ai.provider import ChatMessage
+from app.ai.llm.llm_contract import ChatMessage
 from app.modules.interviews.constants.interviews_constants import (
     InterviewType,
     JobRole,

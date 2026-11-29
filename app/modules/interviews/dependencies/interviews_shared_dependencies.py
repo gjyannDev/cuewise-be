@@ -4,17 +4,16 @@ from datetime import UTC, datetime
 
 from fastapi import Request
 
-from app.core.ai.context import ContextManager
-
 # Shared with every feature; re-exported so the interviews imports and test overrides stay the same objects.
-from app.core.ai.dependencies import (  # noqa: F401
+from app.ai.ai_dependencies import (  # noqa: F401
     get_synthesizer,
     get_tracer,
     get_transcriber,
 )
-from app.core.ai.embedder import Embedder
+from app.ai.embeddings.embeddings_contract import Embedder
+from app.ai.prompts.prompts_context import ContextManager
 
-from ..ai.interviews_context import CONTEXT_MANAGER
+from ..ai.context.interviews_context import CONTEXT_MANAGER
 
 
 def get_embedder(request: Request) -> Embedder | None:

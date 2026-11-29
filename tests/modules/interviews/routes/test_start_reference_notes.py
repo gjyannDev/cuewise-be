@@ -7,8 +7,7 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.core.ai.fake import FakeEmbedder
-from app.core.ai.provider import LLMServerError
+from app.ai.llm.llm_contract import LLMServerError
 from app.main import app
 from app.modules.interviews.constants.interviews_constants import KNOWLEDGE_VECTOR_SIZE
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
@@ -29,6 +28,7 @@ from app.modules.interviews.utils.interviews_knowledge_utils import (
 )
 from app.modules.interviews.utils.interviews_profile_utils import profile_query_text
 from app.modules.profile.schemas.profile_schema import CandidateProfile, Role
+from tests.fakes.fakes_clients import FakeEmbedder
 from tests.note_parsing import parse_note
 
 JOB = "We build Python REST APIs and need someone who designs them well."

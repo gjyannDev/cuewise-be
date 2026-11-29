@@ -11,15 +11,18 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import func, select, update
 
-from app.core.ai.context import ContextManager, Task
-from app.core.ai.provider import LLMServerError
-from app.core.ai.tracing import Tracer
+from app.ai.llm.llm_contract import LLMServerError
+from app.ai.prompts.prompts_context import ContextManager, Task
+from app.ai.tracing.tracing_tracer import Tracer
 from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.main import app
-from app.modules.interviews.ai.interviews_context import FeedbackScore, FeedbackWrite
-from app.modules.interviews.ai.interviews_feedback import WriteText
-from app.modules.interviews.ai.interviews_feedback_turn import hint_for
+from app.modules.interviews.ai.calls.interviews_feedback import WriteText
+from app.modules.interviews.ai.calls.interviews_feedback_turn import hint_for
+from app.modules.interviews.ai.context.interviews_context import (
+    FeedbackScore,
+    FeedbackWrite,
+)
 from app.modules.interviews.constants.interviews_constants import (
     CATEGORY_CRITERIA,
     FEEDBACK_INSUFFICIENT_MESSAGE,
@@ -49,7 +52,7 @@ from app.modules.interviews.dependencies.models.interviews_model import (
 from app.modules.interviews.repositories.interviews_repository import (
     InterviewsRepository,
 )
-from tests.provider_fakes import FakeProvider
+from tests.fakes.fakes_provider import FakeProvider
 
 B, T = QuestionCategory.behavioral, QuestionCategory.technical
 QUOTE = "moved the billing retries onto a queue"

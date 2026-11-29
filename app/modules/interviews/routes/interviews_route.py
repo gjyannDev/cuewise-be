@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from sse_starlette.sse import EventSourceResponse
 
+from app.ai.speech.speech_audio import TRANSCRIPTION_MAX_BYTES
 from app.core.errors import ErrorResponse
 from app.core.pagination import PageDep
-from app.core.speech.audio import TRANSCRIPTION_MAX_BYTES
 from app.modules.auth.constants.auth_constants import Permission
 from app.modules.auth.dependencies.auth_dependencies import require_permissions
 from app.modules.auth.models.auth_model import User
@@ -176,7 +176,10 @@ def get_interview(
     responses={
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
-        503: {"model": ErrorResponse, "description": "INTERVIEWER_UNAVAILABLE: the next question could not be written; nothing was saved, send the same answer again."},
+        503: {
+            "model": ErrorResponse,
+            "description": "INTERVIEWER_UNAVAILABLE: the next question could not be written; nothing was saved, send the same answer again.",
+        },
     },
 )
 def answer_question(
@@ -208,7 +211,8 @@ async def answer_question_stream(
     # The checks (and the sync DB reads) run before the stream opens, so they fail as plain JSON errors.
     ctx = await run_in_threadpool(ctrl.prepare_answer, user, session_id, data)
     return EventSourceResponse(
-        sse_frames(ctrl.stream_answer(ctx, started_at=started_at)), ping=STREAM_PING_SECONDS
+        sse_frames(ctrl.stream_answer(ctx, started_at=started_at)),
+        ping=STREAM_PING_SECONDS,
     )
 
 
@@ -230,7 +234,10 @@ def get_transcript(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(limit_feedback)],
     responses={
-        200: {"model": FeedbackOut, "description": "Already generated: the stored feedback, no new LLM call."},
+        200: {
+            "model": FeedbackOut,
+            "description": "Already generated: the stored feedback, no new LLM call.",
+        },
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
         429: {"model": ErrorResponse},
@@ -301,7 +308,10 @@ async def transcribe_answer(
 # read from the database (the request carries none). Every "not yours / not shown / not speakable / wrong route" case
 # is the same 404. The clip's Content-Type is the synthesizer's, audio/mpeg by default.
 _SPEECH_RESPONSES: dict[int | str, dict[str, Any]] = {
-    200: {"content": {"audio/mpeg": {}}, "description": "The line as one audio clip (read the Content-Type)."},
+    200: {
+        "content": {"audio/mpeg": {}},
+        "description": "The line as one audio clip (read the Content-Type).",
+    },
     404: {"model": ErrorResponse},
     429: {"model": ErrorResponse},
     503: {"model": ErrorResponse},
@@ -323,7 +333,9 @@ async def speak_question(
 ) -> Response:
     """A question or follow-up the candidate has already been shown, spoken. Works on finished interviews too
     (replays)."""
-    line = await run_in_threadpool(ctrl.prepare_question_speech, user, session_id, question_id)
+    line = await run_in_threadpool(
+        ctrl.prepare_question_speech, user, session_id, question_id
+    )
     return await ctrl.speak(user, line)
 
 
@@ -341,5 +353,7 @@ async def speak_reaction(
     ctrl: VoiceControllerDep,
 ) -> Response:
     """An interviewer reaction, spoken. A candidate answer is never spoken (404)."""
-    line = await run_in_threadpool(ctrl.prepare_reaction_speech, user, session_id, message_id)
+    line = await run_in_threadpool(
+        ctrl.prepare_reaction_speech, user, session_id, message_id
+    )
     return await ctrl.speak(user, line)

@@ -4,9 +4,9 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.core.ai.context import ContextManager, Task
+from app.ai.prompts.prompts_context import ContextManager, Task
 from app.main import app
-from app.modules.interviews.ai.interviews_context import WindowLedger
+from app.modules.interviews.ai.context.interviews_context import WindowLedger
 from app.modules.interviews.constants.interviews_constants import (
     INTERVIEWER_TASK,
     WINDOW_LEDGER,

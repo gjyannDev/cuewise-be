@@ -9,8 +9,8 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.core.ai.provider import LLMServerError
-from app.core.speech.limits import SPEECH_PER_MINUTE
+from app.ai.llm.llm_contract import LLMServerError
+from app.ai.speech.speech_limits import SPEECH_PER_MINUTE
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
     InterviewQuestion,

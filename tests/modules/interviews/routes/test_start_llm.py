@@ -4,7 +4,7 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
-from app.core.ai.provider import (
+from app.ai.llm.llm_contract import (
     LLMBadResponseError,
     LLMRequestError,
     LLMResult,

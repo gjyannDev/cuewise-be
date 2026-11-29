@@ -13,13 +13,13 @@ Testing; the profile query (0,0,1) ranks Testing first.
 
 import logging
 
-from app.core.ai.embedder import EmbeddingKind
-from app.core.ai.fake import EmbedCall, FakeEmbedder
-from app.core.ai.provider import LLMServerError
+from app.ai.embeddings.embeddings_contract import EmbeddingKind
+from app.ai.llm.llm_contract import LLMServerError
 from app.modules.interviews.constants.interviews_constants import (
     RETRIEVAL_TIME_CAP_SECONDS,
     RetrievalMode,
 )
+from tests.fakes.fakes_clients import EmbedCall, FakeEmbedder
 from tests.modules.interviews.services.test_retrieval_service import (
     QUERY,
     SESSION,

@@ -2,18 +2,18 @@
 
 Only the interview rules live here: ownership, in progress (to transcribe), "already shown" and "an interviewer line"
 (to speak), the role's keyterms and the answer cap. The generic speech checks, vendor errors and log lines are the
-speech gateway's (`app/core/speech/gateway.py`).
+speech gateway's (`app/ai/speech/speech_gateway.py`).
 """
 
 import uuid
 from dataclasses import dataclass
 from typing import Literal, NamedTuple
 
-from app.core.ai.synthesizer import SpeechSynthesizer
-from app.core.ai.transcriber import Transcriber
+from app.ai.speech import speech_gateway
+from app.ai.speech.stt.stt_contract import Transcriber
+from app.ai.speech.tts.tts_contract import SpeechSynthesizer
 from app.core.errors import NotFoundError, SessionNotInProgressError
 from app.core.logging import bind_log_context
-from app.core.speech import gateway
 from app.modules.auth.models.auth_model import User
 
 from ..constants.interviews_constants import (
@@ -76,7 +76,7 @@ class VoiceService:
         self, user: User, session_id: uuid.UUID, role: JobRole, audio: bytes, content_type: str
     ) -> str:
         """What the candidate said in `audio`. Nothing is stored: the text only becomes an answer if they send it."""
-        return await gateway.transcribe(
+        return await speech_gateway.transcribe(
             self.transcriber,
             audio,
             content_type=content_type,
@@ -111,7 +111,7 @@ class VoiceService:
 
     async def speak(self, user: User, line: SpeakableLine) -> SpokenLine:
         """The prepared line as one audio clip."""
-        result = await gateway.synthesize(
+        result = await speech_gateway.synthesize(
             self.synthesizer,
             line.text,
             log_fields=(("id", line.line_id), ("kind", line.kind)),

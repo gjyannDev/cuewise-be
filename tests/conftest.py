@@ -32,8 +32,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from app.core.ai.chat_fake import FakeChatModel
-from app.core.ai.dependencies import get_chat_model
+from app.ai.ai_dependencies import get_chat_model
 from app.core.config import settings
 from app.core.errors import ConflictError, TokenExpiredError
 from app.core.logging import RECORD_KEYS, setup_logging
@@ -44,6 +43,7 @@ from app.db.session import Base, get_db
 from app.main import app
 from app.modules.auth.constants.auth_constants import Role
 from app.modules.auth.models.auth_model import User
+from tests.fakes.fakes_chat import FakeChatModel
 
 test_router = APIRouter(prefix="/_test")
 

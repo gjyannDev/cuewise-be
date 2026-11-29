@@ -14,9 +14,9 @@ from typing import NamedTuple
 
 import anyio
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.context import ContextManager
-from app.core.ai.tracing import Tracer
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.prompts.prompts_context import ContextManager
+from app.ai.tracing.tracing_tracer import Tracer
 from app.core.errors import (
     InterviewerUnavailableError,
     QuestionNotCurrentError,
@@ -26,11 +26,11 @@ from app.core.logging import bind_log_context, get_logger
 from app.modules.auth.models.auth_model import User
 from app.modules.profile.services.profile_service import ProfileService
 
-from ..ai.interviews_context import CONTEXT_MANAGER, InterviewerInputs
-from ..ai.interviews_turn import Interviewer
-from ..ai.interviews_turn_log import log_stream_summary, log_turn_summary
-from ..ai.interviews_turn_rows import interviewer_inputs, llm_question
-from ..ai.interviews_turn_types import (
+from ..ai.context.interviews_context import CONTEXT_MANAGER, InterviewerInputs
+from ..ai.turn.interviews_turn import Interviewer
+from ..ai.turn.interviews_turn_log import log_stream_summary, log_turn_summary
+from ..ai.turn.interviews_turn_rows import interviewer_inputs, llm_question
+from ..ai.turn.interviews_turn_types import (
     ActionKnown,
     Delta,
     InterviewerFailedError,
@@ -147,7 +147,7 @@ class AnswerService:
         self.profiles = profiles
         # Langfuse traces (one per request that can call the LLM); a disabled tracer costs nothing.
         self.tracer = tracer or Tracer(None)
-        # Decide, limits, write: one answer turn of the LLM interviewer (ai/interviews_turn.py).
+        # Decide, limits, write: one answer turn of the LLM interviewer (ai/turn/interviews_turn.py).
         self.interviewer = Interviewer(
             chat_model, context, max_tokens=llm_max_tokens, budget_seconds=llm_budget_seconds, clock=clock
         )

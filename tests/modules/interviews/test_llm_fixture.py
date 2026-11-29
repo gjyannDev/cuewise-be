@@ -5,7 +5,7 @@ import anyio
 import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from app.core.ai.provider import LLMResult, LLMTimeoutError
+from app.ai.llm.llm_contract import LLMResult, LLMTimeoutError
 from tests.modules.interviews.conftest import (
     _DECISION_MARKER,
     _SCORE_MARKER,

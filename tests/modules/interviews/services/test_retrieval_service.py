@@ -12,9 +12,8 @@ import uuid
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from app.core.ai.embedder import EmbeddingKind
-from app.core.ai.fake import FakeEmbedder
-from app.core.ai.provider import LLMRateLimitError, LLMServerError, LLMTimeoutError
+from app.ai.embeddings.embeddings_contract import EmbeddingKind
+from app.ai.llm.llm_contract import LLMRateLimitError, LLMServerError, LLMTimeoutError
 from app.modules.interviews.constants.interviews_constants import (
     GENERAL_ROLE,
     KNOWLEDGE_DIR,
@@ -32,6 +31,7 @@ from app.modules.interviews.services.interviews_retrieval_service import (
 from app.modules.interviews.utils.interviews_knowledge_utils import (
     embedding_text,
 )
+from tests.fakes.fakes_clients import FakeEmbedder
 from tests.note_parsing import load_corpus, parse_note
 
 SESSION = uuid.UUID("01900000-0000-7000-8000-0000000000aa")

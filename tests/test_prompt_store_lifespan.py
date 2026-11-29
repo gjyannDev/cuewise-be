@@ -8,17 +8,17 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from app import main
-from app.core.ai.context import ContextManager
-from app.core.ai.prompt_registry import prompt_registry
-from app.core.ai.prompt_store import PromptStore
-from app.core.ai.tracing import Tracer
+from app.ai.prompts.prompts_context import ContextManager
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.prompts.prompts_store import PromptStore
+from app.ai.tracing.tracing_tracer import Tracer
 from app.core.config import settings
-from app.modules.interviews.ai.interviews_context import CONTEXT_MANAGER
+from app.modules.interviews.ai.context.interviews_context import CONTEXT_MANAGER
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
     get_context_manager,
 )
-from tests.core.ai.test_prompt_store import LangfusePrompt
-from tests.core.ai.test_tracing import FakeClient
+from tests.ai.prompts.test_prompt_store import LangfusePrompt
+from tests.ai.tracing.test_tracing import FakeClient
 
 
 def test_the_lifespan_builds_the_store_and_a_context_manager_that_uses_it():

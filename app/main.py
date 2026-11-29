@@ -4,21 +4,18 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from app.core.ai.factory import (
-    build_chat_model,
-    build_embedder,
-    build_synthesizer,
-    build_transcriber,
-)
-from app.core.ai.prompt_registry import prompt_registry
-from app.core.ai.prompt_store import build_prompt_store
-from app.core.ai.tracing import build_tracer
+from app.ai.embeddings.embeddings_factory import build_embedder
+from app.ai.llm.llm_factory import build_chat_model
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.prompts.prompts_store import build_prompt_store
+from app.ai.speech.speech_factory import build_synthesizer, build_transcriber
+from app.ai.tracing.tracing_tracer import build_tracer
 from app.core.config import settings
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import setup_logging
 from app.core.middleware import RequestContextMiddleware
 from app.modules.auth.routes.auth_route import router as auth_router
-from app.modules.interviews.ai.interviews_context import build_context_manager
+from app.modules.interviews.ai.context.interviews_context import build_context_manager
 from app.modules.interviews.routes.interviews_route import router as interviews_router
 from app.modules.interviews.utils.interviews_prompt_utils import check_prompts
 from app.modules.profile.routes.profile_route import router as profile_router

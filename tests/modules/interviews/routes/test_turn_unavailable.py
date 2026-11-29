@@ -7,14 +7,14 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
-from app.core.ai.provider import LLMRequestError, LLMServerError
+from app.ai.llm.llm_contract import LLMRequestError, LLMServerError
 from app.core.config import settings
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
     InterviewQuestion,
     InterviewSession,
 )
-from tests.provider_fakes import FakeStream
+from tests.fakes.fakes_provider import FakeStream
 
 SERVER_DOWN = [LLMServerError("503 secret-vendor-host")] * (1 + settings.llm_max_retries)
 

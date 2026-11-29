@@ -6,9 +6,9 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.dependencies import get_chat_model, get_prompt_store
-from app.core.ai.prompt_store import PromptStore
+from app.ai.ai_dependencies import get_chat_model, get_prompt_store
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.prompts.prompts_store import PromptStore
 from app.core.config import settings
 from app.core.errors import RateLimitedError
 from app.core.rate_limit import RateLimiter

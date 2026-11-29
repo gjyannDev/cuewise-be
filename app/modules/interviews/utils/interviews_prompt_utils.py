@@ -9,7 +9,7 @@ before the first request instead of failing mid-interview. `app/main.py` runs it
 
 from collections.abc import Callable, Mapping
 
-from app.core.ai.prompt_registry import PromptRegistry, prompt_registry
+from app.ai.prompts.prompts_registry import PromptRegistry, prompt_registry
 
 from ..constants.interviews_constants import InterviewType, JobRole, Level
 from .interviews_utils import (

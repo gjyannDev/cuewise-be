@@ -6,7 +6,7 @@ import shutil
 
 import pytest
 
-from app.core.ai.prompt_registry import PROMPTS_DIR, load_registry, text_sha256
+from app.ai.prompts.prompts_registry import PROMPTS_DIR, load_registry, text_sha256
 from app.modules.interviews.utils.interviews_prompt_utils import (
     PromptCheckError,
     check_prompts,

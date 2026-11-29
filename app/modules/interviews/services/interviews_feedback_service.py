@@ -1,7 +1,7 @@
 """End-of-interview feedback: ownership, the claim, the two LLM steps, and what is stored and returned.
 
-Database work and orchestration only: the contract is in ai/interviews_feedback.py, the LLM calls in
-ai/interviews_feedback_turn.py, the response in controllers/interviews_feedback_controller.py. No transaction stays
+Database work and orchestration only: the contract is in ai/calls/interviews_feedback.py, the LLM calls in
+ai/calls/interviews_feedback_turn.py, the response in controllers/interviews_feedback_controller.py. No transaction stays
 open during an LLM call (the read is released first and every write commits at once), and every write after the claim
 lands only while this request still holds the claim.
 """
@@ -11,10 +11,10 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any, NamedTuple
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.context import ContextManager
-from app.core.ai.provider import LLMResult
-from app.core.ai.tracing import Tracer
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.llm.llm_contract import LLMResult
+from app.ai.prompts.prompts_context import ContextManager
+from app.ai.tracing.tracing_tracer import Tracer
 from app.core.errors import (
     FeedbackFailedError,
     FeedbackInProgressError,
@@ -24,8 +24,7 @@ from app.core.errors import (
 from app.core.logging import bind_log_context
 from app.modules.auth.models.auth_model import User
 
-from ..ai.interviews_context import FeedbackScoreInputs, FeedbackWriteInputs
-from ..ai.interviews_feedback import (
+from ..ai.calls.interviews_feedback import (
     FeedbackThread,
     StoredResult,
     assess_evidence,
@@ -34,11 +33,12 @@ from ..ai.interviews_feedback import (
     stored_scores,
     template_text,
 )
-from ..ai.interviews_feedback_turn import (
+from ..ai.calls.interviews_feedback_turn import (
     CallUsage,
     FeedbackGenerator,
     log_feedback_summary,
 )
+from ..ai.context.interviews_context import FeedbackScoreInputs, FeedbackWriteInputs
 from ..constants.interviews_constants import (
     FEEDBACK_RUBRIC_VERSION,
     FeedbackStatus,

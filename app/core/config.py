@@ -11,7 +11,7 @@ from pydantic import (
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Vendors the app knows, each with an `LLM_<NAME>_API_KEY / _MODEL` block below. Adding one = its name here, its two
-# fields, and a chat-model builder in `core/ai/factory.py`.
+# fields, and a chat-model builder in `ai/llm/llm_factory.py`.
 LLM_VENDORS = ("google",)
 _VENDOR_FIELDS = ("api_key", "model")
 # Per vendor, the chat-model settings LangChain doesn't unify across vendors (reasoning/thinking), each read from
@@ -33,7 +33,7 @@ class ProviderConfig(BaseModel):
     model: str
 
 
-# Aura output encodings the app can serve (each maps to a media type in `core/ai/deepgram.py`).
+# Aura output encodings the app can serve (each maps to a media type in `ai/speech/tts/tts_deepgram.py`).
 SpeechEncoding = Literal["mp3", "opus", "aac", "flac", "linear16"]
 
 

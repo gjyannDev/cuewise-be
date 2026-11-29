@@ -14,11 +14,16 @@ import re
 from collections.abc import Callable
 from typing import NamedTuple
 
-from app.core.ai.chat import ChatModel, complete_structured
-from app.core.ai.prompt_store import PromptStore, repo_prompt_store
-from app.core.ai.prompts import MESSAGES, langchain_message, prompt_template
-from app.core.ai.provider import ChatMessage, LLMBadResponseError, LLMError, LLMResult
-from app.core.ai.tracing import REDACT_LABEL
+from app.ai.llm.llm_chat import ChatModel, complete_structured
+from app.ai.llm.llm_contract import (
+    ChatMessage,
+    LLMBadResponseError,
+    LLMError,
+    LLMResult,
+)
+from app.ai.prompts.prompts_store import PromptStore, repo_prompt_store
+from app.ai.prompts.prompts_template import MESSAGES, langchain_message, prompt_template
+from app.ai.tracing.tracing_tracer import REDACT_LABEL
 
 from ..constants.profile_constants import (
     PROFILE_INPUT_MAX_CHARS,

@@ -2,15 +2,15 @@ import uuid
 
 import pytest
 
-from app.core.ai.provider import (
+from app.ai.llm.llm_contract import (
     LLMBadResponseError,
     LLMRateLimitError,
     LLMRequestError,
     LLMServerError,
     LLMTimeoutError,
 )
-from app.core.ai.transcriber import TranscriptionResult
-from app.core.speech.audio import TRANSCRIPTION_MAX_BYTES
+from app.ai.speech.speech_audio import TRANSCRIPTION_MAX_BYTES
+from app.ai.speech.stt.stt_contract import TranscriptionResult
 from app.modules.interviews.constants.interviews_constants import (
     ROLE_KEYTERMS,
     JobRole,

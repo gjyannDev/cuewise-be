@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from app.core.ai.provider import LLMResult, LLMTimeoutError
+from app.ai.llm.llm_contract import LLMResult, LLMTimeoutError
 from app.core.config import settings
 from app.modules.interviews.constants.interviews_constants import (
     DECIDE_MAX_SECONDS,

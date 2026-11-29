@@ -17,8 +17,8 @@ import time
 import pytest
 from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 
-from app.core.ai.chat_errors import to_llm_error
-from app.core.ai.factory import build_chat_model
+from app.ai.llm.llm_errors import to_llm_error
+from app.ai.llm.llm_factory import build_chat_model
 from app.core.config import settings
 
 pytestmark = pytest.mark.skipif(

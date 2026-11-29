@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.ai.dependencies import get_chat_model
+from app.ai.ai_dependencies import get_chat_model
 from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.main import app
@@ -11,7 +11,7 @@ from tests.modules.profile.profile_fixtures import ProfileLLM
 
 @pytest.fixture
 def profile_llm(monkeypatch):
-    # Transport retries are RetryPolicy's (tests/core/ai): here a scripted error must end the extraction at once,
+    # Transport retries are RetryPolicy's (tests/ai): here a scripted error must end the extraction at once,
     # not be retried into the fake's default (valid) reply.
     monkeypatch.setattr(settings, "llm_max_retries", 0)
     handle = ProfileLLM()

@@ -26,6 +26,15 @@ Request flow: **route → controller → service → repository**. Each layer li
 ```
 app/
   core/        # cross-cutting: config, errors, exception_handlers, logging, middleware, security (passwords), tokens (JWT)
+  ai/          # shared AI package, one folder per capability; imports app/core only, never app/modules
+    llm/         #   chat model contract, factory, chain, streaming, errors, JSON reply parsing
+    prompts/     #   prompt registry, store, Langfuse sync, templates, context manager
+    tracing/     #   tracer and chat tracing
+    embeddings/  #   embedder contract, Google embedder, factory
+    speech/      #   gateway, audio checks, factory; stt/ and tts/ hold one file per vendor
+    resilience/  #   retries and backoff
+    evals/       #   offline eval helpers shared by every feature's tooling
+    ai_dependencies.py
   db/          # engine/session, base models
   modules/
     <feature>/                                   # e.g. auth/, users/, interviews/
@@ -40,13 +49,16 @@ app/
       (models/ dependencies/ constants/ as needed; interviews also has ai/, tooling/, data/, prompts/, templates/)
   main.py      # app factory, middleware, router registration
 tests/modules/<feature>/   # mirrors the layer folders of app/modules/<feature>
+tests/ai/                  # mirrors the subfolders of app/ai
+tests/fakes/               # test doubles (fake chat model, fake clients); no app/ file imports them
 ```
 
 Rules:
-- **File naming:** every file in a feature module is prefixed with the module folder name and an underscore, also inside the layer folders (`auth/services/auth_service.py`, `users/routes/users_route.py`), so open tabs and tracebacks are unambiguous. Use `_`, never `.` (`auth.controller.py` is not importable in Python).
+- **File naming:** every file in a feature module is prefixed with the module folder name and an underscore, also inside the layer folders (`auth/services/auth_service.py`, `users/routes/users_route.py`), so open tabs and tracebacks are unambiguous. Use `_`, never `.` (`auth.controller.py` is not importable in Python). Inside a feature module's subfolders the **feature** name stays the prefix (`interviews/ai/turn/interviews_turn.py`). Inside `app/ai/` the prefix is the **immediate folder** name (`app/ai/llm/llm_chat.py`, `app/ai/speech/tts/tts_deepgram.py`).
 - Every feature module **always** has `routes/`, `controllers/`, `services/`, `repositories/`, `schemas/` and `utils/`. Layer folders have an empty `__init__.py` (no re-exports); folders with no file are not created.
 - Layers only call downward: route → controller → service → repository. Never skip a layer or import upward. Enforced by `tests/test_layers.py`.
-- Shared, feature-agnostic helpers go in `app/core/`, not duplicated across modules.
+- Shared, feature-agnostic helpers go in `app/core/`, not duplicated across modules. Shared AI code goes in `app/ai/`.
+- Import directions (enforced by `tests/test_layers.py`): `app/ai` imports `app/core` and never `app/modules`; `app/core` never imports `app/ai`; a feature never imports another feature's `tooling/`.
 - Features don't import each other's repositories; go through the other feature's service.
 
 ## Code Principles
@@ -84,15 +96,15 @@ Rules:
 - Migrations: `uv run alembic revision --autogenerate -m "<msg>"` then `uv run alembic upgrade head` (always review the generated migration)
 
 ## AI Engineering Guidelines
-- **Provider abstraction (LangChain)**: the project is migrating from the hand-built `LLMProvider` to LangChain (`docs/ai-engineering-upgrade-path.md`, U3). LangChain's `BaseChatModel` / `Embeddings` are the model abstraction, built from config by the factory in `core/ai/` (never hardcoded model names). LangChain may only be imported in `app/core/ai/` and the feature `ai/` folders; routes, controllers, services and repositories never import LangChain or a vendor SDK; services call the feature's `ai/` functions. Vendor exceptions are mapped to the `LLMError` types in `core/ai/` before they leave it. Don't use LangChain vector stores (`PGVector` / `PGVectorStore`) for the DB; SQL stays in repositories, and LangChain retrievers in a feature's `ai/` folder get the repository's search functions from the service instead of importing the repository. Until U3 is done, tasks not yet migrated still use `LLMProvider`; don't mix both in one task.
+- **Provider abstraction (LangChain)**: the project is migrating from the hand-built `LLMProvider` to LangChain (`docs/ai-engineering-upgrade-path.md`, U3). LangChain's `BaseChatModel` / `Embeddings` are the model abstraction, built from config by the factories in `app/ai/` (never hardcoded model names). LangChain may only be imported in `app/ai/` and the feature `ai/` folders (any depth); routes, controllers, services and repositories never import LangChain or a vendor SDK; services call the feature's `ai/` functions. Vendor exceptions are mapped to the `LLMError` types in `app/ai/llm/` before they leave it. Don't use LangChain vector stores (`PGVector` / `PGVectorStore`) for the DB; SQL stays in repositories, and LangChain retrievers in a feature's `ai/` folder get the repository's search functions from the service instead of importing the repository. Until U3 is done, tasks not yet migrated still use `LLMProvider`; don't mix both in one task.
 - **Prompts are data, not inline strings**: keep them in dedicated, versioned files/modules; no prompt text scattered through business logic.
 - **Structured outputs**: validate all LLM output with Pydantic schemas; handle malformed/empty responses with retries and a safe fallback.
 - **Cost & reliability**: set timeouts, retries with backoff, max tokens, and log token usage/latency per call. Never block the event loop; use async clients.
 - **Prompt-injection safety**: treat user text (answers, resumes, job descriptions) as untrusted; separate instructions from user content, never let it alter system behavior, and never put secrets in prompts.
 - **Privacy**: interview answers/resumes are personal data; don't log raw content, and minimize what is sent to providers.
 - **Evaluation**: add a small eval set (sample inputs + expected qualities) for each AI feature so prompt/model changes can be compared, not guessed.
-- **Compare AI changes against the baseline**: after changing a prompt, model/provider config, `core/ai/`, a feature `ai/` folder, retrieval or ingestion, run the eval task(s) that cover it (same model, at least 2 repeats) and compare the run with `docs/evals/baselines.md` through Langfuse. A difference within the noise margin is no change; a drop beyond it is a regression to fix before moving on. When a change that moves a score is kept on purpose, record its run as the new baseline row. Write each comparison to its own file, `docs/evals/<slice>-<change>-vs-baseline.md` (e.g. `u2-tenacity-vs-baseline.md`): per eval, the Langfuse run names (not the raw data), the score of each repeat, the baseline, the noise margin and the verdict; the feature's `learnings.md` links to it. Skip this for non-AI changes.
-- **Tests**: mock the LLM in unit tests (deterministic); keep real-model calls in separate, opt-in tests.
+- **Compare AI changes against the baseline**: after changing a prompt, model/provider config, `app/ai/`, a feature `ai/` folder, retrieval or ingestion, run the eval task(s) that cover it (same model, at least 2 repeats) and compare the run with `docs/evals/baselines.md` through Langfuse. A difference within the noise margin is no change; a drop beyond it is a regression to fix before moving on. When a change that moves a score is kept on purpose, record its run as the new baseline row. Write each comparison to its own file, `docs/evals/<slice>-<change>-vs-baseline.md` (e.g. `u2-tenacity-vs-baseline.md`): per eval, the Langfuse run names (not the raw data), the score of each repeat, the baseline, the noise margin and the verdict; the feature's `learnings.md` links to it. Skip this for non-AI changes.
+- **Tests**: mock the LLM in unit tests (deterministic; the doubles live in `tests/fakes/`); keep real-model calls in separate, opt-in tests.
 - **RAG** (when added): keep ingestion, chunking, embedding, retrieval, and generation as separate, individually testable steps.
 - **Teach as you build**: when adding an AI concept, briefly explain what it is and why it was chosen over alternatives.
 

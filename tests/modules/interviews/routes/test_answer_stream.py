@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app.main import app
-from app.modules.interviews.ai.interviews_turn import Interviewer
+from app.modules.interviews.ai.turn.interviews_turn import Interviewer
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
     InterviewQuestion,
@@ -22,7 +22,7 @@ from app.modules.interviews.repositories.interviews_repository import (
 )
 from app.modules.interviews.routes import interviews_route
 from app.modules.interviews.schemas.interviews_schema import AnswerOut
-from tests.provider_fakes import FakeStream
+from tests.fakes.fakes_provider import FakeStream
 
 STREAM_PATH = "/api/v1/interviews/{session_id}/messages/stream"
 TERMINAL = {"done", "error"}

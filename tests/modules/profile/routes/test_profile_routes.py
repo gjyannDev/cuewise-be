@@ -5,9 +5,9 @@ import logging
 
 import pytest
 
-from app.core.ai.prompt_registry import prompt_registry
-from app.core.ai.provider import LLMServerError, LLMTimeoutError
-from app.core.ai.tracing import REDACTED
+from app.ai.llm.llm_contract import LLMServerError, LLMTimeoutError
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.tracing.tracing_tracer import REDACTED
 from app.modules.profile.constants.profile_constants import (
     PROFILE_INPUT_MAX_CHARS,
     RESUME_MAX_BYTES,

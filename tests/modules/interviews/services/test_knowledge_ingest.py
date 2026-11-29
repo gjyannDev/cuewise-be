@@ -5,9 +5,8 @@ import logging
 import pytest
 from sqlalchemy import select
 
-from app.core.ai.embedder import EmbeddingKind
-from app.core.ai.fake import FakeEmbedder
-from app.core.ai.provider import LLMServerError
+from app.ai.embeddings.embeddings_contract import EmbeddingKind
+from app.ai.llm.llm_contract import LLMServerError
 from app.modules.interviews.constants.interviews_constants import KNOWLEDGE_VECTOR_SIZE
 from app.modules.interviews.dependencies.models.interviews_knowledge_model import (
     InterviewSessionChunk,
@@ -25,6 +24,7 @@ from app.modules.interviews.services.interviews_knowledge_service import (
 from app.modules.interviews.utils.interviews_knowledge_utils import (
     NoteChunk,
 )
+from tests.fakes.fakes_clients import FakeEmbedder
 from tests.note_parsing import parse_note
 
 HEADER = "---\nroles: backend, general\nlevels: mid\nsource: user\n---\n"

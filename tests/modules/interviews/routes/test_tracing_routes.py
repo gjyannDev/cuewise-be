@@ -7,7 +7,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from app.core.ai.tracing import Tracer
+from app.ai.tracing.tracing_tracer import Tracer
 from app.main import app
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
     get_tracer,
@@ -23,7 +23,7 @@ class RecordingClient:
         self.traces.append(kwargs)
         yield
 
-    def start_observation(self, **kwargs):  # pragma: no cover - generations are covered in tests/core/ai
+    def start_observation(self, **kwargs):  # pragma: no cover - generations are covered in tests/ai
         raise AssertionError("route tests do not wrap the provider")
 
 

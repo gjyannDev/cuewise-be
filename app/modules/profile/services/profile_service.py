@@ -12,9 +12,9 @@ from datetime import datetime
 
 from pydantic import ValidationError
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.prompt_store import PromptStore
-from app.core.ai.provider import LLMResult
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.llm.llm_contract import LLMResult
+from app.ai.prompts.prompts_store import PromptStore
 from app.core.errors import (
     ProfileExtractionFailedError,
     ProfileNotFoundError,

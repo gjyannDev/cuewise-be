@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from pydantic import ValidationError
 
-from app.core.ai.provider import ChatMessage
+from app.ai.llm.llm_contract import ChatMessage
 
 from ..constants.interviews_constants import (
     CATEGORY_CRITERIA,

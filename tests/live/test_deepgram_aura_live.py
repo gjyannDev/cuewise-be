@@ -10,8 +10,8 @@ import os
 
 import pytest
 
-from app.core.ai.deepgram import SPEAK_CONTENT_TYPES
-from app.core.ai.factory import build_synthesizer
+from app.ai.speech.speech_factory import build_synthesizer
+from app.ai.speech.tts.tts_deepgram import SPEAK_CONTENT_TYPES
 from app.core.config import settings
 from app.modules.interviews.constants.interviews_constants import REACTION_POOLS
 

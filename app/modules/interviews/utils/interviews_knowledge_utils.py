@@ -52,7 +52,7 @@ _INSTRUCTION_LIKE = re.compile(
 )
 
 
-# Cuts a note body into {`##` heading: text}; the real one is `ai/interviews_split.py` (LangChain, so not imported here).
+# Cuts a note body into {`##` heading: text}; the real one is `ai/retrieval/interviews_split.py` (LangChain, so not imported here).
 SectionSplitter = Callable[[str], dict[str, str]]
 
 

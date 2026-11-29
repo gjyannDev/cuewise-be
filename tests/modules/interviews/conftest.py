@@ -9,12 +9,10 @@ from langchain_core.outputs import ChatResult
 from pydantic import PrivateAttr
 from sqlalchemy import delete
 
-from app.core.ai.chat_fake import FakeChatModel
-from app.core.ai.dependencies import get_chat_model
-from app.core.ai.fake import FakeSynthesizer, FakeTranscriber
-from app.core.ai.prompt_registry import prompt_registry
+from app.ai.ai_dependencies import get_chat_model
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.speech.speech_limits import SPEECH_PER_MINUTE, TRANSCRIPTIONS_PER_MINUTE
 from app.core.rate_limit import RateLimiter
-from app.core.speech.limits import SPEECH_PER_MINUTE, TRANSCRIPTIONS_PER_MINUTE
 from app.main import app
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
     get_clock,
@@ -25,12 +23,14 @@ from app.modules.interviews.dependencies.interviews_voice_dependencies import (
     get_speech_limiter,
     get_transcription_limiter,
 )
+from tests.fakes.fakes_chat import FakeChatModel
+from tests.fakes.fakes_clients import FakeSynthesizer, FakeTranscriber
 
 PROFILE_VERSION = prompt_registry().route("profile/profile_extract")
 from app.modules.profile.models.profile_model import CandidateProfileRow
 from app.modules.profile.schemas.profile_schema import CandidateProfile
-from tests.provider_chat import ProviderChatModel
-from tests.provider_fakes import FakeProvider
+from tests.fakes.fakes_provider import FakeProvider
+from tests.fakes.fakes_provider_chat import ProviderChatModel
 
 
 @pytest.fixture
@@ -179,7 +179,7 @@ def llm():
     with `llm.script_summary(...)` (text, `fake_reply(...)` or an exception); unscripted, it replies "Fake reply.".
 
     Every call runs on the LangChain chat model (U3b1). The app gets `llm.chat`, which routes each call by its system
-    prompt to the scripted fakes above (`tests/provider_chat.py`), so the scripts, `llm.<name>.calls`, `.budgets`,
+    prompt to the scripted fakes above (`tests/fakes/fakes_provider_chat.py`), so the scripts, `llm.<name>.calls`, `.budgets`,
     `.cancelled` and `on_call` keep working.
     """
     counter = iter(range(1, 1000))

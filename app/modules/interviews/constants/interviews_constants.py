@@ -186,7 +186,7 @@ WRITE_RESERVE_SECONDS = MIN_SECONDS_FOR_WRITE
 # Comment lines sent while a stream is idle, so proxies with idle timeouts keep the connection open.
 STREAM_PING_SECONDS = 15
 
-# Voice answers: the audio rules and the transcription limit live in `app/core/speech` (shared by every speech feature).
+# Voice answers: the audio rules and the transcription limit live in `app/ai/speech` (shared by every speech feature).
 # Feedback generation spends two LLM calls (the first reads the whole interview); a retry is only needed after a failure.
 FEEDBACKS_PER_MINUTE = 3
 
@@ -434,9 +434,9 @@ ROLE_KEYTERMS: dict[JobRole, tuple[str, ...]] = {
 
 # The interviews module root: templates/ and data/ live there, next to the layer folders.
 MODULE_DIR = Path(__file__).resolve().parents[1]
-# Prompt text, versions and which task sends which: app/prompts/prompt_registry.json (read through app/core/ai/prompt_registry.py).
+# Prompt text, versions and which task sends which: app/prompts/prompt_registry.json (read through app/ai/prompts/prompts_registry.py).
 
-# --- Context management: what each LLM call sends (see app/core/ai/context.py) ---
+# --- Context management: what each LLM call sends (see app/ai/prompts/prompts_context.py) ---
 INTERVIEWER_TASK = "interviewer_turn"
 SUMMARY_TASK = "job_description_summary"
 FULL_HISTORY = "full_history"

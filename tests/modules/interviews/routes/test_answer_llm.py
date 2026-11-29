@@ -5,7 +5,7 @@ from itertools import pairwise
 
 from sqlalchemy import func, select
 
-from app.core.ai.provider import LLMResult
+from app.ai.llm.llm_contract import LLMResult
 from app.modules.interviews.constants.interviews_constants import (
     CLOSING_REACTIONS,
     REACTION_POOLS,

@@ -2,8 +2,8 @@
 
 from collections.abc import Mapping
 
-from app.core.ai.prompt_registry import prompt_registry
-from app.core.ai.prompts import prompt_template, render_messages
+from app.ai.prompts.prompts_registry import prompt_registry
+from app.ai.prompts.prompts_template import prompt_template, render_messages
 
 
 def system_text(text: str, values: Mapping[str, object]) -> str:

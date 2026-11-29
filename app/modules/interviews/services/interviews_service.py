@@ -7,20 +7,20 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
-from app.core.ai.chat import ChatModel
-from app.core.ai.context import ContextManager
-from app.core.ai.tracing import Tracer
+from app.ai.llm.llm_chat import ChatModel
+from app.ai.prompts.prompts_context import ContextManager
+from app.ai.tracing.tracing_tracer import Tracer
 from app.core.errors import InterviewerUnavailableError, ProfileRequiredError
 from app.core.logging import bind_log_context
 from app.core.pagination import PageParams
 from app.modules.auth.models.auth_model import User
 from app.modules.profile.services.profile_service import ProfileService
 
-from ..ai.interviews_context import CONTEXT_MANAGER
-from ..ai.interviews_summary import summarize_job_description
-from ..ai.interviews_turn import Interviewer
-from ..ai.interviews_turn_rows import interviewer_inputs, llm_question
-from ..ai.interviews_turn_types import InterviewerFailedError
+from ..ai.calls.interviews_summary import summarize_job_description
+from ..ai.context.interviews_context import CONTEXT_MANAGER
+from ..ai.turn.interviews_turn import Interviewer
+from ..ai.turn.interviews_turn_rows import interviewer_inputs, llm_question
+from ..ai.turn.interviews_turn_types import InterviewerFailedError
 from ..constants.interviews_constants import (
     FIRST_POSITION,
     INTERVIEWER_UNAVAILABLE_MESSAGE,
@@ -89,9 +89,9 @@ class InterviewsService:
         # Langfuse traces (one per request that can call the LLM); a disabled tracer costs nothing.
         self.tracer = tracer or Tracer(None)
         self.llm_max_tokens = llm_max_tokens
-        # Decides what each LLM call sends (strategy, trimming); see ai/interviews_context.py.
+        # Decides what each LLM call sends (strategy, trimming); see ai/context/interviews_context.py.
         self.context = context
-        # Writes the first question (ai/interviews_turn.py).
+        # Writes the first question (ai/turn/interviews_turn.py).
         self.interviewer = Interviewer(
             chat_model, context, max_tokens=llm_max_tokens, budget_seconds=llm_budget_seconds, clock=clock
         )
@@ -177,7 +177,7 @@ class InterviewsService:
         return Transcript(questions, self.repo.list_messages(session.id))
 
     def _summarize(self, setup: InterviewSetup) -> str | None:
-        """Condense a long job description once, so later calls send less (ai/interviews_summary.py). Any failure
+        """Condense a long job description once, so later calls send less (ai/calls/interviews_summary.py). Any failure
         keeps the original text and never blocks the interview.
         """
         original = setup.job_description
