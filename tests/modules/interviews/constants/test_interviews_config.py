@@ -1,0 +1,84 @@
+import os
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from app.modules.interviews.constants.interviews_config import FeedbackSettings
+
+_NAMES = (
+    "FEEDBACK_TOTAL_BUDGET_SECONDS",
+    "FEEDBACK_STALE_MARGIN_SECONDS",
+    "FEEDBACK_SCORE_MAX_TOKENS",
+    "FEEDBACK_WRITE_MAX_TOKENS",
+    "FEEDBACK_SCORE_TEMPERATURE",
+)
+
+
+@pytest.fixture
+def env(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+    for name in list(os.environ):
+        if name.upper().startswith("FEEDBACK_"):
+            monkeypatch.delenv(name)
+    return monkeypatch
+
+
+def test_the_five_feedback_settings_have_their_documented_defaults(env: pytest.MonkeyPatch) -> None:  # AC3
+    feedback = FeedbackSettings.load(env_file=None)
+
+    assert (
+        feedback.total_budget_seconds,
+        feedback.stale_margin_seconds,
+        feedback.score_max_tokens,
+        feedback.write_max_tokens,
+        feedback.score_temperature,
+    ) == (60, 30, 6000, 2000, 0.2)
+
+
+def test_each_setting_reads_its_existing_variable_name(env: pytest.MonkeyPatch) -> None:
+    for name, value in zip(_NAMES, ("61", "31", "6001", "2001", "0.7"), strict=True):
+        env.setenv(name, value)
+
+    feedback = FeedbackSettings.load(env_file=None)
+
+    assert (
+        feedback.total_budget_seconds,
+        feedback.stale_margin_seconds,
+        feedback.score_max_tokens,
+        feedback.write_max_tokens,
+        feedback.score_temperature,
+    ) == (61, 31, 6001, 2001, 0.7)
+
+
+def test_the_env_file_is_read_and_unrelated_keys_in_it_are_ignored(env: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    path = tmp_path / ".env"
+    path.write_text("LLM_MAX_TOKENS=1\nFEEDBACK_SCORE_MAX_TOKENS=7000\n", encoding="utf-8")
+
+    assert FeedbackSettings.load(env_file=path).score_max_tokens == 7000
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("FEEDBACK_TOTAL_BUDGET_SECONDS", "0"),
+        ("FEEDBACK_STALE_MARGIN_SECONDS", "-1"),
+        ("FEEDBACK_SCORE_MAX_TOKENS", "0"),
+        ("FEEDBACK_WRITE_MAX_TOKENS", "0"),
+        ("FEEDBACK_SCORE_TEMPERATURE", "-0.1"),
+        ("FEEDBACK_SCORE_TEMPERATURE", "2.1"),
+    ],
+)
+def test_a_value_out_of_bounds_refuses_to_start(env: pytest.MonkeyPatch, name: str, value: str) -> None:
+    env.setenv(name, value)
+
+    with pytest.raises(ValidationError) as exc:
+        FeedbackSettings.load(env_file=None)
+
+    assert name.removeprefix("FEEDBACK_").lower() in str(exc.value)
+
+
+@pytest.mark.parametrize(("name", "value"), [("FEEDBACK_STALE_MARGIN_SECONDS", "0"), ("FEEDBACK_SCORE_TEMPERATURE", "2")])
+def test_the_bounds_themselves_are_allowed(env: pytest.MonkeyPatch, name: str, value: str) -> None:
+    env.setenv(name, value)
+
+    FeedbackSettings.load(env_file=None)
