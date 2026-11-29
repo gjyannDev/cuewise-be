@@ -69,7 +69,7 @@ the calls out (every task supports it).
 ## 3. Run
 
 ```bash
-uv run python -m app.modules.interviews.tooling.interviews_evals --task <write|decide|stream|feedback> --model gemini-3.5-flash-lite [--repeat N]
+uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task <write|decide|stream|feedback> --model gemini-3.5-flash-lite [--repeat N]
 uv run python -m app.modules.profile.tooling.profile_evals --model gemini-3.5-flash-lite [--repeat N]   # the résumé profile
 ```
 
@@ -433,7 +433,7 @@ Build the eval together with the feature, so prompt and model changes can be com
 3. **Write the checks as code**, with stable names and a `detail` that says what was wrong. Unit-test them with a fake
    provider, so `uv run pytest` never makes a real call.
 4. **Add a hint per check** that says where to look first.
-5. **Wire it into a runner** as an experiment run (`run_cases` in `tooling/interviews_eval_runs.py`): scores per
+5. **Wire it into a runner** as an experiment run (`run_cases` in `app/ai/evals/evals_runs.py`): scores per
    check, run scores from the console's summary, and the cases mirrored into a dataset. A step of the interviews module
    becomes a new `--task` (dataset `interviews-eval/<task>`). A new module gets its own runner in its own
    `tooling/` folder that reuses the same helpers and flags (dataset `<module>-eval/<task>`), as

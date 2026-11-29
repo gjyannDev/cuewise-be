@@ -85,7 +85,7 @@ uv run alembic upgrade head      # only needed once, or after pulling a new migr
 uv run python -c "from pathlib import Path; from app.modules.interviews.utils.interviews_knowledge_utils import parse_note; p=Path('app/modules/interviews/data/knowledge/YOUR-NOTE.md'); n=parse_note(p.name,p.read_text(encoding='utf-8')); print(len(n.chunks),'chunks', n.warnings)"
 
 # 2. Ingest: validates every note, then embeds only new or changed sections
-uv run python -m app.modules.interviews.tooling.interviews_knowledge_ingest
+uv run python -m app.modules.interviews.tooling.ingest.interviews_knowledge_ingest
 ```
 
 What it touches: it **writes** to the database in `DATABASE_URL` (the dev database `cuewise`) and **calls the Google
@@ -106,11 +106,11 @@ Running it twice in a row is safe: the second run prints `new=0 changed=0` and m
 content hash decides). A retagged note counts as changed, because roles and levels are part of the hash. Interviews
 that already used the old version keep it.
 
-Opt-in evals (real calls; see `app/modules/interviews/tooling/interviews_rag_evals.py`):
+Opt-in evals (real calls; see `app/modules/interviews/tooling/evals/interviews_rag_evals.py`):
 
 ```sh
-uv run python -m app.modules.interviews.tooling.interviews_evals --task retrieval
-uv run python -m app.modules.interviews.tooling.interviews_evals --task generation --repeat 3 --sheet blind.md
-uv run python -m app.modules.interviews.tooling.interviews_evals --task ranking --sheet blind.md
+uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task retrieval
+uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task generation --repeat 3 --sheet blind.md
+uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task ranking --sheet blind.md
 ```
 

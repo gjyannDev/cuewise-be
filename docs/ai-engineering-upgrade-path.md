@@ -45,12 +45,12 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 **Goal:** Know where you stand before changing anything.
 
 **Get the environment ready first:**
-- Postgres with pgvector running (`docker compose up -d`: pgvector 0.8.7 on Postgres 18, host port 5433), `uv run alembic upgrade head`, the corpus ingested (`uv run python -m app.modules.interviews.tooling.interviews_knowledge_ingest`), and the `postgres`-marked tests passing with `TEST_POSTGRES_URL` set to a throwaway database.
+- Postgres with pgvector running (`docker compose up -d`: pgvector 0.8.7 on Postgres 18, host port 5433), `uv run alembic upgrade head`, the corpus ingested (`uv run python -m app.modules.interviews.tooling.ingest.interviews_knowledge_ingest`), and the `postgres`-marked tests passing with `TEST_POSTGRES_URL` set to a throwaway database.
 - A model API key and Langfuse configured, so eval runs are traced and stored as experiments.
 - The open first-path work either finished or written down as known gaps: the 8a corpus review, the interview-room backend review, and the unticked slices in the first path's Progress list.
 
 **What you build:**
-- Eval runs for the live prompts (`uv run python -m app.modules.interviews.tooling.interviews_evals ...`), each with `--repeat 3` and the same `--model`:
+- Eval runs for the live prompts (`uv run python -m app.modules.interviews.tooling.evals.interviews_evals ...`), each with `--repeat 3` and the same `--model`:
   - `--task write`: interviewer_v4 (the JSON writer)
   - `--task stream`: interviewer_v5, with time to first token
   - `--task decide`: follow_up_decision_v1
