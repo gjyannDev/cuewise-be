@@ -25,7 +25,8 @@ Request flow: **route → controller → service → repository**. Each layer li
 
 ```
 app/
-  core/        # cross-cutting: config, errors, exception_handlers, logging, middleware, security (passwords), tokens (JWT)
+  core/        # cross-cutting: config (app, database, auth settings only), settings_base (shared base of every settings group),
+               #   errors, exception_handlers, logging, middleware, security (passwords), tokens (JWT)
   ai/          # shared AI package, one folder per capability; imports app/core only, never app/modules
     llm/         #   chat model contract, factory, chain, streaming, errors, JSON reply parsing
     prompts/     #   prompt registry, store, Langfuse sync, templates, context manager
@@ -34,6 +35,7 @@ app/
     speech/      #   gateway, audio checks, factory; stt/ and tts/ hold one file per vendor
     resilience/  #   retries and backoff
     evals/       #   offline eval helpers shared by every feature's tooling
+    ai_config.py #   the AI settings in groups (llm with its vendors, embeddings, speech with stt/tts, prompts, langfuse): one `ai_settings`
     ai_dependencies.py
   db/          # engine/session, base models
   modules/
@@ -46,7 +48,8 @@ app/
       repositories/<feature>_repository.py       # all DB access. No business rules.
       schemas/<feature>_schema.py                # Pydantic request/response models (never expose ORM models)
       utils/<feature>_utils.py                   # feature-local pure helpers
-      (models/ dependencies/ constants/ as needed; interviews also has ai/, tooling/, data/, prompts/, templates/)
+      (models/ dependencies/ constants/ as needed; interviews also has ai/, tooling/, data/, prompts/, templates/;
+       a feature's own settings live in constants/<feature>_config.py, e.g. interviews' feedback settings)
   main.py      # app factory, middleware, router registration
 tests/modules/<feature>/   # mirrors the layer folders of app/modules/<feature>
 tests/ai/                  # mirrors the subfolders of app/ai
@@ -58,6 +61,7 @@ Rules:
 - Every feature module **always** has `routes/`, `controllers/`, `services/`, `repositories/`, `schemas/` and `utils/`. Layer folders have an empty `__init__.py` (no re-exports); folders with no file are not created.
 - Layers only call downward: route → controller → service → repository. Never skip a layer or import upward. Enforced by `tests/test_layers.py`.
 - Shared, feature-agnostic helpers go in `app/core/`, not duplicated across modules. Shared AI code goes in `app/ai/`.
+- **Settings live with their owner.** `core/config.py` holds only app, database and auth. AI settings (a new vendor, model or limit) go in `app/ai/ai_config.py`; a feature's own settings go in its `constants/<feature>_config.py`. Each group extends `SettingsGroup` (`core/settings_base.py`), keeps the environment variable names unchanged, and is read as `ai_settings.llm.max_tokens` or `feedback_settings.score_max_tokens`. Never add a field for a vendor or a feature to `core/config.py`. `main.py` is the only place that sees all groups; its lifespan stops startup on an unknown key in `.env`.
 - Import directions (enforced by `tests/test_layers.py`): `app/ai` imports `app/core` and never `app/modules`; `app/core` never imports `app/ai`; a feature never imports another feature's `tooling/`.
 - Features don't import each other's repositories; go through the other feature's service.
 
@@ -71,7 +75,7 @@ Rules:
 ## Security
 - **Auth**: JWT (short-lived access tokens, validate `exp`, `iss`, `aud`, signature algorithm explicitly). Protect routes via `Depends(...)` auth dependencies; default-deny.
 - **Passwords**: hash with Argon2/bcrypt only (via `core/security.py`); never log or return hashes/secrets.
-- **Secrets/config**: only from env via `pydantic-settings` (`core/config.py`); never hardcode; never commit `.env`. Provide `.env.example`.
+- **Secrets/config**: only from env via `pydantic-settings` (`core/config.py` for app/database/auth, `ai/ai_config.py` for AI, the feature's `constants/<feature>_config.py` for its own); keys are `SecretStr`; never hardcode; never commit `.env`. Provide `.env.example`, grouped like the settings and kept in step (a test compares its names with the groups).
 - **Input validation**: Pydantic schemas on every input; constrain lengths, formats, enums; `extra="forbid"` where appropriate.
 - **SQL**: SQLAlchemy ORM/parameterized queries only; never build SQL via string formatting.
 - **Responses**: use `response_model` to whitelist fields; never leak internals, stack traces, or ORM objects.

@@ -53,7 +53,7 @@ Not part of this feature. Claude reminds the user about these when this feature 
   - Today `app/main.py` builds six AI objects and stores each on its own `app.state` attribute (tracer, prompt store, chat chain, context manager, transcriber, synthesizer).
   - Proposal: `build_ai(settings)` in `app/ai/` returns one `AIServices` object, stored as `app.state.ai`; `ai_dependencies.py` reads from it.
   - Payoff: a new TTS vendor or an agent is wired in one place in `app/ai/`, not across `main.py`, the dependencies and the lifespan tests.
-- [ ] **F2. AI settings to `app/ai/ai_config.py`** (inside the ElevenLabs feature).
+- [x] **F2. AI settings to `app/ai/ai_config.py`** (specced as its own feature, `docs/features/config-refactor/spec.md`, to run before ElevenLabs; no longer part of the ElevenLabs feature).
   - `app/core/config.py` is 257 lines and holds `ProviderConfig` and the speech settings classes.
   - Move them in the same feature that adds `TTS_PROVIDER` and the ElevenLabs keys, rather than as a refactor on their own.
 - [ ] **F3. One shared contract test for every TTS vendor** (inside the ElevenLabs feature).
