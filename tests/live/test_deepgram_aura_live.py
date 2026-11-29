@@ -10,9 +10,9 @@ import os
 
 import pytest
 
+from app.ai.ai_config import ai_settings
 from app.ai.speech.speech_factory import build_synthesizer
 from app.ai.speech.tts.tts_deepgram import SPEAK_CONTENT_TYPES
-from app.core.config import settings
 from app.modules.interviews.constants.interviews_constants import REACTION_POOLS
 
 # Two sample interviewer questions, a short one and a long one (the old bank file is gone).
@@ -28,7 +28,7 @@ SAMPLE_QUESTIONS = [
 pytestmark = [
     pytest.mark.anyio,
     pytest.mark.skipif(
-        os.getenv("SPEECH_LIVE_TEST") != "1" or settings.speech.api_key is None,
+        os.getenv("SPEECH_LIVE_TEST") != "1" or ai_settings.speech.api_key is None,
         reason="real Aura call: set SPEECH_LIVE_TEST=1 and DEEPGRAM_API_KEY",
     ),
 ]
@@ -46,14 +46,14 @@ def _lines() -> dict[str, str]:
 
 
 async def test_aura_speaks_each_kind_of_line_in_the_configured_format():
-    synthesizer = build_synthesizer(settings)
+    synthesizer = build_synthesizer(ai_settings)
     assert synthesizer is not None
     try:
         for label, text in _lines().items():
             result = await synthesizer.synthesize(text)
 
             assert result.audio
-            assert result.content_type == SPEAK_CONTENT_TYPES[settings.speech.tts.encoding]
+            assert result.content_type == SPEAK_CONTENT_TYPES[ai_settings.speech.tts.encoding]
             print(
                 f"\n[aura] {label}: chars={result.characters} latency_ms={result.latency_ms} "
                 f"bytes={len(result.audio)} attempts={result.attempts} type={result.content_type} model={result.model}"

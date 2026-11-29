@@ -45,6 +45,7 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.ai.ai_config import ai_settings
 from app.ai.embeddings.embeddings_contract import Embedder, EmbeddingKind
 from app.ai.evals.evals_runs import (
     Score,
@@ -61,7 +62,6 @@ from app.ai.llm.llm_chat import ChatModel, complete_chat
 from app.ai.llm.llm_contract import LLMError
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.tracing.tracing_tracer import ExperimentRun, Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.context.interviews_context import (
     CONTEXT_MANAGER,
     InterviewerInputs,
@@ -350,7 +350,7 @@ def simulate_main_questions(
                 built.prompt,
                 built.inputs,
                 max_tokens=max_tokens,
-                budget_seconds=settings.llm_total_budget_seconds,
+                budget_seconds=ai_settings.llm.total_budget_seconds,
                 labels={"task": task, "prompt_version": built.prompt_version},
             )
         except LLMError:
@@ -638,14 +638,13 @@ def _ranking(number: int, raw: str, labels: Mapping[str, str]) -> list[str]:
 def run_rag_task(
     args: argparse.Namespace,
     chat_model: ChatModel | None,
-    settings,
     tracer: Tracer | None = None,
 ) -> int:
     if args.task == "ranking":
         # Reads your filled-in sheet (no model call), then posts your judgement onto each arm's Langfuse result.
         from app.ai.tracing.tracing_tracer import build_tracer
 
-        tracer = tracer or build_tracer(settings, environment="eval")
+        tracer = tracer or build_tracer(ai_settings, environment="eval")
         try:
             return run_ranking(Path(args.sheet), tracer=tracer)
         finally:
@@ -654,14 +653,14 @@ def run_rag_task(
     from app.ai.llm.llm_factory import build_chat_model
     from app.ai.tracing.tracing_tracer import build_tracer
 
-    model = args.model or settings.llm_provider_configs[0].model
+    model = args.model or ai_settings.llm.provider_configs[0].model
     # Both record their runs in Langfuse (no-op without keys): retrieval as an experiment run, generation as traces.
-    tracer = tracer or build_tracer(settings, environment="eval")
+    tracer = tracer or build_tracer(ai_settings, environment="eval")
     if args.task == "generation" and chat_model is None:
         # The questions are written on the app's LangChain chat model (U3b1).
-        chat_model = build_chat_model(settings, model=args.model, tracer=tracer)
+        chat_model = build_chat_model(ai_settings, model=args.model, tracer=tracer)
     try:
-        embedder = build_embedder(settings)
+        embedder = build_embedder(ai_settings)
         if embedder is None:
             print(
                 "Embeddings are not configured: set LLM_GOOGLE_API_KEY in .env first."
@@ -684,7 +683,7 @@ def run_rag_task(
                 chat_model,
                 embedder,
                 repo,
-                settings.llm_max_tokens,
+                ai_settings.llm.max_tokens,
                 tracer=tracer,
                 model=model,
             )

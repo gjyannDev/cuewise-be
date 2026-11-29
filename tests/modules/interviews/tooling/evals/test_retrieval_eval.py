@@ -213,10 +213,9 @@ def test_run_rag_task_passes_the_note_and_ignores_repeat_for_retrieval(db, corpu
 
     monkeypatch.setattr(rag_module, "run_retrieval", fake_run_retrieval)
     monkeypatch.setattr(rag_module, "_session", lambda: nullcontext(db))
-    settings = SimpleNamespace(llm_provider_configs=[SimpleNamespace(model="gemini-test")], embedding_configured=True)
     monkeypatch.setattr("app.ai.embeddings.embeddings_factory.build_embedder", lambda _settings: embedder(corpus))
     args = SimpleNamespace(task="retrieval", model=None, repeat=3, note="why", pause_seconds=0.0)
 
-    assert rag_module.run_rag_task(args, None, settings, quiet(lf)) == 0
+    assert rag_module.run_rag_task(args, None, quiet(lf)) == 0
 
     assert seen["note"] == "why" and "repeat" not in seen

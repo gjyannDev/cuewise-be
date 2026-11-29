@@ -21,7 +21,7 @@ class RecordingClient:
 
 def _run_app(monkeypatch, client):
     tracer = Tracer(client, propagate=lambda **_: None)
-    monkeypatch.setattr(main, "build_tracer", lambda _settings: tracer)
+    monkeypatch.setattr(main, "build_tracer", lambda _settings, environment: tracer)
     with TestClient(main.app) as http:
         assert http.get("/health").status_code == 200
         assert main.app.state.tracer is tracer

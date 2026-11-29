@@ -22,6 +22,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessageChunk
 from langchain_core.runnables import Runnable
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_chain import as_chain, log_switch
 from app.ai.llm.llm_chat import ChatModel, _finish_reason, _result, _tracer_of, logger
 from app.ai.llm.llm_contract import (
@@ -34,7 +35,6 @@ from app.ai.llm.llm_errors import to_llm_error
 from app.ai.resilience.resilience_retry import RetryPolicy
 from app.ai.tracing.tracing_chat import ChatTrace
 from app.ai.tracing.tracing_tracer import TraceLabels
-from app.core.config import settings
 
 
 async def stream_chat(
@@ -52,11 +52,11 @@ async def stream_chat(
 ) -> AsyncGenerator[str | LLMResult]:
     """`prompt | model` streamed: text chunks, then the LLMResult. Raises an LLMError (with `after_output` once text
     was yielded). `first_chunk_seconds` defaults to LLM_TIMEOUT_SECONDS."""
-    first_limit = settings.llm_timeout_seconds if first_chunk_seconds is None else first_chunk_seconds
+    first_limit = ai_settings.llm.timeout_seconds if first_chunk_seconds is None else first_chunk_seconds
     task = labels.get("task")
     task = task if isinstance(task, str) else None
     policy = RetryPolicy(
-        max_retries=settings.llm_max_retries, task="chat", logger=logger, clock=clock, async_sleep=async_sleep
+        max_retries=ai_settings.llm.max_retries, task="chat", logger=logger, clock=clock, async_sleep=async_sleep
     )
     tracer = _tracer_of(model)
     chain = as_chain(model)

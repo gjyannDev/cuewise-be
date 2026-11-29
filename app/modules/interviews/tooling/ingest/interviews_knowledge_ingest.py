@@ -61,12 +61,12 @@ def main(
     for warning in [*corpus.warnings, *([problem] if problem else [])]:
         print(f"warning: {warning}")
 
+    from app.ai.ai_config import ai_settings
     from app.ai.embeddings.embeddings_factory import build_embedder
-    from app.core.config import settings
     from app.db.session import SessionLocal
 
     own_embedder = embedder is None
-    embedder = embedder or build_embedder(settings)
+    embedder = embedder or build_embedder(ai_settings)
     if embedder is None:
         print("Embeddings are not configured: set LLM_GOOGLE_API_KEY in .env first.")
         return 1

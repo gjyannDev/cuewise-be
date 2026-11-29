@@ -17,9 +17,9 @@ import time
 import pytest
 from langchain_core.messages import AIMessageChunk, HumanMessage, SystemMessage
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_errors import to_llm_error
 from app.ai.llm.llm_factory import build_chat_model
-from app.core.config import settings
 
 pytestmark = pytest.mark.skipif(
     os.getenv("LLM_LIVE_TEST") != "1",
@@ -37,7 +37,7 @@ LONG = [
 
 
 def _model(**update):
-    model = build_chat_model(settings).members[0][1]
+    model = build_chat_model(ai_settings).members[0][1]
     return model.model_copy(update=update)
 
 
@@ -53,7 +53,7 @@ async def _stream(model, messages) -> tuple[list[AIMessageChunk], float | None]:
 
 
 def test_stream_usage_and_finish_reason_match_a_blocking_call():
-    model = _model(max_output_tokens=settings.llm_max_tokens)
+    model = _model(max_output_tokens=ai_settings.llm.max_tokens)
     chunks, first_ms = asyncio.run(_stream(model, SHORT))
     merged = chunks[0]
     for chunk in chunks[1:]:

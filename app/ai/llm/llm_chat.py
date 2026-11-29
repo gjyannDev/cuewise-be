@@ -22,6 +22,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_chain import ChatChain, as_chain, log_switch
 from app.ai.llm.llm_contract import (
     LLMBadResponseError,
@@ -33,7 +34,6 @@ from app.ai.llm.llm_errors import to_llm_error
 from app.ai.resilience.resilience_retry import RetryPolicy
 from app.ai.tracing.tracing_chat import ChatTrace, TracerHandle
 from app.ai.tracing.tracing_tracer import TraceLabels
-from app.core.config import settings
 from app.core.logging import get_logger
 
 # What the factory builds: the provider chain (`llm_chain.py`). A bare LangChain chat model (`FakeChatModel` in tests)
@@ -146,9 +146,9 @@ def _run(
     clock: Callable[[], float],
     sleep: Callable[[float], None],
 ) -> tuple[Any, LLMResult]:
-    per_call_timeout = timeout_seconds if timeout_seconds is not None else settings.llm_timeout_seconds
+    per_call_timeout = timeout_seconds if timeout_seconds is not None else ai_settings.llm.timeout_seconds
     policy = RetryPolicy(
-        max_retries=settings.llm_max_retries if max_retries is None else max_retries,
+        max_retries=ai_settings.llm.max_retries if max_retries is None else max_retries,
         task="chat",
         logger=logger,
         clock=clock,

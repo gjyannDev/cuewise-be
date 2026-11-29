@@ -19,7 +19,7 @@ def test_a_failed_prompt_check_stops_startup_before_the_provider_is_built(monkey
         raise PromptCheckError("Prompt check failed:\ninterviewer_v8_json: file not found")
 
     monkeypatch.setattr(main, "check_prompts", broken)
-    monkeypatch.setattr(main, "build_tracer", lambda _settings: built.append("tracer"))
+    monkeypatch.setattr(main, "build_tracer", lambda _settings, environment: built.append("tracer"))
 
     with pytest.raises(PromptCheckError, match="interviewer_v8_json: file not found"), TestClient(main.app):
         pass

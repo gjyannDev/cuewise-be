@@ -8,13 +8,13 @@ from contextlib import contextmanager, nullcontext
 
 import pytest
 
+from app.ai.ai_config import AiSettings
 from app.ai.llm.llm_contract import ChatMessage, LLMResult
 from app.ai.tracing.tracing_tracer import (
     REDACT_LABEL,
     Tracer,
     build_tracer,
 )
-from app.core.config import Settings
 from tests.fake_langfuse import FakeLangfuse
 
 pytestmark = pytest.mark.anyio
@@ -471,18 +471,18 @@ def _settings(monkeypatch, **env):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    return Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
+    return AiSettings.load(env_file=None)
 
 
 def test_no_keys_builds_a_disabled_tracer_without_warning(monkeypatch, app_logs):  # AC8, EC1
-    tracer = build_tracer(_settings(monkeypatch))
+    tracer = build_tracer(_settings(monkeypatch), environment="development")
 
     assert tracer.enabled is False
     assert [r for r in app_logs.records if r.name == "app.llm"] == []
 
 
 def test_one_key_builds_a_disabled_tracer_with_one_warning_that_hides_the_value(monkeypatch, app_logs):  # AC8, EC2
-    tracer = build_tracer(_settings(monkeypatch, LANGFUSE_PUBLIC_KEY="pk-lf-secretvalue"))
+    tracer = build_tracer(_settings(monkeypatch, LANGFUSE_PUBLIC_KEY="pk-lf-secretvalue"), environment="development")
 
     assert tracer.enabled is False
     [warning] = [r for r in app_logs.records if r.name == "app.llm"]

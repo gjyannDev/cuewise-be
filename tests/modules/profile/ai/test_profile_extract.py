@@ -7,11 +7,11 @@ import json
 import pytest
 from google.api_core import exceptions as gx
 
+from app.ai.ai_config import ai_settings
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.prompts.prompts_store import ResolvedPrompt
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import REDACTED, Tracer
-from app.core.config import settings
 from app.modules.profile.ai.profile_extract import (
     ExtractionFailedError,
     extract_profile,
@@ -36,7 +36,7 @@ TEXT = "\n".join(RESUME_LINES[1:])  # the scrubbed résumé (no contact line)
 @pytest.fixture(autouse=True)
 def no_retry_waits(monkeypatch):
     # Transport retries are RetryPolicy's (tests/ai); here one transport error ends the extraction at once.
-    monkeypatch.setattr(settings, "llm_max_retries", 0)
+    monkeypatch.setattr(ai_settings.llm, "max_retries", 0)
 
 
 def extract(model, clock=None, store=None):

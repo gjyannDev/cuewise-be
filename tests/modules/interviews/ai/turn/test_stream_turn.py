@@ -6,8 +6,8 @@ import uuid
 
 import pytest
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import LLMServerError
-from app.core.config import settings
 from app.modules.interviews.ai.context.interviews_context import (
     CONTEXT_MANAGER,
     InterviewerInputs,
@@ -135,7 +135,7 @@ async def test_the_last_threads_end_completes_without_writing(llm, clock):  # EC
 
 
 async def test_a_failed_decide_call_ends_the_turn_before_any_write(llm, clock):  # EC3b
-    llm.script_decide(*[LLMServerError("provider down")] * (1 + settings.llm_max_retries))
+    llm.script_decide(*[LLMServerError("provider down")] * (1 + ai_settings.llm.max_retries))
 
     events, error = await collect_failed(make_interviewer(llm, clock))
 
@@ -243,7 +243,7 @@ async def test_the_deadline_running_out_mid_question_takes_it_back_and_the_turn_
 
 async def test_a_failure_before_any_text_needs_no_reset(llm, clock):  # EC10
     # A 503 is retried by the call layer before the first chunk (U3b1), so it fails every attempt.
-    llm.script(*[LLMServerError("provider down")] * (1 + settings.llm_max_retries))
+    llm.script(*[LLMServerError("provider down")] * (1 + ai_settings.llm.max_retries))
 
     events, error = await collect_failed(make_interviewer(llm, clock))
 

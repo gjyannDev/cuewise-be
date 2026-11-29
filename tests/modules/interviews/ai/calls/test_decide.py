@@ -11,10 +11,10 @@ from types import SimpleNamespace
 
 from google.api_core import exceptions as gx
 
+from app.ai.ai_config import ai_settings
 from app.ai.prompts.prompts_context import ContextTooLargeError
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.calls.interviews_decide import decide
 from app.modules.interviews.ai.context.interviews_context import (
     CONTEXT_MANAGER,
@@ -133,11 +133,11 @@ def test_an_empty_reply_is_not_retried(app_logs):  # EC2
 
 
 def test_a_transport_error_is_retried_by_the_call_layer_only(app_logs):  # EC3, AC9
-    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + settings.llm_max_retries) + [decision()])
+    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + ai_settings.llm.max_retries) + [decision()])
 
     found, results, _ = run(model)
 
-    assert found is None and results == [] and len(model.calls) == 1 + settings.llm_max_retries
+    assert found is None and results == [] and len(model.calls) == 1 + ai_settings.llm.max_retries
     assert outcomes(app_logs) == ["LLMServerError"]
 
 

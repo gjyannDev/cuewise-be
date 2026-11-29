@@ -211,7 +211,7 @@ def run_summary(
 ) -> None:
     cases = load_summary_cases(SUMMARY_EVAL_CASES_PATH)
     summary_version = prompt_registry().route("interviews/job_description_summary")
-    max_tokens = settings.llm_max_tokens
+    max_tokens = settings.llm.max_tokens
     print(
         f"summary: max_tokens={max_tokens} time_cap={SUMMARY_TIME_CAP_SECONDS}s cases={len(cases)}\n"
     )

@@ -6,10 +6,10 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.ai.ai_config import ai_settings
 from app.ai.ai_dependencies import get_chat_model, get_prompt_store
 from app.ai.llm.llm_chat import ChatModel
 from app.ai.prompts.prompts_store import PromptStore
-from app.core.config import settings
 from app.core.errors import RateLimitedError
 from app.core.rate_limit import RateLimiter
 from app.db.session import get_db
@@ -46,12 +46,15 @@ def get_profile_now() -> Callable[[], datetime]:
     return _utc_now
 
 
-def limit_resume_uploads(user: ProfileUser, limiter: Annotated[RateLimiter, Depends(get_resume_limiter)]) -> None:
+def limit_resume_uploads(
+    user: ProfileUser, limiter: Annotated[RateLimiter, Depends(get_resume_limiter)]
+) -> None:
     """Checked before the body is read: every upload is a parse and a model call."""
     retry_after = limiter.hit(str(user.id))
     if retry_after is not None:
         raise RateLimitedError(
-            "Too many résumé uploads. Wait a moment and try again.", headers={"Retry-After": str(retry_after)}
+            "Too many résumé uploads. Wait a moment and try again.",
+            headers={"Retry-After": str(retry_after)},
         )
 
 
@@ -65,14 +68,16 @@ def get_profile_service(
     return ProfileService(
         ProfileRepository(db),
         chat_model,
-        max_tokens=settings.llm_max_tokens,
+        max_tokens=ai_settings.llm.max_tokens,
         clock=clock,
         now=now,
         prompt_store=prompt_store,
     )
 
 
-def get_profile_controller(service: Annotated[ProfileService, Depends(get_profile_service)]) -> ProfileController:
+def get_profile_controller(
+    service: Annotated[ProfileService, Depends(get_profile_service)],
+) -> ProfileController:
     return ProfileController(service)
 
 

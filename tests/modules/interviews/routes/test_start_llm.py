@@ -4,6 +4,7 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import (
     LLMBadResponseError,
     LLMRequestError,
@@ -11,7 +12,6 @@ from app.ai.llm.llm_contract import (
     LLMServerError,
     LLMTimeoutError,
 )
-from app.core.config import settings
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewQuestion,
     InterviewSession,
@@ -104,8 +104,8 @@ def test_a_reply_that_is_not_a_question_fails_the_start_and_saves_nothing(start_
 @pytest.mark.parametrize(
     ("error", "calls"),
     [
-        (LLMTimeoutError("slow"), 1 + settings.llm_max_retries),
-        (LLMServerError("503", status_code=503), 1 + settings.llm_max_retries),
+        (LLMTimeoutError("slow"), 1 + ai_settings.llm.max_retries),
+        (LLMServerError("503", status_code=503), 1 + ai_settings.llm.max_retries),
         (LLMRequestError("bad key", status_code=401), 1),
     ],
     ids=["timeout", "server-error", "bad-key"],
@@ -159,19 +159,19 @@ def test_no_usable_text_is_not_retried(start_interview, make_user, llm, db, app_
 
 
 def test_the_retry_only_gets_the_time_that_is_left(start_interview, make_user, llm, reply_json, clock):  # AC7
-    total = settings.llm_total_budget_seconds
-    used = total - settings.llm_timeout_seconds / 2  # leaves less than one attempt's timeout for the retry
+    total = ai_settings.llm.total_budget_seconds
+    used = total - ai_settings.llm.timeout_seconds / 2  # leaves less than one attempt's timeout for the retry
     llm.script("not json", reply_json(), on_call=lambda: clock.advance(used))
 
     start_interview(make_user(), interview_type="technical")
 
     # Each attempt's timeout is the time left, capped by LLM_TIMEOUT_SECONDS (the call layer's rule).
     first, second = llm.fake.budgets
-    assert first == min(total, settings.llm_timeout_seconds) and second == pytest.approx(total - used, abs=0.05)
+    assert first == min(total, ai_settings.llm.timeout_seconds) and second == pytest.approx(total - used, abs=0.05)
 
 
 def test_no_retry_when_too_little_time_is_left(start_interview, make_user, llm, reply_json, clock, db):  # AC7
-    llm.script("not json", reply_json(), on_call=lambda: clock.advance(settings.llm_total_budget_seconds - 4))
+    llm.script("not json", reply_json(), on_call=lambda: clock.advance(ai_settings.llm.total_budget_seconds - 4))
 
     r = start_interview(make_user(), interview_type="technical")
 

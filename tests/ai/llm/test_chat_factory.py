@@ -6,10 +6,10 @@ import pytest
 from langchain_google_genai import ChatGoogleGenerativeAI
 from pydantic import SecretStr, ValidationError
 
+from app.ai.ai_config import AiSettings, LlmSettings, ProviderConfig
 from app.ai.llm import llm_factory as factory
 from app.ai.llm.llm_chain import ChatChain
 from app.ai.llm.llm_factory import build_chat_model
-from app.core.config import ProviderConfig, Settings
 from tests.fakes.fakes_chat import FakeChatModel
 
 GOOGLE = {
@@ -27,7 +27,7 @@ def settings_with(monkeypatch):
                 monkeypatch.delenv(name, raising=False)
         for name, value in env.items():
             monkeypatch.setenv(name, value)
-        return Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
+        return AiSettings.load(env_file=None)
 
     return _settings
 
@@ -36,7 +36,7 @@ def primary(chain: ChatChain):
     return chain.members[0][1]
 
 
-def test_an_empty_provider_list_cannot_build_a_chat_model(settings_with):  # U3c EC9: Settings refuses it first
+def test_an_empty_provider_list_cannot_build_a_chat_model(settings_with):  # U3c EC9: LlmSettings refuses it first
     with pytest.raises(ValidationError):
         settings_with()
 
@@ -62,7 +62,7 @@ def test_every_listed_provider_gets_a_model_in_order_and_the_override_changes_on
         ProviderConfig(name=name, api_key=SecretStr("k"), model=f"{name}-model")
         for name in ("a", "b")
     ]
-    monkeypatch.setattr(Settings, "llm_provider_configs", property(lambda self: configs))
+    monkeypatch.setattr(LlmSettings, "provider_configs", property(lambda self: configs))
     for name in ("a", "b"):
         monkeypatch.setitem(
             factory._CHAT_MODELS, name, lambda config, settings, model: FakeChatModel(default=model)
@@ -96,5 +96,5 @@ def test_the_vendors_thinking_budget_comes_from_config(settings_with):
 
 def test_the_chat_params_table_reads_only_what_the_vendor_supports(settings_with):
     settings = settings_with(**GOOGLE, LLM_GOOGLE_THINKING_BUDGET="0")
-    assert settings.llm_chat_params("google") == {"thinking_budget": 0}
-    assert settings_with(**GOOGLE).llm_chat_params("google") == {}
+    assert settings.llm.chat_params("google") == {"thinking_budget": 0}
+    assert settings_with(**GOOGLE).llm.chat_params("google") == {}

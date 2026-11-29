@@ -4,9 +4,9 @@ same messages, time cap, validation and log lines as before the migration. The f
 import pytest
 from google.api_core import exceptions as gx
 
+from app.ai.ai_config import ai_settings
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.calls.interviews_summary import summarize_job_description
 from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_TASK,
@@ -22,7 +22,7 @@ SUMMARY = "Booking software for fitness studios: TypeScript, React, Python API."
 @pytest.fixture(autouse=True)
 def no_retry_waits(monkeypatch):
     # Retries are RetryPolicy's (tested in tests/ai); here a transport error should fail at once.
-    monkeypatch.setattr(settings, "llm_max_retries", 0)
+    monkeypatch.setattr(ai_settings.llm, "max_retries", 0)
 
 
 def llm_lines(app_logs):

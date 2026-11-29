@@ -11,6 +11,7 @@ import pytest
 from google.api_core import exceptions as gx
 from langchain_core.prompts import ChatPromptTemplate
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import (
     LLMBadResponseError,
     LLMError,
@@ -21,7 +22,6 @@ from app.ai.llm.llm_contract import (
 from app.ai.llm.llm_stream import stream_chat
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from tests.ai.llm.test_chat_contract import _gemini
 from tests.ai.llm.test_langchain_behaviour import _response
 from tests.ai.resilience.test_retry import Clock
@@ -89,12 +89,12 @@ async def test_a_failure_before_the_first_chunk_is_retried():  # EC4
 
 
 async def test_a_failure_before_any_text_that_persists_is_ours_and_not_after_output():  # EC4
-    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + settings.llm_max_retries))
+    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + ai_settings.llm.max_retries))
 
     [error] = await run(model)
 
     assert isinstance(error, LLMServerError) and not error.after_output
-    assert error.attempts == 1 + settings.llm_max_retries and len(model.calls) == 1 + settings.llm_max_retries
+    assert error.attempts == 1 + ai_settings.llm.max_retries and len(model.calls) == 1 + ai_settings.llm.max_retries
 
 
 async def test_a_failure_after_text_is_never_retried_and_flagged():  # EC5: the caller may have shown the text

@@ -9,13 +9,13 @@ from app.ai.ai_dependencies import get_chat_model
 from app.ai.llm.llm_chat import ChatModel
 from app.ai.prompts.prompts_context import ContextManager
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.core.errors import RateLimitedError
 from app.core.rate_limit import RateLimiter
 from app.db.session import get_db
 from app.modules.auth.constants.auth_constants import Permission
 from app.modules.auth.dependencies.auth_dependencies import require_permissions
 from app.modules.auth.models.auth_model import User
+from app.modules.interviews.constants.interviews_config import feedback_settings
 
 from ..constants.interviews_constants import FEEDBACKS_PER_MINUTE
 from ..controllers.interviews_feedback_controller import FeedbackController
@@ -64,11 +64,11 @@ def get_feedback_service(
         clock=clock,
         now=now,
         tracer=tracer,
-        budget_seconds=settings.feedback_total_budget_seconds,
-        stale_margin_seconds=settings.feedback_stale_margin_seconds,
-        score_max_tokens=settings.feedback_score_max_tokens,
-        write_max_tokens=settings.feedback_write_max_tokens,
-        score_temperature=settings.feedback_score_temperature,
+        budget_seconds=feedback_settings.total_budget_seconds,
+        stale_margin_seconds=feedback_settings.stale_margin_seconds,
+        score_max_tokens=feedback_settings.score_max_tokens,
+        write_max_tokens=feedback_settings.write_max_tokens,
+        score_temperature=feedback_settings.score_temperature,
     )
 
 

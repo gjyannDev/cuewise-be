@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Any, Literal
 
+from app.ai.ai_config import AiSettings
 from app.ai.prompts.prompts_registry import (
     PromptRegistry,
     Status,
@@ -126,13 +127,13 @@ class PromptStore:
             self._stop.wait(self._ttl)
 
 
-def build_prompt_store(settings: Any, tracer: Tracer, registry: PromptRegistry) -> PromptStore:
+def build_prompt_store(settings: AiSettings, tracer: Tracer, registry: PromptRegistry) -> PromptStore:
     return PromptStore(
         registry,
         tracer,
-        source=settings.prompt_source,
-        ttl_seconds=settings.prompt_cache_ttl_seconds,
-        timeout_seconds=settings.prompt_fetch_timeout_seconds,
+        source=settings.prompts.source,
+        ttl_seconds=settings.prompts.cache_ttl_seconds,
+        timeout_seconds=settings.prompts.fetch_timeout_seconds,
     )
 
 

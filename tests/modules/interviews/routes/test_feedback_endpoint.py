@@ -11,10 +11,10 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import func, select, update
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import LLMServerError
 from app.ai.prompts.prompts_context import ContextManager, Task
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.modules.interviews.ai.calls.interviews_feedback import WriteText
@@ -346,12 +346,12 @@ def test_two_invalid_score_replies_fail_with_502_and_no_scores(client, auth_head
 
 def test_a_provider_error_fails_at_once_with_no_partial_scores(client, auth_header, owner, interview, llm, db):  # AC11, EC12
     # A 503 is retried by the call layer (U3b1), never by the reply loop: it fails once every transport attempt has.
-    llm.script_score(*[LLMServerError("upstream 503", status_code=503)] * (1 + settings.llm_max_retries))
+    llm.script_score(*[LLMServerError("upstream 503", status_code=503)] * (1 + ai_settings.llm.max_retries))
     session_id = interview(owner)
 
     r = post(client, auth_header, owner, session_id)
 
-    assert r.status_code == 502 and len(llm.score.calls) == 1 + settings.llm_max_retries
+    assert r.status_code == 502 and len(llm.score.calls) == 1 + ai_settings.llm.max_retries
     assert row(db, session_id).failure_reason == "LLMServerError"
 
 

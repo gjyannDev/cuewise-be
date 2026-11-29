@@ -8,11 +8,11 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from app import main
+from app.ai.ai_config import ai_settings
 from app.ai.prompts.prompts_context import ContextManager
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.prompts.prompts_store import PromptStore
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.context.interviews_context import CONTEXT_MANAGER
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
     get_context_manager,
@@ -37,8 +37,8 @@ def test_without_a_lifespan_the_context_manager_is_the_repo_one():
 def test_repo_mode_never_asks_langfuse_for_a_prompt(monkeypatch):  # AC16, EC15
     client = FakeClient()
     tracer = Tracer(client, propagate=lambda **_: nullcontext())
-    monkeypatch.setattr(main, "build_tracer", lambda _settings: tracer)
-    monkeypatch.setattr(settings, "prompt_source", "repo")
+    monkeypatch.setattr(main, "build_tracer", lambda _settings, environment: tracer)
+    monkeypatch.setattr(ai_settings.prompts, "source", "repo")
 
     with TestClient(main.app):
         pass
@@ -53,8 +53,8 @@ def test_a_served_label_is_picked_up_in_the_background_and_the_refresh_stops_on_
         "interviews/feedback_write", 7, registry.text("feedback_write_v1")
     )
     tracer = Tracer(client, propagate=lambda **_: nullcontext())
-    monkeypatch.setattr(main, "build_tracer", lambda _settings: tracer)
-    monkeypatch.setattr(settings, "prompt_source", "production")
+    monkeypatch.setattr(main, "build_tracer", lambda _settings, environment: tracer)
+    monkeypatch.setattr(ai_settings.prompts, "source", "production")
 
     with TestClient(main.app) as http:
         assert http.get("/health").status_code == 200  # startup did not wait for Langfuse

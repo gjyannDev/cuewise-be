@@ -4,7 +4,7 @@ import pytest
 from google.api_core import exceptions as gx
 from sqlalchemy import select
 
-from app.core.config import settings
+from app.ai.ai_config import ai_settings
 from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_THRESHOLD,
     SUMMARY_TIME_CAP_SECONDS,
@@ -56,7 +56,7 @@ def test_a_short_or_missing_job_description_makes_no_extra_call(start_interview,
 def test_an_unusable_summary_keeps_the_original_and_the_interview_starts(
     start_interview, make_user, answer, llm, reply_json, db, app_logs, monkeypatch, failure
 ):  # AC9, EC10, EC11; U3a EC3, EC4
-    monkeypatch.setattr(settings, "llm_max_retries", 0)  # the timeout case fails at once instead of backing off
+    monkeypatch.setattr(ai_settings.llm, "max_retries", 0)  # the timeout case fails at once instead of backing off
     owner = make_user()
     llm.script_summary(failure)
     llm.script(reply_json("Opening question?", "behavioral"))

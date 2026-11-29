@@ -4,18 +4,21 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
+from app.ai.ai_config import AiSettings, ai_settings
 from app.ai.embeddings.embeddings_factory import build_embedder
 from app.ai.llm.llm_factory import build_chat_model
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.prompts.prompts_store import build_prompt_store
 from app.ai.speech.speech_factory import build_synthesizer, build_transcriber
 from app.ai.tracing.tracing_tracer import build_tracer
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import setup_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.settings_base import check_env_file, env_names
 from app.modules.auth.routes.auth_route import router as auth_router
 from app.modules.interviews.ai.context.interviews_context import build_context_manager
+from app.modules.interviews.constants.interviews_config import FeedbackSettings
 from app.modules.interviews.routes.interviews_route import router as interviews_router
 from app.modules.interviews.utils.interviews_prompt_utils import check_prompts
 from app.modules.profile.routes.profile_route import router as profile_router
@@ -24,19 +27,28 @@ from app.modules.users.routes.users_route import router as users_router
 setup_logging(settings.debug)
 
 
+def known_env_names() -> set[str]:
+    """Every variable some settings group reads: core, AI and the interviews feedback settings. Only `main` may see all
+    three (`app/core` never imports `app/ai`, nor `app/ai` the modules)."""
+    return env_names(Settings) | env_names(AiSettings) | env_names(FeedbackSettings)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # Before anything else: a missing or broken routed prompt stops startup instead of failing mid-interview.
+    # A misspelled key in .env would be ignored by every group, so it stops startup here, naming the key. The dev CLIs
+    # (evals, ingest, prompt sync) don't run this lifespan and skip the check.
+    check_env_file(known_env_names())
+    # A missing or broken routed prompt stops startup instead of failing mid-interview.
     check_prompts()
-    tracer = build_tracer(settings)
+    tracer = build_tracer(ai_settings, environment=settings.app_env)
     # Which text each route sends: Langfuse's when PROMPT_SOURCE asks for it and it matches a registry version, else the
     # repo file. The refresh runs in the background, so startup never waits on Langfuse.
-    prompt_store = build_prompt_store(settings, tracer, prompt_registry())
+    prompt_store = build_prompt_store(ai_settings, tracer, prompt_registry())
     # The provider chain every LLM task runs on (U3a, U3b1, U3c), shared by all requests.
-    chat_model = build_chat_model(settings, tracer=tracer)
-    transcriber = build_transcriber(settings)
-    synthesizer = build_synthesizer(settings)
-    embedder = build_embedder(settings)
+    chat_model = build_chat_model(ai_settings, tracer=tracer)
+    transcriber = build_transcriber(ai_settings)
+    synthesizer = build_synthesizer(ai_settings)
+    embedder = build_embedder(ai_settings)
     app.state.tracer = tracer
     app.state.prompt_store = prompt_store
     app.state.context_manager = build_context_manager(store=prompt_store)

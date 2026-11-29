@@ -864,13 +864,13 @@ def main(
     parser = _parser()
     args = parser.parse_args(argv)
     args.pause_seconds = pause_for(args.task, args.pause_seconds)
+    from app.ai.ai_config import ai_settings
     from app.ai.llm.llm_factory import build_chat_model
     from app.ai.tracing.tracing_tracer import build_tracer
-    from app.core.config import settings
 
     if args.task in RAG_TASKS:
         # Their own data, runners and output (interviews_rag_evals.py).
-        return run_rag_task(args, chat_model, settings, tracer)
+        return run_rag_task(args, chat_model, tracer)
     context = CONTEXT_MANAGER
     if args.prompt:
         # Every registry version, archived ones too: old comparisons stay repeatable. The context pins that version's
@@ -882,17 +882,17 @@ def main(
             )
         context = build_context_manager({args.strategy or WINDOW_LEDGER: args.prompt})
 
-    model = args.model or settings.llm_provider_configs[0].model
+    model = args.model or ai_settings.llm.provider_configs[0].model
     # Eval calls go to Langfuse under environment "eval", apart from real traffic (only when keys are configured).
     # A chat model and tracer passed in (tests) are used as they are; without keys this is the no-op tracer.
     if chat_model is None:
-        tracer = tracer or build_tracer(settings, environment="eval")
+        tracer = tracer or build_tracer(ai_settings, environment="eval")
         # Every task runs on the app's provider chain (U3a, U3b1, U3c), traced the same way.
-        chat_model = build_chat_model(settings, model=args.model, tracer=tracer)
+        chat_model = build_chat_model(ai_settings, model=args.model, tracer=tracer)
     tracer = tracer or Tracer(None)
-    args.budget_seconds = settings.llm_total_budget_seconds
+    args.budget_seconds = ai_settings.llm.total_budget_seconds
     print(
-        f"model={model} max_tokens={settings.llm_max_tokens} task={args.task} strategy={args.strategy or 'default'} "
+        f"model={model} max_tokens={ai_settings.llm.max_tokens} task={args.task} strategy={args.strategy or 'default'} "
         f"prompt={args.prompt or 'default'} notes={args.notes} summary={args.summary} repeat={args.repeat}\n"
     )
     decide = args.task == "decide"
@@ -908,18 +908,21 @@ def main(
             commit = git_commit() if tracer.enabled else "unknown"
             if args.task == "feedback":
                 # Its own cases, checks and summary (interviews_feedback_evals.py); imported here to avoid a cycle.
+                from app.modules.interviews.constants.interviews_config import (
+                    feedback_settings,
+                )
                 from app.modules.interviews.tooling.evals.interviews_feedback_evals import (
                     run_feedback,
                 )
 
-                run_feedback(args, chat_model, tracer, settings, model=model, commit=commit, stamp=stamp, wait=wait)
+                run_feedback(args, chat_model, tracer, feedback_settings, model=model, commit=commit, stamp=stamp, wait=wait)
                 return 0
             if args.task == "summary":
                 from app.modules.interviews.tooling.evals.interviews_summary_evals import (
                     run_summary,
                 )
 
-                run_summary(args, chat_model, tracer, settings, model=model, commit=commit, stamp=stamp, wait=wait)
+                run_summary(args, chat_model, tracer, ai_settings, model=model, commit=commit, stamp=stamp, wait=wait)
                 return 0
             cases = load_cases(EVAL_CASES_PATH)
             if decide:
@@ -928,7 +931,7 @@ def main(
                 print(f"=== run {run}/{args.repeat}")
                 # Each repeat is one Langfuse experiment run (langfuse-experiments).
                 results, record = _run_as_experiment(
-                    chat_model, cases, args, context, settings.llm_max_tokens, portal, tracer,
+                    chat_model, cases, args, context, ai_settings.llm.max_tokens, portal, tracer,
                     model=model, commit=commit, stamp=stamp, repeat=run, wait=wait,
                 )  # fmt: skip
                 records.append(record)

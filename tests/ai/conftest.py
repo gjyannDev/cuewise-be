@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from app.core.config import Settings
+from app.ai.ai_config import AiSettings
 
 LLM_DEFAULTS = {  # the app refuses to start without a provider, so every settings object here has one
     "LLM_PROVIDERS": "google",
@@ -13,7 +13,7 @@ LLM_DEFAULTS = {  # the app refuses to start without a provider, so every settin
 
 @pytest.fixture
 def settings_with(monkeypatch):
-    """`Settings` built from the env vars given, on top of a valid default provider; other app env vars are cleared."""
+    """`AiSettings` built from the env vars given, on top of a valid default provider; other app env vars are cleared."""
 
     def _settings(**env):
         for name in list(os.environ):
@@ -21,6 +21,6 @@ def settings_with(monkeypatch):
                 monkeypatch.delenv(name, raising=False)
         for name, value in (LLM_DEFAULTS | env).items():
             monkeypatch.setenv(name, value)
-        return Settings(_env_file=None)  # pyright: ignore[reportCallIssue]
+        return AiSettings.load(env_file=None)
 
     return _settings

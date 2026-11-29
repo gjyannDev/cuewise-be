@@ -13,6 +13,7 @@ from langchain_core.messages import AIMessageChunk
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel
 
+from app.ai.ai_config import AiSettings, GoogleSettings, LlmSettings
 from app.ai.llm.llm_chat import ChatModel, complete_chat, complete_structured
 from app.ai.llm.llm_contract import (
     LLMRateLimitError,
@@ -22,7 +23,6 @@ from app.ai.llm.llm_contract import (
 )
 from app.ai.llm.llm_errors import to_llm_error
 from app.ai.llm.llm_factory import build_chat_model
-from app.core.config import Settings
 from tests.ai.llm.test_langchain_behaviour import _response, _ScriptedClient
 from tests.ai.resilience.test_retry import Clock
 from tests.fakes.fakes_chat import FakeChatModel, fake_chunks, fake_reply
@@ -37,11 +37,8 @@ Build = Callable[[list[Outcome]], tuple[ChatModel, Callable[[], list[dict[str, A
 
 def _gemini(outcomes: list[Outcome]):
     # Constructor values win over the environment in pydantic-settings, so the test's own LLM config is used as is.
-    settings = Settings(
-        _env_file=None,  # pyright: ignore[reportCallIssue]
-        llm_providers=["google"],
-        llm_google_api_key="k",  # pyright: ignore[reportArgumentType]
-        llm_google_model="gemini-contract",
+    settings = AiSettings(
+        llm=LlmSettings(providers=["google"], google=GoogleSettings(api_key="k", model="gemini-contract"))  # pyright: ignore[reportArgumentType]
     )
     model = build_chat_model(settings).members[0][1]
     client = _ScriptedClient(*[o if isinstance(o, Exception) else _response(o[0], prompt=o[1], candidates=o[2]) for o in outcomes])

@@ -5,11 +5,11 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
+from app.ai.ai_config import ai_settings
 from app.ai.ai_dependencies import get_chat_model
 from app.ai.llm.llm_chat import ChatModel
 from app.ai.prompts.prompts_context import ContextManager
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.db.session import get_db
 from app.modules.profile.dependencies.profile_dependencies import get_profile_service
 from app.modules.profile.services.profile_service import ProfileService
@@ -36,8 +36,8 @@ def get_answer_service(
         InterviewsRepository(db),
         random.Random(),
         chat_model,
-        settings.llm_max_tokens,
-        llm_budget_seconds=settings.llm_total_budget_seconds,
+        ai_settings.llm.max_tokens,
+        llm_budget_seconds=ai_settings.llm.total_budget_seconds,
         clock=clock,
         context=context,
         tracer=tracer,

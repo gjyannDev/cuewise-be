@@ -7,8 +7,8 @@ import json
 
 import pytest
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import LLMResult, LLMTimeoutError
-from app.core.config import settings
 from app.modules.interviews.constants.interviews_constants import (
     DECIDE_MAX_SECONDS,
     MIN_SECONDS_FOR_WRITE,
@@ -19,7 +19,7 @@ from app.modules.interviews.constants.interviews_constants import (
 @pytest.fixture
 def budget(monkeypatch):
     def _set(seconds: float) -> None:
-        monkeypatch.setattr(settings, "llm_total_budget_seconds", seconds)
+        monkeypatch.setattr(ai_settings.llm, "total_budget_seconds", seconds)
 
     _set(30.0)
     return _set

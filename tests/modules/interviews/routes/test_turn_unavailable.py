@@ -7,8 +7,8 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import LLMRequestError, LLMServerError
-from app.core.config import settings
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
     InterviewQuestion,
@@ -16,7 +16,7 @@ from app.modules.interviews.dependencies.models.interviews_model import (
 )
 from tests.fakes.fakes_provider import FakeStream
 
-SERVER_DOWN = [LLMServerError("503 secret-vendor-host")] * (1 + settings.llm_max_retries)
+SERVER_DOWN = [LLMServerError("503 secret-vendor-host")] * (1 + ai_settings.llm.max_retries)
 
 
 def assert_nothing_saved(db, session_id):
@@ -67,7 +67,7 @@ def test_two_invalid_writes_end_the_turn(started, answer, llm, db):  # AC3, EC3
 
 def test_a_failed_decide_also_ends_the_turn_without_a_write(started, answer, llm, db):  # EC3b
     owner, session_id, question_id = started
-    llm.script_decide(*[LLMServerError("503")] * (1 + settings.llm_max_retries))
+    llm.script_decide(*[LLMServerError("503")] * (1 + ai_settings.llm.max_retries))
 
     r = answer(owner, session_id, question_id)
 
@@ -132,7 +132,7 @@ def test_a_stream_that_breaks_after_text_resets_then_fails(started, stream_answe
 
 def test_a_failed_decide_ends_the_stream_in_an_error_event(started, stream_answer, llm, db):  # EC3b
     owner, session_id, question_id = started
-    llm.script_decide(*[LLMServerError("503")] * (1 + settings.llm_max_retries))
+    llm.script_decide(*[LLMServerError("503")] * (1 + ai_settings.llm.max_retries))
 
     turn = stream_answer(owner, session_id, question_id)
 

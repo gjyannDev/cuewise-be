@@ -1,13 +1,13 @@
+from app.ai.ai_config import AiSettings
 from app.ai.speech.stt.stt_deepgram import DeepgramTranscriber
 from app.ai.speech.tts.tts_deepgram import DeepgramSynthesizer
-from app.core.config import Settings
 from app.core.logging import get_logger
 
 stt_logger = get_logger("app.stt")
 tts_logger = get_logger("app.tts")
 
 
-def build_transcriber(settings: Settings) -> DeepgramTranscriber | None:
+def build_transcriber(settings: AiSettings) -> DeepgramTranscriber | None:
     """Speech-to-text for voice answers; None without a key. Never traced: audio and transcripts stay out of Langfuse.
     """
     speech = settings.speech
@@ -24,7 +24,7 @@ def build_transcriber(settings: Settings) -> DeepgramTranscriber | None:
     )
 
 
-def build_synthesizer(settings: Settings) -> DeepgramSynthesizer | None:
+def build_synthesizer(settings: AiSettings) -> DeepgramSynthesizer | None:
     """Text-to-speech for the interviewer's voice; None without a key (the interview still works, as text). Never
     traced, like the transcriber."""
     speech = settings.speech

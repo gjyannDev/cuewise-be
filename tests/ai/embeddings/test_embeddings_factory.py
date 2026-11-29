@@ -5,8 +5,9 @@ from app.ai.embeddings.embeddings_google import GoogleEmbedder
 
 
 def test_no_google_key_means_no_embedder_and_one_warning(settings_with, app_logs):  # knowledge-base-rag EC7
-    # Settings refuses a listed google provider without its key, so the key is removed after the settings are built.
-    no_key = settings_with().model_copy(update={"llm_google_api_key": None})
+    # LlmSettings refuses a listed google provider without its key, so the key is removed after the settings are built.
+    no_key = settings_with()
+    no_key.llm.google.api_key = None
 
     assert build_embedder(no_key) is None
 

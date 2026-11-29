@@ -169,10 +169,11 @@ def main(
         return int(exit_.code or 0)
 
     if tracer is None:
+        from app.ai.ai_config import ai_settings
         from app.ai.tracing.tracing_tracer import build_tracer
         from app.core.config import settings
 
-        tracer = build_tracer(settings)
+        tracer = build_tracer(ai_settings, environment=settings.app_env)
     if not tracer.enabled:
         out("Langfuse tracing is off: set LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY (the sync talks to Langfuse).")
         return 2

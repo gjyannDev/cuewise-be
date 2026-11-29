@@ -51,6 +51,7 @@ from app.modules.interviews.ai.context.interviews_context import (
     FeedbackScoreInputs,
     FeedbackWriteInputs,
 )
+from app.modules.interviews.constants.interviews_config import FeedbackSettings
 from app.modules.interviews.constants.interviews_constants import (
     CATEGORY_CRITERIA,
     MODULE_DIR,
@@ -512,7 +513,7 @@ def run_feedback(
     args: argparse.Namespace,
     chat_model: ChatModel,
     tracer: Tracer,
-    settings: Any,
+    settings: FeedbackSettings,
     *,
     model: str | None,
     commit: str,
@@ -524,9 +525,9 @@ def run_feedback(
     cases = load_feedback_cases(FEEDBACK_EVAL_CASES_PATH)
     score_version = prompt_registry().route("interviews/feedback_score")
     print(
-        f"feedback: score_max_tokens={settings.feedback_score_max_tokens} "
-        f"write_max_tokens={settings.feedback_write_max_tokens} temperature={settings.feedback_score_temperature} "
-        f"budget={settings.feedback_total_budget_seconds}s cases={len(cases)}\n"
+        f"feedback: score_max_tokens={settings.score_max_tokens} "
+        f"write_max_tokens={settings.write_max_tokens} temperature={settings.score_temperature} "
+        f"budget={settings.total_budget_seconds}s cases={len(cases)}\n"
     )
     item_by_case = dict(zip((c.id for c in cases), feedback_dataset_items(cases), strict=True))
     description = run_description(args.note)
@@ -542,10 +543,10 @@ def run_feedback(
             result = run_feedback_case(
                 chat_model,
                 case,
-                score_max_tokens=settings.feedback_score_max_tokens,
-                write_max_tokens=settings.feedback_write_max_tokens,
-                score_temperature=settings.feedback_score_temperature,
-                budget_seconds=settings.feedback_total_budget_seconds,
+                score_max_tokens=settings.score_max_tokens,
+                write_max_tokens=settings.write_max_tokens,
+                score_temperature=settings.score_temperature,
+                budget_seconds=settings.total_budget_seconds,
                 tracer=tracer,
             )
             gap = level_gap_check(case, result, earlier)
@@ -573,10 +574,10 @@ def run_feedback(
                 prompts={"score": score_version, "write": prompt_registry().route("interviews/feedback_write")},
                 repeat=run,
                 flags={
-                    "score_max_tokens": settings.feedback_score_max_tokens,
-                    "write_max_tokens": settings.feedback_write_max_tokens,
-                    "score_temperature": settings.feedback_score_temperature,
-                    "budget_seconds": settings.feedback_total_budget_seconds,
+                    "score_max_tokens": settings.score_max_tokens,
+                    "write_max_tokens": settings.write_max_tokens,
+                    "score_temperature": settings.score_temperature,
+                    "budget_seconds": settings.total_budget_seconds,
                 },
                 extra={"note": description},
             ),

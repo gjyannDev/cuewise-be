@@ -1,7 +1,7 @@
 import pytest
 
+from app.ai.ai_config import ai_settings
 from app.ai.ai_dependencies import get_chat_model
-from app.core.config import settings
 from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.modules.profile.constants.profile_constants import RESUME_UPLOADS_PER_MINUTE
@@ -13,7 +13,7 @@ from tests.modules.profile.profile_fixtures import ProfileLLM
 def profile_llm(monkeypatch):
     # Transport retries are RetryPolicy's (tests/ai): here a scripted error must end the extraction at once,
     # not be retried into the fake's default (valid) reply.
-    monkeypatch.setattr(settings, "llm_max_retries", 0)
+    monkeypatch.setattr(ai_settings.llm, "max_retries", 0)
     handle = ProfileLLM()
     app.dependency_overrides[get_chat_model] = lambda: handle.model
     yield handle

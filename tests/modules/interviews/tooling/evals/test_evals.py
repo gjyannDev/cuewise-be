@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import (
     LLMBadResponseError,
     LLMRequestError,
@@ -13,7 +14,6 @@ from app.ai.llm.llm_contract import (
 )
 from app.ai.prompts.prompts_context import ContextManager, Task
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.context.interviews_context import (
     WindowLedger,
     build_context_manager,
@@ -165,7 +165,7 @@ def test_run_case_records_the_reply_and_usage(case):
 
 def test_a_provider_error_fails_the_case_without_crashing(case):
     # A 503 is retried by the call layer (U3b1), so it fails the case only once every attempt has failed.
-    result = run_case(FakeProvider([LLMServerError("503")] * (1 + settings.llm_max_retries)), case, max_tokens=800)
+    result = run_case(FakeProvider([LLMServerError("503")] * (1 + ai_settings.llm.max_retries)), case, max_tokens=800)
 
     assert not result.passed and result.error == "LLMServerError"
 
@@ -526,7 +526,7 @@ def test_run_stream_case_streams_v5_and_records_usage_and_the_first_token(case):
 
 def test_a_streamed_provider_error_fails_the_case_without_crashing(case):  # AC18
     # A 503 before any text is retried by the call layer (U3b1), so it fails the case once every attempt failed.
-    result = run_stream_case(FakeProvider([LLMServerError("503")] * (1 + settings.llm_max_retries)), case, max_tokens=800)
+    result = run_stream_case(FakeProvider([LLMServerError("503")] * (1 + ai_settings.llm.max_retries)), case, max_tokens=800)
 
     assert not result.passed and result.error == "LLMServerError"
 

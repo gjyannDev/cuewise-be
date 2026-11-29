@@ -8,7 +8,7 @@ The AI call layer has two retry layers, kept apart on purpose:
 - Content retries (`app/modules/interviews/ai/turn/interviews_reply_attempts.py`): the model answered, but the answer was
   malformed. No backoff and no HTTP errors; an `LLMError` from this layer stops them.
 
-Worst case, one LLM task makes (llm_max_retries + 1) x MAX_REPLY_ATTEMPTS HTTP calls (3 x 2 = 6 with the defaults);
+Worst case, one LLM task makes (LLM_MAX_RETRIES + 1) x MAX_REPLY_ATTEMPTS HTTP calls (3 x 2 = 6 with the defaults);
 `tests/ai/test_retry_budget.py` pins it so a new layer can't silently multiply it.
 """
 

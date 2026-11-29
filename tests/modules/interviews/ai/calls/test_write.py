@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 from google.api_core import exceptions as gx
 
+from app.ai.ai_config import ai_settings
 from app.ai.prompts.prompts_context import ContextTooLargeError
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.calls.interviews_write import write
 from app.modules.interviews.ai.context.interviews_context import (
     CONTEXT_MANAGER,
@@ -105,12 +105,12 @@ def test_an_empty_reply_is_not_retried(app_logs):  # EC2: an empty reply would f
 
 
 def test_a_transport_error_is_retried_by_the_call_layer_only(app_logs):  # EC3
-    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + settings.llm_max_retries) + [reply()])
+    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + ai_settings.llm.max_retries) + [reply()])
 
     written = run(model)
 
     # The call layer's retries are the only ones: write itself makes no further attempt.
-    assert written.reply is None and len(model.calls) == 1 + settings.llm_max_retries
+    assert written.reply is None and len(model.calls) == 1 + ai_settings.llm.max_retries
     [line] = call_lines(app_logs)
     assert "outcome=LLMServerError" in line and "down" not in line
 

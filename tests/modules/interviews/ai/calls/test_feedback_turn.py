@@ -11,9 +11,9 @@ import uuid
 from google.api_core import exceptions as gx
 from pydantic import PrivateAttr
 
+from app.ai.ai_config import ai_settings
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.ai.calls.interviews_feedback import (
     FeedbackThread,
     ThreadTurn,
@@ -164,12 +164,12 @@ def test_an_empty_reply_keeps_its_failure_code():  # EC2: `empty_reply` is the s
 
 
 def test_a_transport_error_is_retried_by_the_call_layer_then_fails():  # EC3
-    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + settings.llm_max_retries) + [score_json()])
+    model = FakeChatModel([gx.ServiceUnavailable("down")] * (1 + ai_settings.llm.max_retries) + [score_json()])
 
     scored = score(model)
 
     assert scored.result is None and scored.failure == "LLMServerError"
-    assert len(model.calls) == 1 + settings.llm_max_retries
+    assert len(model.calls) == 1 + ai_settings.llm.max_retries
 
 
 class SlowFirstCall(FakeChatModel):

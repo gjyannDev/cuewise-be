@@ -1,7 +1,7 @@
 """The worst-case number of HTTP calls one logical call can make, across both retry layers (U2 AC10, EC14, EC15).
 
 Transport retries (`RetryPolicy`, inside the call helper or each vendor adapter) and content retries (`ReplyAttempts`,
-in the interview reply loops) multiply: one LLM task makes at most (llm_max_retries + 1) x MAX_REPLY_ATTEMPTS calls.
+in the interview reply loops) multiply: one LLM task makes at most (LLM_MAX_RETRIES + 1) x MAX_REPLY_ATTEMPTS calls.
 The decide cases run on the fake chat model behind the LangChain call helper (U3b1 FR12), each scripted vendor error
 or reply standing for one HTTP call; the embedder and Deepgram cases drive the real adapters on a mock transport. A
 new retry layer, or a changed limit, makes them fail loudly.
@@ -14,13 +14,13 @@ import httpx
 import pytest
 from google.api_core import exceptions as gx
 
+from app.ai.ai_config import ai_settings
 from app.ai.embeddings.embeddings_contract import EmbeddingKind
 from app.ai.embeddings.embeddings_google import GoogleEmbedder
 from app.ai.llm.llm_chain import ChatChain, as_chain
 from app.ai.llm.llm_contract import LLMServerError
 from app.ai.speech.stt.stt_deepgram import DeepgramTranscriber
 from app.ai.speech.tts.tts_deepgram import DeepgramSynthesizer
-from app.core.config import settings
 from app.modules.interviews.ai.calls.interviews_decide import decide
 from app.modules.interviews.ai.context.interviews_context import (
     InterviewerInputs,
@@ -36,7 +36,7 @@ from app.modules.interviews.constants.interviews_constants import (
 from app.modules.interviews.utils.interviews_utils import QuestionTurn
 from tests.fakes.fakes_chat import FakeChatModel
 
-LLM_WORST_CASE = (settings.llm_max_retries + 1) * MAX_REPLY_ATTEMPTS
+LLM_WORST_CASE = (ai_settings.llm.max_retries + 1) * MAX_REPLY_ATTEMPTS
 
 
 @pytest.fixture
@@ -91,7 +91,7 @@ def run_decide(script, clock: Clock, members: tuple[tuple[str, FakeChatModel], .
         build_context_manager(),
         uuid.uuid4(),
         inputs,
-        Deadline(clock, settings.llm_total_budget_seconds),
+        Deadline(clock, ai_settings.llm.total_budget_seconds),
         max_tokens=200,
         clock=clock,
         sleep=clock.sleep,
@@ -102,7 +102,7 @@ def run_decide(script, clock: Clock, members: tuple[tuple[str, FakeChatModel], .
 def test_the_chain_multiplies_the_worst_case_by_the_provider_count_and_no_more():  # AC6, EC16, U3c FR chain
     clock = Clock()
     transport = [gx.ServiceUnavailable("503")]
-    rounds = settings.llm_max_retries + 1  # each reply attempt: this many passes over the chain
+    rounds = ai_settings.llm.max_retries + 1  # each reply attempt: this many passes over the chain
     # Every provider fails every pass, except the last provider of the last pass, which gets a malformed reply.
     first = FakeChatModel(transport * rounds * (MAX_REPLY_ATTEMPTS + 1), default=MALFORMED_REPLY)
     second = FakeChatModel(
@@ -118,7 +118,7 @@ def test_the_chain_multiplies_the_worst_case_by_the_provider_count_and_no_more()
 def test_both_layers_fully_used_never_exceed_the_worst_case():  # EC15, U3b1 FR12
     clock = Clock()
     # Every reply attempt: transport failures until its last transport attempt, which gets a malformed reply.
-    per_reply = [gx.ServiceUnavailable("503")] * settings.llm_max_retries + [MALFORMED_REPLY]
+    per_reply = [gx.ServiceUnavailable("503")] * ai_settings.llm.max_retries + [MALFORMED_REPLY]
 
     (decision, results, _), calls = run_decide(per_reply * (MAX_REPLY_ATTEMPTS + 1), clock)
 
@@ -133,7 +133,7 @@ def test_a_transport_error_stops_the_reply_loop():  # EC14: the two layers never
     (decision, results, _), calls = run_decide([gx.ServiceUnavailable("503")] * LLM_WORST_CASE, clock)
 
     assert decision is None and results == []
-    assert len(calls) == settings.llm_max_retries + 1
+    assert len(calls) == ai_settings.llm.max_retries + 1
 
 
 def test_the_embedder_makes_at_most_its_retries_plus_one_calls():  # AC10
@@ -144,8 +144,8 @@ def test_the_embedder_makes_at_most_its_retries_plus_one_calls():  # AC10
         model="gemini-embedding-001",
         dimensions=4,
         base_url="https://google.test/v1beta",
-        timeout_seconds=settings.embedding_timeout_seconds,
-        max_retries=settings.embedding_max_retries,
+        timeout_seconds=ai_settings.embeddings.timeout_seconds,
+        max_retries=ai_settings.embeddings.max_retries,
         transport=httpx.MockTransport(handler),
         sleep=clock.sleep,
         clock=clock,
@@ -154,7 +154,7 @@ def test_the_embedder_makes_at_most_its_retries_plus_one_calls():  # AC10
     with pytest.raises(LLMServerError):
         embedder.embed(["a"], kind=EmbeddingKind.query)
 
-    assert len(calls) == settings.embedding_max_retries + 1 == 2
+    assert len(calls) == ai_settings.embeddings.max_retries + 1 == 2
 
 
 @pytest.mark.anyio
@@ -176,7 +176,7 @@ async def test_deepgram_makes_at_most_its_retries_plus_one_calls_per_direction(d
     }
     with pytest.raises(LLMServerError):
         if direction == "transcribe":
-            stt = settings.speech.stt
+            stt = ai_settings.speech.stt
             adapter = DeepgramTranscriber(
                 model="nova-3",
                 timeout_seconds=stt.timeout_seconds,
@@ -187,7 +187,7 @@ async def test_deepgram_makes_at_most_its_retries_plus_one_calls_per_direction(d
             expected = stt.max_retries + 1
             await adapter.transcribe(b"audio", content_type="audio/webm")
         else:
-            tts = settings.speech.tts
+            tts = ai_settings.speech.tts
             adapter = DeepgramSynthesizer(
                 model="aura-2-thalia-en",
                 encoding="mp3",

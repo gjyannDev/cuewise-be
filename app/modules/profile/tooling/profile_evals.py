@@ -174,15 +174,15 @@ def main(
     sleep: Callable[[float], None] = time.sleep,
 ) -> int:
     args = _parser().parse_args(argv)
+    from app.ai.ai_config import ai_settings
     from app.ai.llm.llm_factory import build_chat_model
     from app.ai.tracing.tracing_tracer import build_tracer
-    from app.core.config import settings
 
-    model = args.model or settings.llm_provider_configs[0].model
+    model = args.model or ai_settings.llm.provider_configs[0].model
     if chat_model is None:
         # The app's own provider chain (U3a: extraction runs on LangChain), traced like the app's.
-        tracer = tracer or build_tracer(settings, environment="eval")
-        chat_model = build_chat_model(settings, model=args.model, tracer=tracer)
+        tracer = tracer or build_tracer(ai_settings, environment="eval")
+        chat_model = build_chat_model(ai_settings, model=args.model, tracer=tracer)
     tracer = tracer or Tracer(None)
     cases = load_cases()
     print(f"model={model} prompt={PROFILE_VERSION} cases={len(cases)} repeat={args.repeat}\n")
@@ -200,7 +200,7 @@ def main(
 
     def run_one(case: EvalCase) -> CaseResult:
         wait()
-        result = run_case(chat_model, case, max_tokens=settings.llm_max_tokens)
+        result = run_case(chat_model, case, max_tokens=ai_settings.llm.max_tokens)
         _print_case(case, result)
         return result
 

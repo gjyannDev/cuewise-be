@@ -22,7 +22,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.ai.ai_config import ai_settings
 from app.core.logging import LOG_FILE
 from app.db import models  # noqa: F401  (registers every model before the session is used)
 from app.db.session import SessionLocal
@@ -77,7 +77,7 @@ def main(
         return "no interview found"
     interviews = [(s, repository.list_session_questions(s.id), repository.list_messages(s.id)) for s in sessions]
     events = parse_log(log_lines)
-    budget = settings.llm_total_budget_seconds
+    budget = ai_settings.llm.total_budget_seconds
     if last:
         report = analyze_rollup(interviews, events, budget_seconds=budget)
     else:

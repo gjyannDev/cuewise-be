@@ -2,10 +2,10 @@
 
 from typing import Any
 
+from app.ai.ai_config import SpeechEncoding
 from app.ai.llm.llm_contract import LLMBadResponseError
 from app.ai.speech.speech_deepgram import _DeepgramAdapter
 from app.ai.speech.tts.tts_contract import SynthesisResult
-from app.core.config import SpeechEncoding
 
 SPEAK_PATH = "v1/speak"
 # Aura `encoding` -> the media type its audio is, used only when the response doesn't say (Aura's default containers).

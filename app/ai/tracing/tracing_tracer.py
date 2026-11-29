@@ -14,6 +14,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from typing import Any, NamedTuple
 
+from app.ai.ai_config import AiSettings
 from app.ai.llm.llm_contract import ChatMessage, LLMError, LLMResult
 from app.core.logging import get_logger
 
@@ -407,23 +408,22 @@ class Tracer:
                 logger.warning("langfuse_failed", action="shutdown step", error=type(exc).__name__)
 
 
-def build_tracer(settings: Any, *, environment: str | None = None) -> Tracer:
-    """On only when both keys are set. `environment` overrides APP_ENV (the eval runner passes "eval")."""
-    if not settings.langfuse_enabled:
-        if (
-            settings.langfuse_public_key is not None
-            or settings.langfuse_secret_key is not None
-        ):
+def build_tracer(settings: AiSettings, *, environment: str) -> Tracer:
+    """On only when both keys are set. `environment` labels every trace: the caller passes APP_ENV, or "eval" for the
+    eval runner."""
+    public_key, secret_key = settings.langfuse.public_key, settings.langfuse.secret_key
+    if public_key is None or secret_key is None:
+        if public_key is not None or secret_key is not None:
             logger.warning("Langfuse tracing is off: set both LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY")
         return Tracer(None)
     try:
         from langfuse import Langfuse
 
         client = Langfuse(
-            public_key=settings.langfuse_public_key.get_secret_value(),
-            secret_key=settings.langfuse_secret_key.get_secret_value(),
-            base_url=settings.langfuse_base_url,
-            environment=environment or settings.app_env,
+            public_key=public_key.get_secret_value(),
+            secret_key=secret_key.get_secret_value(),
+            base_url=settings.langfuse.base_url,
+            environment=environment,
         )
     except Exception as exc:  # noqa: BLE001  fail-open: tracing turns off instead of stopping startup
         logger.warning("langfuse_failed", action="client setup", error=type(exc).__name__, outcome="tracing_off")

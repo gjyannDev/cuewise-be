@@ -8,9 +8,9 @@ from contextlib import nullcontext
 import pytest
 from google.api_core import exceptions as gx
 
+from app.ai.ai_config import ai_settings
 from app.ai.tracing.tracing_chat import TracerHandle
 from app.ai.tracing.tracing_tracer import Tracer
-from app.core.config import settings
 from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_MAX_LENGTH,
     SUMMARY_TASK,
@@ -139,7 +139,7 @@ def test_a_reply_the_app_would_reject_is_still_scored():  # the checks read the 
 
 
 def test_a_provider_error_is_an_errored_case_not_a_crash(monkeypatch):
-    monkeypatch.setattr(settings, "llm_max_retries", 0)
+    monkeypatch.setattr(ai_settings.llm, "max_retries", 0)
     result = run_summary_case(FakeChatModel([gx.ServiceUnavailable("down")]), case(), max_tokens=4000)
     assert result.error == "LLMServerError" and not result.passed and result.checks == []
 

@@ -41,7 +41,7 @@ class GoogleEmbedder(Embeddings):
         dimensions: int,
         base_url: str,
         timeout_seconds: float,
-        # The settings' `embedding_max_retries` in the app; 1 is its default.
+        # The settings' `EMBEDDING_MAX_RETRIES` in the app; 1 is its default.
         max_retries: int = 1,
         # Injected so tests can script responses and run retries without real waiting.
         transport: httpx.BaseTransport | None = None,

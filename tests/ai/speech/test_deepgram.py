@@ -5,6 +5,7 @@ from urllib.parse import parse_qs
 import httpx
 import pytest
 
+from app.ai.ai_config import SpeechEncoding
 from app.ai.llm.llm_contract import (
     LLMBadResponseError,
     LLMRequestError,
@@ -13,7 +14,6 @@ from app.ai.llm.llm_contract import (
 )
 from app.ai.speech.stt.stt_deepgram import DeepgramTranscriber
 from app.ai.speech.tts.tts_deepgram import SPEAK_CONTENT_TYPES, DeepgramSynthesizer
-from app.core.config import SpeechEncoding
 
 pytestmark = pytest.mark.anyio
 
