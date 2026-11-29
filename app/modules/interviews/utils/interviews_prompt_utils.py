@@ -1,57 +1,66 @@
-"""The startup prompt check: every routed prompt version loads and renders through its real renderer.
+"""The startup prompt check: the registry is consistent, and every routed version's declared variables are exactly the
+values its call supplies.
 
-Rendering with sample values catches what reading alone would not: a {{placeholder}} the renderer has no value for.
-`app/main.py` runs it before the first request, so a broken prompt stops the app instead of failing mid-interview.
+`registry.validate()` covers files, hashes, declared vs placeholder variables and routes. This adds the other half of
+the contract: for each route, the names the call code fills (`*_values`, plus the history through `messages`) must equal
+the version's declared `variables`, so a prompt that needs a value the code lacks (or ignores one it passes) is caught
+before the first request instead of failing mid-interview. `app/main.py` runs it before anything else.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+
+from app.core.ai.prompt_registry import PromptRegistry, prompt_registry
 
 from ..constants.interviews_constants import InterviewType, JobRole, Level
-from ..constants.interviews_prompt_registry import INTERVIEWER_ROUTES, SINGLE_ROUTES
 from .interviews_utils import (
-    load_prompt,
-    render_decision_prompt,
-    render_feedback_score_prompt,
-    render_feedback_write_prompt,
-    render_interviewer_prompt,
-    render_interviewer_v2_prompt,
-    render_summary_prompt,
+    decision_values,
+    feedback_score_values,
+    feedback_write_values,
+    interviewer_v2_values,
+    interviewer_values,
+    summary_values,
 )
 
 _SETUP = {"role": JobRole.backend, "level": Level.senior, "interview_type": InterviewType.mixed}
 
-# Each route's renderer, called with sample values: the template is the only thing that varies.
-_RENDERERS: dict[str, Callable[[str], str]] = {
-    "full_history": lambda t: render_interviewer_prompt(**_SETUP, question_number=1, question_count=5, template=t),
-    "follow_up_decision": lambda t: render_decision_prompt(**_SETUP, template=t),
-    "job_description_summary": lambda t: render_summary_prompt(t),
-    "feedback_score": lambda t: render_feedback_score_prompt(**_SETUP, template=t),
-    "feedback_write": lambda t: render_feedback_write_prompt(**_SETUP, template=t),
+# The values each route's call fills (sample inputs: only the names matter). The history is always `messages`.
+_SUPPLIED: dict[str, Callable[[], Mapping[str, object]]] = {
+    "interviews/interviewer_turn": lambda: interviewer_v2_values(**_SETUP, question_count=5),
+    "interviews/interviewer_stream": lambda: interviewer_v2_values(**_SETUP, question_count=5),
+    "interviews/full_history": lambda: interviewer_values(**_SETUP, question_number=1, question_count=5),
+    "interviews/follow_up_decision": lambda: decision_values(**_SETUP),
+    "interviews/job_description_summary": summary_values,
+    "interviews/feedback_score": lambda: feedback_score_values(**_SETUP),
+    "interviews/feedback_write": lambda: feedback_write_values(**_SETUP),
+    # The résumé prompt takes no values: the résumé itself is the user message.
+    "profile/profile_extract": dict,
 }
 
 
-def _interviewer(template: str) -> str:
-    return render_interviewer_v2_prompt(**_SETUP, question_count=5, template=template)
-
-
 class PromptCheckError(Exception):
-    """One or more routed prompts cannot be sent; the message lists each one."""
+    """One or more prompts cannot be sent; the message lists each one."""
 
 
-def _routed() -> list[tuple[str, Callable[[str], str]]]:
-    routed = [(version, _interviewer) for table in INTERVIEWER_ROUTES.values() for version in table.values()]
-    return routed + [(version, _RENDERERS[task]) for task, version in SINGLE_ROUTES.items()]
-
-
-def check_prompts(load: Callable[[str], str] = load_prompt) -> None:
-    """Raises PromptCheckError naming every routed version whose file is missing or has an unsupplied placeholder."""
-    problems: list[str] = []
-    for version, render in dict(_routed()).items():
-        try:
-            render(load(version))
-        except FileNotFoundError:
-            problems.append(f"{version}: file not found")
-        except KeyError as missing:
-            problems.append(f"{version}: no value for {{{{{missing.args[0]}}}}}")
+def check_prompts(registry: PromptRegistry | None = None) -> None:
+    """Raises PromptCheckError naming every file, hash, variable or route problem in the registry."""
+    registry = registry or prompt_registry()
+    problems = registry.validate()
+    for path, variant in registry.routes():
+        name = registry.langfuse_name(path, variant)
+        if path not in _SUPPLIED:
+            problems.append(f"{name}: the startup check knows no values for this route")
+            continue
+        version = registry.route(path, variant)
+        entry = registry.versions.get(version)
+        if entry is None:
+            continue  # validate() already named it
+        supplied = set(_SUPPLIED[path]())
+        declared = set(entry.variables)
+        problems += [
+            f"{name}: {version} declares {{{{{v}}}}} but the call supplies no value for it" for v in sorted(declared - supplied)
+        ]
+        problems += [
+            f"{name}: the call supplies {{{{{v}}}}} but {version} does not declare it" for v in sorted(supplied - declared)
+        ]
     if problems:
-        raise PromptCheckError("Prompt check failed:\n" + "\n".join(problems))
+        raise PromptCheckError("Prompt check failed:\n" + "\n".join(dict.fromkeys(problems)))

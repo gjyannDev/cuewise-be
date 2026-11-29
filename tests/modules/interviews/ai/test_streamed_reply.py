@@ -3,6 +3,7 @@ then plain question text checked like v4's once complete (sse-streaming Step 12;
 
 import pytest
 
+from app.core.ai.prompt_registry import prompt_registry
 from app.modules.interviews.ai.interviews_reply import (
     InvalidReplyError,
     parse_interviewer_reply,
@@ -10,17 +11,14 @@ from app.modules.interviews.ai.interviews_reply import (
     split_header,
 )
 from app.modules.interviews.constants.interviews_constants import (
-    INTERVIEWER_V5_PROMPT_VERSION,
     MAX_QUESTION_LENGTH,
     InterviewType,
     JobRole,
     Level,
     QuestionCategory,
 )
-from app.modules.interviews.utils.interviews_utils import (
-    load_prompt,
-    render_interviewer_v2_prompt,
-)
+from app.modules.interviews.utils.interviews_utils import interviewer_v2_values
+from tests.prompt_render import version_text
 
 # --- split_header: the category line, read incrementally ---
 
@@ -133,18 +131,15 @@ def test_the_json_parser_is_unchanged():
 
 
 def test_v5_has_the_six_sections_in_order():  # AC12
-    headings = [line for line in load_prompt(INTERVIEWER_V5_PROMPT_VERSION).splitlines() if line.startswith("# ")]
+    headings = [line for line in prompt_registry().text("interviewer_v5").splitlines() if line.startswith("# ")]
 
     assert headings == ["# Role", "# Task", "# Input", "# Output", "# Constraints", "# Capabilities"]
 
 
 def test_v5_renders_fully_and_asks_for_the_header_and_plain_text():  # AC12
-    text = render_interviewer_v2_prompt(
-        role=JobRole.backend,
-        level=Level.junior,
-        interview_type=InterviewType.mixed,
-        question_count=5,
-        template=load_prompt(INTERVIEWER_V5_PROMPT_VERSION),
+    text = version_text(
+        "interviewer_v5",
+        interviewer_v2_values(role=JobRole.backend, level=Level.junior, interview_type=InterviewType.mixed, question_count=5),
     )
 
     assert "{{" not in text and "<interview_status>" in text

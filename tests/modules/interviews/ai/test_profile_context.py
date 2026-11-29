@@ -22,10 +22,6 @@ from app.modules.interviews.constants.interviews_constants import (
     DECISION_TASK,
     INTERVIEWER_STREAM_TASK,
     INTERVIEWER_TASK,
-    INTERVIEWER_V4_PROMPT_VERSION,
-    INTERVIEWER_V7_JSON_PROMPT_VERSION,
-    INTERVIEWER_V8_JSON_PROMPT_VERSION,
-    INTERVIEWER_V8_PROMPT_VERSION,
     KNOWLEDGE_HEADING_MAX_LENGTH,
     KNOWLEDGE_SECTION_MAX_LENGTH,
     PROFILE_TOKEN_ALLOWANCE,
@@ -149,8 +145,8 @@ PROFILE = CandidateProfile(
     projects=[Project(name="ZZPROJECT-ledger", description="Double-entry.", technologies=["PostgreSQL"])],
 )
 V8_BY_TASK = [
-    (INTERVIEWER_TASK, INTERVIEWER_V8_JSON_PROMPT_VERSION),
-    (INTERVIEWER_STREAM_TASK, INTERVIEWER_V8_PROMPT_VERSION),
+    (INTERVIEWER_TASK, "interviewer_v8_json"),
+    (INTERVIEWER_STREAM_TASK, "interviewer_v8"),
 ]
 
 
@@ -195,7 +191,7 @@ def test_a_follow_up_write_never_carries_the_profile(task, notes):  # AC6
     built = CONTEXT_MANAGER.build(task, data)
 
     assert "ZZ" not in everything(built)
-    assert built.prompt_version not in (INTERVIEWER_V8_PROMPT_VERSION, INTERVIEWER_V8_JSON_PROMPT_VERSION)
+    assert built.prompt_version not in ("interviewer_v8", "interviewer_v8_json")
     # Byte-identical to the same follow-up without a profile.
     without = CONTEXT_MANAGER.build(task, data._replace(candidate_profile=None))
     assert (built.messages, built.prompt_version) == (without.messages, without.prompt_version)
@@ -233,11 +229,11 @@ def max_profile() -> CandidateProfile:
 
 
 def manager_for(limit: int, *, allowance: int = 0, profile_allowance: int = 0) -> ContextManager:
-    plain = WindowLedger(INTERVIEWER_V4_PROMPT_VERSION, limit=limit)
+    plain = WindowLedger("interviewer_v4", limit=limit)
     strategy = WithInterviewData(
         plain,
-        INTERVIEWER_V7_JSON_PROMPT_VERSION,
-        INTERVIEWER_V8_JSON_PROMPT_VERSION,
+        "interviewer_v7_json",
+        "interviewer_v8_json",
         allowance=allowance,
         profile_allowance=profile_allowance,
     )
@@ -246,7 +242,7 @@ def manager_for(limit: int, *, allowance: int = 0, profile_allowance: int = 0) -
 
 def default_strategy() -> WithInterviewData:
     return WithInterviewData(
-        WindowLedger(INTERVIEWER_V4_PROMPT_VERSION), INTERVIEWER_V7_JSON_PROMPT_VERSION, INTERVIEWER_V8_JSON_PROMPT_VERSION
+        WindowLedger("interviewer_v4"), "interviewer_v7_json", "interviewer_v8_json"
     )
 
 
@@ -282,14 +278,14 @@ def test_a_profile_interview_just_over_the_plain_limit_fits_with_the_profile_all
     built = manager_for(limit, profile_allowance=PROFILE_TOKEN_ALLOWANCE).build("w", data)
 
     assert built.report.dropped == 0 and built.report.counts["profile"] == 1
-    assert built.prompt_version == INTERVIEWER_V8_JSON_PROMPT_VERSION
+    assert built.prompt_version == "interviewer_v8_json"
     assert manager_for(limit).build("w", data).report.counts["profile"] == 0  # without the allowance it would drop
 
 
 def test_over_the_limit_history_goes_first_then_the_profile_then_the_notes():
     data = inputs(8, candidate_profile=PROFILE)
     whole = CONTEXT_MANAGER.build(INTERVIEWER_TASK, data)
-    history = WindowLedger(INTERVIEWER_V4_PROMPT_VERSION).droppable(data)
+    history = WindowLedger("interviewer_v4").droppable(data)
     assert history >= 1
 
     # Barely over: older history is trimmed, both blocks stay.
@@ -302,7 +298,7 @@ def test_over_the_limit_history_goes_first_then_the_profile_then_the_notes():
     no_profile = manager_for(estimate_tokens(full_trim.messages) - 1).build("w", data)
     assert no_profile.report.dropped == history + 1
     assert (no_profile.report.counts["profile"], no_profile.report.counts["reference_notes"]) == (0, len(NOTES))
-    assert no_profile.prompt_version == INTERVIEWER_V7_JSON_PROMPT_VERSION
+    assert no_profile.prompt_version == "interviewer_v7_json"
     assert "<candidate_profile>" not in no_profile.messages[1].content
     assert "<reference_notes>" in no_profile.messages[1].content
 
@@ -310,16 +306,16 @@ def test_over_the_limit_history_goes_first_then_the_profile_then_the_notes():
     neither = manager_for(estimate_tokens(no_profile.messages) - 1).build("w", data)
     assert neither.report.dropped == history + 2
     assert (neither.report.counts["profile"], neither.report.counts["reference_notes"]) == (0, 0)
-    assert neither.prompt_version == INTERVIEWER_V4_PROMPT_VERSION
+    assert neither.prompt_version == "interviewer_v4"
 
 
 def test_neither_block_can_make_the_input_too_large():  # never a bank fallback because of a block
     data = inputs(0, candidate_profile=max_profile())
-    plain_size = estimate_tokens(WindowLedger(INTERVIEWER_V4_PROMPT_VERSION).build(data, 0).messages)
+    plain_size = estimate_tokens(WindowLedger("interviewer_v4").build(data, 0).messages)
 
     built = manager_for(plain_size).build("w", data)  # fits only with both blocks gone
 
-    assert built.prompt_version == INTERVIEWER_V4_PROMPT_VERSION
+    assert built.prompt_version == "interviewer_v4"
     assert (built.report.counts["profile"], built.report.counts["reference_notes"]) == (0, 0)
 
 

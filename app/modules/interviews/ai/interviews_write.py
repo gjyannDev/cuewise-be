@@ -4,7 +4,7 @@ LangChain call layer (U3b1)."""
 import logging
 import uuid
 
-from app.core.ai.chat import ChatModel, complete_chat, fixed_prompt
+from app.core.ai.chat import ChatModel, complete_chat
 from app.core.ai.context import ContextManager, ContextTooLargeError
 from app.core.ai.provider import LLMError, LLMResult
 
@@ -47,7 +47,6 @@ def write(
         )
         return Written(None, [], None)
     version = built.prompt_version
-    prompt = fixed_prompt(built.messages)
     # The code-side repeat check always sees every earlier question, whatever the strategy sent.
     earlier = [turn.question for turn in inputs.turns]
     results: list[LLMResult] = []
@@ -56,11 +55,12 @@ def write(
         try:
             result = complete_chat(
                 model,
-                prompt,
-                {},
+                built.prompt,
+                built.inputs,
                 max_tokens=max_tokens,
                 budget_seconds=remaining,
                 labels=write_trace_labels(INTERVIEWER_TASK, built, budget_left_ms),
+                prompt_link=built.link,
             )
         except LLMError as exc:
             log_llm_error(exc, INTERVIEWER_TASK, version, budget_left_ms)

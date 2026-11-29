@@ -17,8 +17,6 @@ import pytest
 from app.core.ai.fake import FakeEmbedder
 from app.core.ai.provider import LLMResult
 from app.modules.interviews.constants.interviews_constants import (
-    INTERVIEWER_V7_PROMPT_VERSION,
-    INTERVIEWER_V8_PROMPT_VERSION,
     RETRIEVAL_PROFILE_SLOTS,
 )
 from app.modules.interviews.repositories.interviews_knowledge_repository import (
@@ -142,7 +140,7 @@ def test_arms_c_d_e_are_one_run_each_with_their_prompt_and_profile(db, corpus, l
     runs = lf.experiments
     assert [r["metadata"]["arm"] for r in runs] == ["C", "D", "E"]
     versions = {r["metadata"]["arm"]: r["metadata"]["prompt.interviewer"] for r in runs}
-    assert versions == {"C": INTERVIEWER_V7_PROMPT_VERSION, "D": INTERVIEWER_V8_PROMPT_VERSION, "E": INTERVIEWER_V8_PROMPT_VERSION}
+    assert versions == {"C": "interviewer_v7", "D": "interviewer_v8", "E": "interviewer_v8"}
     assert all(r["metadata"]["profile_slots"] == str(RETRIEVAL_PROFILE_SLOTS) for r in runs)
     with_profile = [p for p in writer.prompts if "<candidate_profile>" in p[1].content]
     without = [p for p in writer.prompts if "<candidate_profile>" not in p[1].content]

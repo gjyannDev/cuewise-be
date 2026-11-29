@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from app.core.ai.chat import ChatModel
 from app.core.ai.context import ContextManager
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMResult
 from app.core.ai.tracing import ExperimentRun, Tracer
 from app.core.logging import bind_log_context
@@ -52,10 +53,6 @@ from ..constants.interviews_constants import (
     QuestionCategory,
     QuestionKind,
     TextSource,
-)
-from ..constants.interviews_prompt_registry import (
-    FEEDBACK_SCORE_VERSION,
-    FEEDBACK_WRITE_VERSION,
 )
 from ..tooling.interviews_evals import DATASET_PREFIX, Check
 from .interviews_eval_runs import (
@@ -523,6 +520,7 @@ def run_feedback(
     """Every case, in file order, once per repeat; each repeat is one Langfuse experiment run of the feedback dataset.
     The console is unchanged apart from its last line, which names the runs (or says why nothing was recorded)."""
     cases = load_feedback_cases(FEEDBACK_EVAL_CASES_PATH)
+    score_version = prompt_registry().route("interviews/feedback_score")
     print(
         f"feedback: score_max_tokens={settings.feedback_score_max_tokens} "
         f"write_max_tokens={settings.feedback_write_max_tokens} temperature={settings.feedback_score_temperature} "
@@ -565,12 +563,12 @@ def run_feedback(
             scores_of=lambda result: [*feedback_scores_for(result), ("errored", result.error is not None, result.error)],
             run_scores_of=feedback_run_scores,
             name="feedback",
-            run_name=run_name("feedback", stamp, run, label=f"{FEEDBACK_SCORE_VERSION}/{model or 'default-model'}"),
+            run_name=run_name("feedback", stamp, run, label=f"{score_version}/{model or 'default-model'}"),
             metadata=run_metadata(
                 task="feedback",
                 commit=commit,
                 model=model,
-                prompts={"score": FEEDBACK_SCORE_VERSION, "write": FEEDBACK_WRITE_VERSION},
+                prompts={"score": score_version, "write": prompt_registry().route("interviews/feedback_write")},
                 repeat=run,
                 flags={
                     "score_max_tokens": settings.feedback_score_max_tokens,

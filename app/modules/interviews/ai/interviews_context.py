@@ -18,6 +18,13 @@ from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
 from app.core.ai.context import BuiltContext, ContextManager, StrategyOutput, Task
+from app.core.ai.prompt_store import PromptStore, ResolvedPrompt, repo_prompt_store
+from app.core.ai.prompts import (
+    MESSAGES,
+    langchain_message,
+    prompt_template,
+    render_messages,
+)
 from app.core.ai.provider import ChatMessage
 from app.core.ai.tracing import REDACT_LABEL
 from app.modules.profile.schemas.profile_schema import CandidateProfile
@@ -41,6 +48,7 @@ from ..constants.interviews_constants import (
     WINDOW_INPUT_LIMIT,
     WINDOW_LEDGER,
     WINDOW_TURNS,
+    Data,
     FollowUpAction,
     FollowUpGap,
     InterviewType,
@@ -48,33 +56,31 @@ from ..constants.interviews_constants import (
     Level,
     QuestionKind,
 )
-from ..constants.interviews_prompt_registry import (
-    DECISION_VERSION,
-    FEEDBACK_SCORE_VERSION,
-    FEEDBACK_WRITE_VERSION,
-    FULL_HISTORY_VERSION,
-    INTERVIEWER_JSON,
-    INTERVIEWER_STREAM,
-    SUMMARY_VERSION,
-    Data,
-)
 from ..utils.interviews_knowledge_utils import ReferenceNote
 from ..utils.interviews_profile_utils import candidate_profile_block
 from ..utils.interviews_utils import (
     QuestionTurn,
-    build_interviewer_messages,
+    decision_values,
+    feedback_score_values,
+    feedback_write_values,
+    interviewer_input_messages,
+    interviewer_v2_values,
+    interviewer_values,
     job_description_block,
-    load_prompt,
     main_numbers,
     neutralize_app_tags,
-    render_decision_prompt,
-    render_feedback_score_prompt,
-    render_feedback_write_prompt,
-    render_interviewer_prompt,
-    render_interviewer_v2_prompt,
-    render_summary_prompt,
+    summary_values,
     thread_start,
 )
+
+# The registry routes (Langfuse prompt names) these strategies send. A variant route has plain / notes / profile below it.
+INTERVIEWER_ROUTE = "interviews/interviewer_turn"
+INTERVIEWER_STREAM_ROUTE = "interviews/interviewer_stream"
+FULL_HISTORY_ROUTE = "interviews/full_history"
+DECISION_ROUTE = "interviews/follow_up_decision"
+SUMMARY_ROUTE = "interviews/job_description_summary"
+FEEDBACK_SCORE_ROUTE = "interviews/feedback_score"
+FEEDBACK_WRITE_ROUTE = "interviews/feedback_write"
 
 SUMMARY = "summary"
 DECIDE = "decide"
@@ -112,36 +118,33 @@ class FullHistory:
     # Never trimmed: the honest baseline. Annotated so it matches the Strategy protocol's `int | None`.
     limit: int | None = None
 
-    def __init__(self, version: str = FULL_HISTORY_VERSION):
+    def __init__(self, version: str | None = None, *, store: PromptStore | None = None):
+        # `version` pins one registry version's repo file (evals, tests); None sends what the store resolves.
         self.version = version
-        self.template = load_prompt(version)
+        self.store = store or repo_prompt_store()
 
     def droppable(self, inputs: InterviewerInputs) -> int:
         return 0
 
     def build(self, inputs: InterviewerInputs, dropped: int) -> StrategyOutput:
-        system = render_interviewer_prompt(
+        resolved = _resolve(self.store, FULL_HISTORY_ROUTE, None, self.version)
+        values = interviewer_values(
             role=inputs.role,
             level=inputs.level,
             interview_type=inputs.interview_type,
             question_number=len([t for t in inputs.turns if t.kind == QuestionKind.main]) + 1,
             question_count=inputs.question_count,
-            template=self.template,
         )
-        messages = build_interviewer_messages(
-            system, inputs.job_description, inputs.turns
-        )
-        return StrategyOutput(
-            messages,
-            self.version,
-            _counts(len(inputs.turns), 0, 0, inputs.summary_used),
+        history = interviewer_input_messages(inputs.job_description, inputs.turns)
+        return _templated(
+            resolved, values, history, _counts(len(inputs.turns), 0, 0, inputs.summary_used)
         )
 
 
 class WindowLedger:
     def __init__(
         self,
-        version: str = INTERVIEWER_JSON[Data.plain],
+        version: str | None = None,
         *,
         window: int = WINDOW_TURNS,
         cap: int = WINDOW_ANSWER_CAP,
@@ -152,9 +155,15 @@ class WindowLedger:
         with_notes: bool = False,
         # The v8 prompts: put the candidate profile after the job description and notes (WithInterviewData decides).
         with_profile: bool = False,
+        store: PromptStore | None = None,
+        # The route this strategy sends and which data variant of it; `version` None sends what the store resolves.
+        route: str = INTERVIEWER_ROUTE,
+        variant: str = Data.plain.value,
     ):
         self.version = version
-        self.template = load_prompt(version)
+        self.store = store or repo_prompt_store()
+        self.route = route
+        self.variant = variant
         self.window = window
         self.cap = cap
         self.limit = limit
@@ -176,38 +185,32 @@ class WindowLedger:
         from_older = min(dropped, len(older))
         ledger, recent = older[from_older:], recent[dropped - from_older :]
 
-        system = render_interviewer_v2_prompt(
+        resolved = _resolve(self.store, self.route, self.variant, self.version)
+        values = interviewer_v2_values(
             role=inputs.role,
             level=inputs.level,
             interview_type=inputs.interview_type,
             question_count=inputs.question_count,
-            template=self.template,
         )
-        # System prompt and the job-description message never change during an interview: a cacheable prefix. The
+        # The system prompt and the job-description message never change during an interview: a cacheable prefix. The
         # reference notes are fixed per interview too, so they sit in that prefix; so does the profile, which changes
         # only if the candidate replaces it mid-interview.
         notes = inputs.reference_notes if self.with_notes else ()
         profile = inputs.candidate_profile if self.with_profile else None
         profile_block = candidate_profile_block(profile) if profile is not None else None
-        messages = build_interviewer_messages(system, inputs.job_description, [], notes, profile_block)
+        history = interviewer_input_messages(inputs.job_description, [], notes, profile_block)
         for i, (_, turn) in enumerate(recent, start=len(turns) - len(recent)):
             answer = neutralize_app_tags(turn.answer)
             if i != len(turns) - 1 and len(answer) > self.cap:
                 answer = answer[: self.cap] + TRUNCATION_MARKER
-            messages.append(ChatMessage(role="assistant", content=self._replay(turn)))
-            messages.append(ChatMessage(role="user", content=answer))
+            history.append(ChatMessage(role="assistant", content=self._replay(turn)))
+            history.append(ChatMessage(role="user", content=answer))
         if numbered:
             status = self._status(inputs, numbered[-1][0], ledger)
-            messages[-1] = ChatMessage(
-                role="user", content=f"{messages[-1].content}\n\n{status}"
-            )
+            history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
 
         notes = sum(1 for _, turn in ledger if turn.note)
-        return StrategyOutput(
-            messages,
-            self.version,
-            _counts(len(recent), len(ledger), notes, inputs.summary_used),
-        )
+        return _templated(resolved, values, history, _counts(len(recent), len(ledger), notes, inputs.summary_used))
 
     def _replay(self, turn: QuestionTurn) -> str:
         """An earlier question as the model would have written it. A follow-up was written without a category (it
@@ -252,20 +255,21 @@ class WithInterviewData:
     def __init__(
         self,
         plain: WindowLedger,
-        notes_version: str,
-        profile_version: str,
+        notes_version: str | None = None,
+        profile_version: str | None = None,
         *,
         allowance: int = REFERENCE_NOTES_TOKEN_ALLOWANCE,
         profile_allowance: int = PROFILE_TOKEN_ALLOWANCE,
     ):
+        # A version pins that repo file (tests); None sends what the store resolves for the notes / profile variant.
         self.plain = plain
-        self.with_notes = self._ledger(notes_version, with_profile=False)
-        self.with_profile = self._ledger(profile_version, with_profile=True)
+        self.with_notes = self._ledger(notes_version, Data.notes, with_profile=False)
+        self.with_profile = self._ledger(profile_version, Data.profile, with_profile=True)
         self.allowance = allowance
         self.profile_allowance = profile_allowance
         self.limit = plain.limit
 
-    def _ledger(self, version: str, *, with_profile: bool) -> WindowLedger:
+    def _ledger(self, version: str | None, variant: Data, *, with_profile: bool) -> WindowLedger:
         plain = self.plain
         return WindowLedger(
             version,
@@ -275,6 +279,9 @@ class WithInterviewData:
             text_replies=plain.text_replies,
             with_notes=True,
             with_profile=with_profile,
+            store=plain.store,
+            route=plain.route,
+            variant=variant.value,
         )
 
     def limit_for(self, inputs: InterviewerInputs) -> int | None:
@@ -334,7 +341,11 @@ class FollowUpDecision:
     No job description: judging an answer doesn't need it, and leaving it out keeps it from steering the decision.
     """
 
-    def __init__(self, *, limit: int | None = WINDOW_INPUT_LIMIT):
+    def __init__(
+        self, version: str | None = None, *, limit: int | None = WINDOW_INPUT_LIMIT, store: PromptStore | None = None
+    ):
+        self.version = version
+        self.store = store or repo_prompt_store()
         self.limit = limit
 
     def droppable(self, inputs: InterviewerInputs) -> int:
@@ -344,28 +355,19 @@ class FollowUpDecision:
         turns = inputs.turns
         start = thread_start(turns)
         ledger = list(zip(main_numbers(turns), turns, strict=True))[dropped:start]
-        messages = [
-            ChatMessage(
-                role="system",
-                content=render_decision_prompt(
-                    role=inputs.role, level=inputs.level, interview_type=inputs.interview_type
-                ),
-            )
-        ]
+        resolved = _resolve(self.store, DECISION_ROUTE, None, self.version)
+        values = decision_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
+        history: list[ChatMessage] = []
         for turn in turns[start:]:
-            messages.append(ChatMessage(role="assistant", content=turn.question))
-            messages.append(ChatMessage(role="user", content=neutralize_app_tags(turn.answer)))
+            history.append(ChatMessage(role="assistant", content=turn.question))
+            history.append(ChatMessage(role="user", content=neutralize_app_tags(turn.answer)))
         left = MAX_FOLLOW_UPS - (len(turns) - 1 - start)
         status = _status_block(
             [f"Follow-ups left for this question: {left} of {MAX_FOLLOW_UPS}."], ledger, "Earlier questions:"
         )
-        messages[-1] = ChatMessage(role="user", content=f"{messages[-1].content}\n\n{status}")
+        history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
         notes = sum(1 for _, turn in ledger if turn.note)
-        return StrategyOutput(
-            messages,
-            DECISION_VERSION,
-            _counts(len(turns) - start, len(ledger), notes, inputs.summary_used),
-        )
+        return _templated(resolved, values, history, _counts(len(turns) - start, len(ledger), notes, inputs.summary_used))
 
 
 def _status_block(lines: list[str], ledger: Sequence[tuple[int, QuestionTurn]], heading: str) -> str:
@@ -384,21 +386,17 @@ def _status_block(lines: list[str], ledger: Sequence[tuple[int, QuestionTurn]], 
 class JobDescriptionSummary:
     limit: int | None = None
 
+    def __init__(self, version: str | None = None, *, store: PromptStore | None = None):
+        self.version = version
+        self.store = store or repo_prompt_store()
+
     def droppable(self, inputs: SummaryInputs) -> int:
         return 0
 
     def build(self, inputs: SummaryInputs, dropped: int) -> StrategyOutput:
-        messages = [
-            ChatMessage(role="system", content=render_summary_prompt()),
-            ChatMessage(
-                role="user", content=job_description_block(inputs.job_description)
-            ),
-        ]
-        return StrategyOutput(
-            messages,
-            SUMMARY_VERSION,
-            {"job_description_chars": len(inputs.job_description)},
-        )
+        resolved = _resolve(self.store, SUMMARY_ROUTE, None, self.version)
+        history = [ChatMessage(role="user", content=job_description_block(inputs.job_description))]
+        return _templated(resolved, summary_values(), history, {"job_description_chars": len(inputs.job_description)})
 
 
 class FeedbackScoreInputs(NamedTuple):
@@ -429,13 +427,14 @@ class FeedbackScore:
 
     def __init__(
         self,
-        version: str = FEEDBACK_SCORE_VERSION,
+        version: str | None = None,
         *,
         cap: int = FEEDBACK_ANSWER_CAP,
         limit: int | None = FEEDBACK_SCORE_INPUT_LIMIT,
+        store: PromptStore | None = None,
     ):
         self.version = version
-        self.template = load_prompt(version)
+        self.store = store or repo_prompt_store()
         self.cap = cap
         self.limit = limit
 
@@ -443,9 +442,8 @@ class FeedbackScore:
         return 0
 
     def build(self, inputs: FeedbackScoreInputs, dropped: int) -> StrategyOutput:
-        system = render_feedback_score_prompt(
-            role=inputs.role, level=inputs.level, interview_type=inputs.interview_type, template=self.template
-        )
+        resolved = _resolve(self.store, FEEDBACK_SCORE_ROUTE, None, self.version)
+        values = feedback_score_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         parts = [job_description_block(inputs.job_description)]
         truncated = 0
         for thread in inputs.threads:
@@ -460,14 +458,14 @@ class FeedbackScore:
             lines.append("</question_thread>")
             parts.append("\n".join(lines))
         parts.append(f"Score all {len(inputs.threads)} question threads above.")
-        messages = [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n\n".join(parts))]
+        history = [ChatMessage(role="user", content="\n\n".join(parts))]
         counts = {
             "threads": len(inputs.threads),
             "answers": sum(len(t.turns) for t in inputs.threads),
             "truncated": truncated,
             "summary": int(inputs.summary_used),
         }
-        return StrategyOutput(messages, self.version, counts)
+        return _templated(resolved, values, history, counts)
 
 
 class FeedbackWrite:
@@ -475,17 +473,16 @@ class FeedbackWrite:
 
     limit: int | None = None
 
-    def __init__(self, version: str = FEEDBACK_WRITE_VERSION):
+    def __init__(self, version: str | None = None, *, store: PromptStore | None = None):
         self.version = version
-        self.template = load_prompt(version)
+        self.store = store or repo_prompt_store()
 
     def droppable(self, inputs: FeedbackWriteInputs) -> int:
         return 0
 
     def build(self, inputs: FeedbackWriteInputs, dropped: int) -> StrategyOutput:
-        system = render_feedback_write_prompt(
-            role=inputs.role, level=inputs.level, interview_type=inputs.interview_type, template=self.template
-        )
+        resolved = _resolve(self.store, FEEDBACK_WRITE_ROUTE, None, self.version)
+        values = feedback_write_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         lines = ["<feedback_scores>", f"Overall: {inputs.overall:.1f} out of 5 (computed by the app)"]
         questions = inputs.result.questions
         for q in questions:
@@ -496,9 +493,9 @@ class FeedbackWrite:
                 for e in q.evidence
             ]
         lines.append("</feedback_scores>")
-        messages = [ChatMessage(role="system", content=system), ChatMessage(role="user", content="\n".join(lines))]
+        history = [ChatMessage(role="user", content="\n".join(lines))]
         counts = {"questions": len(questions), "evidence": sum(len(q.evidence) for q in questions)}
-        return StrategyOutput(messages, self.version, counts)
+        return _templated(resolved, values, history, counts)
 
 
 def _counts(full: int, ledger: int, notes: int, summary_used: bool) -> dict[str, int]:
@@ -510,13 +507,32 @@ def _counts(full: int, ledger: int, notes: int, summary_used: bool) -> dict[str,
     }
 
 
+def _resolve(store: PromptStore, route: str, variant: str | None, pinned: str | None) -> ResolvedPrompt:
+    """The text this build sends: a pinned version's repo file, else what the store has for the route (memory only)."""
+    return store.pinned(pinned) if pinned is not None else store.resolve(route, variant)
+
+
+def _templated(
+    resolved: ResolvedPrompt, values: Mapping[str, object], history: Sequence[ChatMessage], counts: Mapping[str, int]
+) -> StrategyOutput:
+    """The system prompt as a template with this interview's values bound; the history is its `messages` input. The
+    rendered `messages` (token estimate, trace, fingerprint tests) come from the same template, so they are what is sent."""
+    prompt = prompt_template(resolved.text).partial(**values)
+    inputs = {MESSAGES: [langchain_message(m) for m in history]}
+    return StrategyOutput(
+        render_messages(prompt, inputs), resolved.version, counts, prompt, inputs, resolved.source, resolved.link
+    )
+
+
 def write_trace_labels(task: str, built: BuiltContext, budget_left_ms: int) -> dict[str, str | int | None]:
     """The labels of one write call. A write whose prompt carries the candidate profile is labelled `redact`: Langfuse
     then keeps its task, prompt version, usage and latency, but not its prompt or reply text (as 8c does for the
-    extraction). Follow-ups and writes without the profile are traced in full, as before."""
+    extraction). Follow-ups and writes without the profile are traced in full, as before. `prompt_source` says whether
+    the text came from the repo or Langfuse."""
     labels: dict[str, str | int | None] = {
         "task": task,
         "prompt_version": built.prompt_version,
+        "prompt_source": built.source,
         "budget_left_ms": budget_left_ms,
     }
     if built.report.counts.get("profile"):
@@ -524,10 +540,12 @@ def write_trace_labels(task: str, built: BuiltContext, budget_left_ms: int) -> d
     return labels
 
 
-def build_context_manager(prompts: Mapping[str, str] | None = None) -> ContextManager:
-    """`prompts` maps a strategy name to a prompt version (the eval runner's --prompt, for ablations); it replaces
-    only the plain version. Which version each call sends otherwise: interviews_prompt_registry.py."""
+def build_context_manager(prompts: Mapping[str, str] | None = None, *, store: PromptStore | None = None) -> ContextManager:
+    """`prompts` maps a strategy name to a prompt version (the eval runner's --prompt, for ablations); it pins only the
+    plain version. Which version each call sends otherwise: the prompt registry routes, through `store` (the app's,
+    which may serve Langfuse's text; the default sends the repo files)."""
     prompts = prompts or {}
+    store = store or repo_prompt_store()
     return ContextManager(
         {
             INTERVIEWER_TASK: Task(
@@ -535,31 +553,25 @@ def build_context_manager(prompts: Mapping[str, str] | None = None) -> ContextMa
                 strategies={
                     # The JSON writer: the first question and the JSON answer route.
                     WINDOW_LEDGER: WithInterviewData(
-                        WindowLedger(prompts.get(WINDOW_LEDGER, INTERVIEWER_JSON[Data.plain])),
-                        notes_version=INTERVIEWER_JSON[Data.notes],
-                        profile_version=INTERVIEWER_JSON[Data.profile],
+                        WindowLedger(prompts.get(WINDOW_LEDGER), store=store, route=INTERVIEWER_ROUTE)
                     ),
-                    FULL_HISTORY: FullHistory(prompts.get(FULL_HISTORY, FULL_HISTORY_VERSION)),
+                    FULL_HISTORY: FullHistory(prompts.get(FULL_HISTORY), store=store),
                 },
             ),
-            DECISION_TASK: Task(default=DECIDE, strategies={DECIDE: FollowUpDecision()}),
+            DECISION_TASK: Task(default=DECIDE, strategies={DECIDE: FollowUpDecision(store=store)}),
             # The streamed turn's write call (plain text, shown while it streams); its own task keeps the JSON
             # writer's cache prefix intact.
             INTERVIEWER_STREAM_TASK: Task(
                 default=WINDOW_LEDGER,
                 strategies={
                     WINDOW_LEDGER: WithInterviewData(
-                        WindowLedger(INTERVIEWER_STREAM[Data.plain], text_replies=True),
-                        notes_version=INTERVIEWER_STREAM[Data.notes],
-                        profile_version=INTERVIEWER_STREAM[Data.profile],
+                        WindowLedger(text_replies=True, store=store, route=INTERVIEWER_STREAM_ROUTE)
                     )
                 },
             ),
-            SUMMARY_TASK: Task(
-                default=SUMMARY, strategies={SUMMARY: JobDescriptionSummary()}
-            ),
-            FEEDBACK_SCORE_TASK: Task(default=SCORE, strategies={SCORE: FeedbackScore()}),
-            FEEDBACK_WRITE_TASK: Task(default=WRITE, strategies={WRITE: FeedbackWrite()}),
+            SUMMARY_TASK: Task(default=SUMMARY, strategies={SUMMARY: JobDescriptionSummary(store=store)}),
+            FEEDBACK_SCORE_TASK: Task(default=SCORE, strategies={SCORE: FeedbackScore(store=store)}),
+            FEEDBACK_WRITE_TASK: Task(default=WRITE, strategies={WRITE: FeedbackWrite(store=store)}),
         }
     )
 

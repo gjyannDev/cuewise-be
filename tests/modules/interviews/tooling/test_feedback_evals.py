@@ -7,14 +7,13 @@ from contextlib import nullcontext
 
 import pytest
 
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMRateLimitError, LLMResult, LLMServerError
 from app.core.ai.tracing import Tracer
 from app.modules.interviews.ai.interviews_feedback import WriteText
 from app.modules.interviews.ai.interviews_feedback_turn import hint_for
 from app.modules.interviews.constants.interviews_constants import (
     CATEGORY_CRITERIA,
-    FEEDBACK_SCORE_PROMPT_VERSION,
-    FEEDBACK_WRITE_PROMPT_VERSION,
     Criterion,
     QuestionCategory,
 )
@@ -37,11 +36,10 @@ from app.modules.interviews.tooling.interviews_feedback_evals import (
 from app.modules.interviews.tooling.interviews_feedback_evals import (
     run_feedback_case as _run_feedback_case,
 )
-from app.modules.interviews.utils.interviews_utils import load_prompt
 from tests.fake_langfuse import FakeLangfuse
 from tests.provider_chat import ProviderChatModel
 
-SCORE_MARKER = load_prompt(FEEDBACK_SCORE_PROMPT_VERSION).splitlines()[1].split("{{")[0]
+SCORE_MARKER = prompt_registry().text("feedback_score_v2").splitlines()[1].split("{{")[0]
 CASES = load_feedback_cases(FEEDBACK_EVAL_CASES_PATH)
 RUN = {"score_max_tokens": 6000, "write_max_tokens": 2000, "score_temperature": 0.2, "budget_seconds": 60}
 
@@ -392,9 +390,9 @@ def test_each_run_carries_both_prompts_and_its_settings(lf):  # AC2, AC15
     run_main(lf, ["--repeat", "2", "--note", "rubric v3"], Grader(4))
 
     first, second = lf.experiments
-    assert first["run_name"].startswith(f"feedback/{FEEDBACK_SCORE_PROMPT_VERSION}/") and first["run_name"].endswith("/r1")
+    assert first["run_name"].startswith(f"feedback/{"feedback_score_v2"}/") and first["run_name"].endswith("/r1")
     meta = first["metadata"]
-    assert (meta["prompt.score"], meta["prompt.write"]) == (FEEDBACK_SCORE_PROMPT_VERSION, FEEDBACK_WRITE_PROMPT_VERSION)
+    assert (meta["prompt.score"], meta["prompt.write"]) == ("feedback_score_v2", "feedback_write_v1")
     assert {"flag.score_max_tokens", "flag.write_max_tokens", "flag.score_temperature", "flag.budget_seconds"} <= set(meta)
     assert (meta["note"], first["description"], second["metadata"]["repeat"]) == ("rubric v3", "rubric v3", "2")
 

@@ -13,6 +13,7 @@ from datetime import datetime
 from pydantic import ValidationError
 
 from app.core.ai.chat import ChatModel
+from app.core.ai.prompt_store import PromptStore
 from app.core.ai.provider import LLMResult
 from app.core.errors import (
     ProfileExtractionFailedError,
@@ -29,7 +30,6 @@ from ..ai.profile_reply import EmptyProfileError
 from ..constants.profile_constants import (
     PROFILE_EXTRACTION_FAILED_MESSAGE,
     PROFILE_NOT_FOUND_MESSAGE,
-    PROFILE_PROMPT_VERSION,
     RESUME_TOO_LARGE_MESSAGE,
     RESUME_UNREADABLE_MESSAGE,
     RESUME_UNSUPPORTED_MESSAGE,
@@ -75,12 +75,15 @@ class ProfileService:
         max_tokens: int,
         clock: Callable[[], float],
         now: Callable[[], datetime],
+        # Where the extraction prompt comes from: the app's store (Langfuse text when served), else the repo file.
+        prompt_store: PromptStore | None = None,
     ):
         self.repo = repo
         self.chat_model = chat_model
         self.max_tokens = max_tokens
         self.clock = clock
         self.now = now
+        self.prompt_store = prompt_store
 
     def get(self, user: User) -> CandidateProfileRow:
         row = self.repo.get(user.id)
@@ -130,7 +133,9 @@ class ProfileService:
         text = scrub_contacts(resume.text)
         self.repo.release()  # no idle transaction during the model call
         try:
-            extraction = extract_profile(self.chat_model, text, max_tokens=self.max_tokens, clock=self.clock)
+            extraction = extract_profile(
+                self.chat_model, text, max_tokens=self.max_tokens, clock=self.clock, store=self.prompt_store
+            )
             log |= {"cut": extraction.cut, **_usage(extraction.results)}
             profile, dropped = ground_profile(extraction.profile, extraction.model_input)
         except ExtractionFailedError as exc:
@@ -146,7 +151,7 @@ class ProfileService:
         row = self.repo.replace_for_user(
             user.id,
             profile.model_dump(),
-            prompt_version=PROFILE_PROMPT_VERSION,
+            prompt_version=extraction.prompt_version,
             model=extraction.results[-1].model,
             now=self.now(),
         )

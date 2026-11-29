@@ -2,7 +2,7 @@ import json
 import math
 import random
 import re
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
 from itertools import groupby
 from pathlib import Path
@@ -10,28 +10,21 @@ from typing import NamedTuple
 
 from pydantic import ValidationError
 
-from app.core.ai.prompts import load_prompt as core_load_prompt
 from app.core.ai.provider import ChatMessage
 
 from ..constants.interviews_constants import (
     CATEGORY_CRITERIA,
     CLOSING_REACTIONS,
-    DECISION_PROMPT_VERSION,
     FEEDBACK_ITEM_MAX_LENGTH,
     FEEDBACK_NOTE_MAX_LENGTH,
     FEEDBACK_RUBRIC_PATH,
-    FEEDBACK_SCORE_PROMPT_VERSION,
     FEEDBACK_SUMMARY_MAX_LENGTH,
     FEEDBACK_TONE,
-    FEEDBACK_WRITE_PROMPT_VERSION,
     IMPROVEMENTS_COUNT,
-    INTERVIEWER_PROMPT_VERSION,
-    INTERVIEWER_V2_PROMPT_VERSION,
     LEVEL_GROUPS,
     LEVEL_GUIDANCE,
     MAX_FOLLOW_UPS,
     NEXT_STEPS_COUNT,
-    PROMPTS_DIR,
     QUOTE_MAX_LENGTH,
     QUOTE_MIN_LENGTH,
     REACTION_POOLS,
@@ -41,7 +34,6 @@ from ..constants.interviews_constants import (
     STRENGTHS_COUNT,
     SUMMARY_MAX_LENGTH,
     SUMMARY_MAX_WORDS,
-    SUMMARY_PROMPT_VERSION,
     InterviewType,
     JobRole,
     Level,
@@ -60,17 +52,12 @@ from ..schemas.interviews_schema import (
 from .interviews_knowledge_utils import ReferenceNote
 
 
-def load_prompt(version: str) -> str:
-    """An interviews prompt by version (cached; the startup check reads every routed one before the first request)."""
-    return core_load_prompt(PROMPTS_DIR, version)
-
-
 def build_transcript(
     questions: Sequence[InterviewQuestion], messages: Sequence[InterviewMessage]
 ) -> list[TranscriptItemOut]:
     """The chat as the user saw it: each question, then its answer and reaction when they exist.
 
-    Same stored data as build_interviewer_messages, different view: every question, answer and reaction as shown.
+    Same stored data as `interviewer_input_messages`, different view: every question, answer and reaction as shown.
     """
     by_question = {(m.question_id, m.role): m for m in messages}
     items: list[TranscriptItemOut] = []
@@ -104,7 +91,6 @@ def build_transcript(
     return items
 
 
-_PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 # Matches an opening or closing tag the app uses to fence data, in any case, so untrusted text can't close its own
 # block or fake the app's status block.
 APP_TAG = re.compile(
@@ -160,81 +146,49 @@ def thread_start(turns: Sequence[QuestionTurn], index: int | None = None) -> int
     return max((i for i in range(index + 1) if turns[i].kind == QuestionKind.main), default=0)
 
 
-def render_template(template: str, values: Mapping[str, object]) -> str:
-    """Fill {{name}} placeholders in one pass: inserted values are never scanned again, and a missing one fails.
-
-    Plain str.format would choke on the literal JSON braces in the prompt.
-    """
-    return _PLACEHOLDER.sub(lambda m: str(values[m.group(1)]), template)
-
-
-def render_interviewer_prompt(
-    *,
-    role: JobRole,
-    level: Level,
-    interview_type: InterviewType,
-    question_number: int,
-    question_count: int,
-    template: str | None = None,
-) -> str:
-    """Only trusted values go in here; the job description and answers never enter the system prompt."""
-    return render_template(
-        template or load_prompt(INTERVIEWER_PROMPT_VERSION),
-        {
-            "role": role.value,
-            "level": level.value,
-            "interview_type": interview_type.value,
-            "question_number": question_number,
-            "question_count": question_count,
-            "category_rule": _CATEGORY_RULES[interview_type],
-        },
-    )
+def interviewer_values(
+    *, role: JobRole, level: Level, interview_type: InterviewType, question_number: int, question_count: int
+) -> dict[str, object]:
+    """The values of the full_history prompt's `{{placeholders}}`. Only trusted values: the job description and
+    answers never enter the system prompt."""
+    return {
+        "role": role.value,
+        "level": level.value,
+        "interview_type": interview_type.value,
+        "question_number": question_number,
+        "question_count": question_count,
+        "category_rule": _CATEGORY_RULES[interview_type],
+    }
 
 
-def render_interviewer_v2_prompt(
-    *,
-    role: JobRole,
-    level: Level,
-    interview_type: InterviewType,
-    question_count: int,
-    template: str | None = None,
-) -> str:
+def interviewer_v2_values(
+    *, role: JobRole, level: Level, interview_type: InterviewType, question_count: int
+) -> dict[str, object]:
     """Per-interview constants only, so the text is identical on every call of an interview (a cacheable prefix).
-    Used by v2 and every later interviewer prompt; callers pass their own template (v2 is only the fallback)."""
-    return render_template(
-        template or load_prompt(INTERVIEWER_V2_PROMPT_VERSION),
-        {
-            "role": role.value,
-            "level": level.value,
-            "interview_type": interview_type.value,
-            "question_count": question_count,
-            "category_rule": _CATEGORY_RULES[interview_type],
-            "level_guidance": LEVEL_GUIDANCE[level],
-        },
-    )
+    The values of v2 and every later interviewer prompt."""
+    return {
+        "role": role.value,
+        "level": level.value,
+        "interview_type": interview_type.value,
+        "question_count": question_count,
+        "category_rule": _CATEGORY_RULES[interview_type],
+        "level_guidance": LEVEL_GUIDANCE[level],
+    }
 
 
-def render_summary_prompt(template: str | None = None) -> str:
-    return render_template(
-        template or load_prompt(SUMMARY_PROMPT_VERSION),
-        {"max_words": SUMMARY_MAX_WORDS, "max_length": SUMMARY_MAX_LENGTH},
-    )
+def summary_values() -> dict[str, object]:
+    return {"max_words": SUMMARY_MAX_WORDS, "max_length": SUMMARY_MAX_LENGTH}
 
 
-def render_decision_prompt(
-    *, role: JobRole, level: Level, interview_type: InterviewType, template: str | None = None
-) -> str:
+def decision_values(*, role: JobRole, level: Level, interview_type: InterviewType) -> dict[str, object]:
     """Per-interview constants only, like v2: the decide call's system prompt never changes during an interview."""
-    return render_template(
-        template or load_prompt(DECISION_PROMPT_VERSION),
-        {
-            "role": role.value,
-            "level": level.value,
-            "interview_type": interview_type.value,
-            "level_guidance": LEVEL_GUIDANCE[level],
-            "max_follow_ups": MAX_FOLLOW_UPS,
-        },
-    )
+    return {
+        "role": role.value,
+        "level": level.value,
+        "interview_type": interview_type.value,
+        "level_guidance": LEVEL_GUIDANCE[level],
+        "max_follow_ups": MAX_FOLLOW_UPS,
+    }
 
 
 def interview_categories(interview_type: InterviewType) -> list[QuestionCategory]:
@@ -257,61 +211,48 @@ def render_rubric(rubric: Rubric, categories: Sequence[QuestionCategory], level:
     return "\n".join(lines)
 
 
-def render_feedback_score_prompt(
-    *,
-    role: JobRole,
-    level: Level,
-    interview_type: InterviewType,
-    template: str | None = None,
-    rubric: Rubric = FEEDBACK_RUBRIC,
-) -> str:
+def feedback_score_values(
+    *, role: JobRole, level: Level, interview_type: InterviewType, rubric: Rubric = FEEDBACK_RUBRIC
+) -> dict[str, object]:
     """Per-interview constants and the rubric only: no answer or job-description text ever enters the system prompt."""
     categories = interview_categories(interview_type)
     criteria = "\n".join(
         f"  {category.value}: " + ", ".join(f'"{c.value}"' for c in CATEGORY_CRITERIA[category]) for category in categories
     )
-    return render_template(
-        template or load_prompt(FEEDBACK_SCORE_PROMPT_VERSION),
-        {
-            "role": role.value,
-            "level": level.value,
-            "interview_type": interview_type.value,
-            "level_group": LEVEL_GROUPS[level].value,
-            "criteria": criteria,
-            "rubric": render_rubric(rubric, categories, level),
-            "score_min": SCORE_MIN,
-            "score_max": SCORE_MAX,
-            "quote_min": QUOTE_MIN_LENGTH,
-            "quote_max": QUOTE_MAX_LENGTH,
-            "reason_max": REASON_MAX_LENGTH,
-        },
-    )
+    return {
+        "role": role.value,
+        "level": level.value,
+        "interview_type": interview_type.value,
+        "level_group": LEVEL_GROUPS[level].value,
+        "criteria": criteria,
+        "rubric": render_rubric(rubric, categories, level),
+        "score_min": SCORE_MIN,
+        "score_max": SCORE_MAX,
+        "quote_min": QUOTE_MIN_LENGTH,
+        "quote_max": QUOTE_MAX_LENGTH,
+        "reason_max": REASON_MAX_LENGTH,
+    }
 
 
-def render_feedback_write_prompt(
-    *, role: JobRole, level: Level, interview_type: InterviewType, template: str | None = None
-) -> str:
+def feedback_write_values(*, role: JobRole, level: Level, interview_type: InterviewType) -> dict[str, object]:
     """Counts and limits come from the constants the write parser checks; a test checks the labels match too."""
 
     def count(fewest_most: tuple[int, int]) -> str:
         fewest, most = fewest_most
         return f"{fewest} to {most}" if most - fewest > 1 else f"{fewest} or {most}"
 
-    return render_template(
-        template or load_prompt(FEEDBACK_WRITE_PROMPT_VERSION),
-        {
-            "role": role.value,
-            "level": level.value,
-            "interview_type": interview_type.value,
-            "tone": FEEDBACK_TONE[LEVEL_GROUPS[level]],
-            "summary_max": FEEDBACK_SUMMARY_MAX_LENGTH,
-            "item_max": FEEDBACK_ITEM_MAX_LENGTH,
-            "note_max": FEEDBACK_NOTE_MAX_LENGTH,
-            "strengths_count": count(STRENGTHS_COUNT),
-            "improvements_count": count(IMPROVEMENTS_COUNT),
-            "next_steps_count": count(NEXT_STEPS_COUNT),
-        },
-    )
+    return {
+        "role": role.value,
+        "level": level.value,
+        "interview_type": interview_type.value,
+        "tone": FEEDBACK_TONE[LEVEL_GROUPS[level]],
+        "summary_max": FEEDBACK_SUMMARY_MAX_LENGTH,
+        "item_max": FEEDBACK_ITEM_MAX_LENGTH,
+        "note_max": FEEDBACK_NOTE_MAX_LENGTH,
+        "strengths_count": count(STRENGTHS_COUNT),
+        "improvements_count": count(IMPROVEMENTS_COUNT),
+        "next_steps_count": count(NEXT_STEPS_COUNT),
+    }
 
 
 def job_description_block(job_description: str | None) -> str:
@@ -345,28 +286,22 @@ def interviewer_history(
     ]
 
 
-def build_interviewer_messages(
-    system_prompt: str,
+def interviewer_input_messages(
     job_description: str | None,
     turns: Sequence[QuestionTurn],
     reference_notes: Sequence[ReferenceNote] = (),
     profile_block: str | None = None,
 ) -> list[ChatMessage]:
-    """The full input for one call (the model has no memory, so the whole interview is resent every time).
-
-    The job description opens the conversation as user data (with the interview's reference notes right after it,
-    when it has any, then the candidate profile block, when the write uses it); earlier questions are replayed as the
-    same JSON the model must answer with, which keeps it in format. Roles alternate system, user, assistant, user, ...
-    """
+    """Everything after the system prompt: the job description as user data (with the interview's reference notes right
+    after it, when it has any, then the candidate profile block, when the write uses it), then earlier questions
+    replayed as the same JSON the model must answer with, which keeps it in format. Roles alternate user, assistant,
+    user, ... The system prompt is a template (`prompt_template`); this is its `messages` input."""
     data = job_description_block(job_description)
     if reference_notes:
         data = f"{data}\n\n{reference_notes_block(reference_notes)}"
     if profile_block:
         data = f"{data}\n\n{profile_block}"
-    messages = [
-        ChatMessage(role="system", content=system_prompt),
-        ChatMessage(role="user", content=f"{data}\n\nPlease ask the first question."),
-    ]
+    messages = [ChatMessage(role="user", content=f"{data}\n\nPlease ask the first question.")]
     for turn in turns:
         messages.append(
             ChatMessage(role="assistant", content=json.dumps({"question": turn.question, "category": turn.category}))

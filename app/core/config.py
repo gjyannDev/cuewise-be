@@ -133,6 +133,13 @@ class Settings(BaseSettings):
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str | None = None
 
+    # Where routed prompt text comes from (U4): `repo` sends app/prompts/ files with no Langfuse prompt call; `staging` /
+    # `production` serve that Langfuse label, refreshed in the background, with the repo as fallback. Separate from APP_ENV
+    # so the Langfuse path can be tried locally.
+    prompt_source: Literal["repo", "staging", "production"] = "repo"
+    # How often the background refresh re-reads every route from Langfuse, and how long one fetch may take.
+    prompt_cache_ttl_seconds: float = Field(default=60, gt=0)
+    prompt_fetch_timeout_seconds: float = Field(default=2, gt=0)
     removed_openrouter_api_key: SecretStr | None = Field(default=None, validation_alias="OPENROUTER_API_KEY")
     removed_llm_model: str | None = Field(default=None, validation_alias="LLM_MODEL")
     removed_llm_base_url: str | None = Field(default=None, validation_alias="LLM_BASE_URL")

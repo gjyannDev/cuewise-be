@@ -5,11 +5,11 @@ import logging
 
 import pytest
 
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMServerError, LLMTimeoutError
 from app.core.ai.tracing import REDACTED
 from app.modules.profile.constants.profile_constants import (
     PROFILE_INPUT_MAX_CHARS,
-    PROFILE_PROMPT_VERSION,
     RESUME_MAX_BYTES,
     RESUME_UPLOADS_PER_MINUTE,
 )
@@ -22,6 +22,8 @@ from tests.modules.profile.profile_fixtures import (
     resume_pdf,
 )
 from tests.resume_files import Text, make_pdf
+
+PROFILE_VERSION = prompt_registry().route("profile/profile_extract")
 
 PROFILE_URL = "/api/v1/profile"
 CONTACTS = ("ana.example@mail.test", "917 555 0123", "555 0123")
@@ -64,7 +66,8 @@ def test_the_stored_row_keeps_the_prompt_version_and_model_and_nothing_of_the_fi
 
     row = stored(db, user)
 
-    assert (row.prompt_version, row.model) == (PROFILE_PROMPT_VERSION, "fake-chat")  # the model that answered
+    assert row is not None
+    assert (row.prompt_version, row.model) == (PROFILE_VERSION, "fake-chat")  # the model that answered
     columns = {c.name for c in CandidateProfileRow.__table__.columns}
     assert columns == {"id", "user_id", "profile", "prompt_version", "model", "created_at", "updated_at"}
 
@@ -328,7 +331,7 @@ def test_the_trace_holds_metadata_only(make_user, upload, profile_llm):  # EC33
 
     [generation] = [o for o in profile_llm.langfuse.observations if o.get("as_type") == "generation"]
     assert generation["input"] == REDACTED and generation["output"] == REDACTED
-    assert generation["metadata"]["prompt_version"] == PROFILE_PROMPT_VERSION
+    assert generation["metadata"]["prompt_version"] == PROFILE_VERSION
     assert "Acme" not in repr(generation) and "Python" not in repr(generation)
 
 

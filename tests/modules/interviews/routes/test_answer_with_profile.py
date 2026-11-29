@@ -10,11 +10,6 @@ import uuid
 import pytest
 from sqlalchemy import select
 
-from app.modules.interviews.constants.interviews_constants import (
-    INTERVIEWER_V4_PROMPT_VERSION,
-    INTERVIEWER_V8_JSON_PROMPT_VERSION,
-    INTERVIEWER_V8_PROMPT_VERSION,
-)
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewQuestion,
 )
@@ -59,7 +54,7 @@ def test_each_main_write_of_a_turn_carries_the_profile(opted_in, answer, llm, db
     assert r.status_code < 300
     [write_call] = llm.fake.calls
     assert "<candidate_profile>" in sent(write_call) and "ZZOLD-project" in sent(write_call)
-    assert question_at(db, session_id, 2).prompt_version == INTERVIEWER_V8_JSON_PROMPT_VERSION
+    assert question_at(db, session_id, 2).prompt_version == "interviewer_v8_json"
 
 
 def test_profile_deleted_mid_interview_makes_later_questions_profile_free(
@@ -74,7 +69,7 @@ def test_profile_deleted_mid_interview_makes_later_questions_profile_free(
     assert r.status_code < 300
     [write_call] = llm.fake.calls
     assert "<candidate_profile>" not in sent(write_call) and "ZZOLD" not in sent(write_call)
-    assert question_at(db, session_id, 2).prompt_version == INTERVIEWER_V4_PROMPT_VERSION
+    assert question_at(db, session_id, 2).prompt_version == "interviewer_v4"
 
 
 def test_profile_replaced_mid_interview_is_used_from_the_next_question(
@@ -114,7 +109,7 @@ def test_the_streamed_turn_reads_the_profile_too(opted_in, stream_answer, llm, d
     assert turn.status_code == 200
     [write_call] = llm.fake.calls
     assert "ZZOLD-project" in sent(write_call)
-    assert question_at(db, session_id, 2).prompt_version == INTERVIEWER_V8_PROMPT_VERSION
+    assert question_at(db, session_id, 2).prompt_version == "interviewer_v8"
 
 
 def test_a_turn_logs_no_profile_content(opted_in, answer, llm, app_logs):  # AC10

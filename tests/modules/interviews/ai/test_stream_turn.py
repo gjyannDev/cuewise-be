@@ -23,7 +23,6 @@ from app.modules.interviews.ai.interviews_turn_types import (
     TurnAction,
 )
 from app.modules.interviews.constants.interviews_constants import (
-    INTERVIEWER_V5_PROMPT_VERSION,
     InterviewType,
     JobRole,
     Level,
@@ -104,7 +103,7 @@ async def test_a_move_on_turn_reports_deciding_its_action_writing_and_the_questi
     outcome = events[-1].outcome
     assert outcome.action == TurnAction.next_question
     assert outcome.written is not None and outcome.written.reply is not None
-    assert outcome.written.prompt_version == INTERVIEWER_V5_PROMPT_VERSION
+    assert outcome.written.prompt_version == "interviewer_v5"
 
 
 async def test_a_follow_up_is_reported_only_after_its_write_succeeds(llm, clock, decision_json):  # EC13

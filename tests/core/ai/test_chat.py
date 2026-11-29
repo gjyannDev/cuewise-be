@@ -240,5 +240,21 @@ def test_a_traced_call_that_fails_records_the_error():
     assert generation.final["level"] == "ERROR" and "LLMRequestError" in generation.final["status_message"]
 
 
+def test_a_prompt_link_reaches_the_generation_through_complete_chat():  # AC8
+    model, client = traced([fake_reply("ok")])
+    link = object()
+    call(model, prompt_link=link)
+
+    assert client.generations[0].kwargs["prompt"] is link
+
+
+def test_a_prompt_link_reaches_the_generation_through_complete_structured():  # AC8
+    model, client = traced(['{"name": "Ada", "skills": []}'])
+    link = object()
+    structured(model, prompt_link=link)
+
+    assert client.generations[0].kwargs["prompt"] is link
+
+
 def test_an_untraced_model_runs_without_a_tracer():
     assert call(FakeChatModel(["ok"])).text == "ok"

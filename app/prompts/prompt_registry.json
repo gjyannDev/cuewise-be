@@ -1,0 +1,310 @@
+{
+  "versions": {
+    "feedback_score_v1": {
+      "file": "feedback_score_v1.md",
+      "sha256": "67034d985d4f09c8fb468a2e6dd8a1b44f10473bc7373e9e0e0849446465fc9a",
+      "date": "2026-11-06",
+      "note": "First rubric scorer; a whole-answer quote broke the 200-character evidence limit on both attempts.",
+      "variables": [
+        "criteria",
+        "interview_type",
+        "level",
+        "level_group",
+        "quote_max",
+        "quote_min",
+        "reason_max",
+        "role",
+        "rubric",
+        "score_max",
+        "score_min"
+      ],
+      "status": "archived",
+      "route": "interviews/feedback_score"
+    },
+    "feedback_score_v2": {
+      "file": "feedback_score_v2.md",
+      "sha256": "2a37c477ff6d42cfdbb873bd6733da33c247171a16daa01a4acc1f287d732e74",
+      "date": "2026-11-06",
+      "note": "One-sentence quotes, and no evidence item when no single sentence shows a criterion.",
+      "variables": [
+        "criteria",
+        "interview_type",
+        "level",
+        "level_group",
+        "quote_max",
+        "quote_min",
+        "reason_max",
+        "role",
+        "rubric",
+        "score_max",
+        "score_min"
+      ],
+      "status": "live",
+      "route": "interviews/feedback_score"
+    },
+    "feedback_write_v1": {
+      "file": "feedback_write_v1.md",
+      "sha256": "ab14d40d9c40d614064343418ffbfc2eddbc066da0288b7f9309242e16e83b8f",
+      "date": "2026-11-06",
+      "note": "Writes the coaching text from the stored scores and evidence, never from the answers.",
+      "variables": [
+        "improvements_count",
+        "interview_type",
+        "item_max",
+        "level",
+        "next_steps_count",
+        "note_max",
+        "role",
+        "strengths_count",
+        "summary_max",
+        "tone"
+      ],
+      "status": "live",
+      "route": "interviews/feedback_write"
+    },
+    "follow_up_decision_v1": {
+      "file": "follow_up_decision_v1.md",
+      "sha256": "62eb4880f424dd0d22efa7fafc55dedd7dc41ec680c6a86dd3fbe4092fb5286d",
+      "date": "2026-11-01",
+      "note": "Judges the latest answer within its thread: follow up on one named gap, or move on.",
+      "variables": [
+        "interview_type",
+        "level",
+        "level_guidance",
+        "max_follow_ups",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/follow_up_decision"
+    },
+    "interviewer_v1": {
+      "file": "interviewer_v1.md",
+      "sha256": "aa72a5ac0e474dae23f5ea261058f85fd19976facd43270ce126d1a48990b5d1",
+      "date": "2026-10-29",
+      "note": "The first writer: question number in the prompt, whole history sent; full_history baseline.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "question_count",
+        "question_number",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/full_history"
+    },
+    "interviewer_v2": {
+      "file": "interviewer_v2.md",
+      "sha256": "5322fdd65fd1b3eec07e9fd66126ba64105476b335443faa72300d8682224c22",
+      "date": "2026-10-30",
+      "note": "Stable prefix: no question number, so the system prompt is the same on every call of an interview.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "archived",
+      "route": "interviews/interviewer_turn/plain"
+    },
+    "interviewer_v3": {
+      "file": "interviewer_v3.md",
+      "sha256": "a33bc230311515c51f16dfe33a467b8c96865e2ffb86c6c252242f1332087e63",
+      "date": "2026-10-30",
+      "note": "v2's rules in about half the characters (v2's ~1,400 tokens were most of every call).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "archived",
+      "route": "interviews/interviewer_turn/plain"
+    },
+    "interviewer_v4": {
+      "file": "interviewer_v4.md",
+      "sha256": "90cc59d5986d5bcc5789ae389035d0a75eec52bd1ac886713f42991a2b443c99",
+      "date": "2026-11-01",
+      "note": "v3 without the answer note (moved to the decide call) and with a follow-up mode; the JSON writer.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/plain"
+    },
+    "interviewer_v5": {
+      "file": "interviewer_v5.md",
+      "sha256": "9fdd5175b3a784567c242f55014c0641365e526926b65a4d8cd845349fc45caf",
+      "date": "2026-11-02",
+      "note": "v4's rules as plain text (a CATEGORY: line, then the question), so the reply can stream.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/plain"
+    },
+    "interviewer_v6": {
+      "file": "interviewer_v6.md",
+      "sha256": "d6b9de742c71056c6bb1c9a9ba01d9a8ea6a9724032b20858ea2809ad1338862",
+      "date": "2026-11-11",
+      "note": "v5 plus reference notes; the notes chose the topic and crowded out the job description (skill_coverage 0.83 -> 0.57).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "archived",
+      "route": "interviews/interviewer_stream/notes"
+    },
+    "interviewer_v6_json": {
+      "file": "interviewer_v6_json.md",
+      "sha256": "415d7672c5c0bba7b6581a22263344dacd923868491e6fd8767a9ce0267e4e5f",
+      "date": "2026-11-11",
+      "note": "v6 in the JSON format; replaced by v7_json for the same reason.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "archived",
+      "route": "interviews/interviewer_turn/notes"
+    },
+    "interviewer_v7": {
+      "file": "interviewer_v7.md",
+      "sha256": "cc537065650a75d9f21222326b88612cd0535bf0aceaa96861d2e96d699e972b",
+      "date": "2026-11-12",
+      "note": "v5 plus reference notes: the job description picks the topic, the notes only set the depth.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/notes"
+    },
+    "interviewer_v7_json": {
+      "file": "interviewer_v7_json.md",
+      "sha256": "a1032ea004713815acf1eec703407d00d1aa5f9a8d68fd43e0b7360a7918eb6b",
+      "date": "2026-11-12",
+      "note": "v7 in v4's JSON format.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/notes"
+    },
+    "interviewer_v8": {
+      "file": "interviewer_v8.md",
+      "sha256": "16920b7cf86474e8709e466fc11403b559ebffd5135e284bad07b9ca18b9bdcd",
+      "date": "2026-11-14",
+      "note": "v7 plus the candidate profile, used only for main questions of an opted-in interview; drops 'developer' from the role line.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/profile"
+    },
+    "interviewer_v8_json": {
+      "file": "interviewer_v8_json.md",
+      "sha256": "b12d68c490e1f788363142367d5a711eab4f08037997590c5e278bd635ae8689",
+      "date": "2026-11-14",
+      "note": "v8 in v4's JSON format.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/profile"
+    },
+    "job_description_summary_v1": {
+      "file": "job_description_summary_v1.md",
+      "sha256": "bb69fc2d6741359f173ac936fb70cab9a01ee3db0b4651590101f270cb0e79b4",
+      "date": "2026-10-30",
+      "note": "First summary prompt; models counted the cap in words and came back too long (summary_invalid:too_long).",
+      "variables": [
+        "max_length"
+      ],
+      "status": "archived",
+      "route": "interviews/job_description_summary"
+    },
+    "job_description_summary_v2": {
+      "file": "job_description_summary_v2.md",
+      "sha256": "102978b23fc625de8ba4c91a178ac946576dbff3ea4b251bfb064122c9ae76a1",
+      "date": "2026-10-30",
+      "note": "Asks for words and states the character cap, after v1 replies came back too long.",
+      "variables": [
+        "max_length",
+        "max_words"
+      ],
+      "status": "live",
+      "route": "interviews/job_description_summary"
+    },
+    "profile_extract_v1": {
+      "file": "profile_extract_v1.md",
+      "sha256": "825c45ecbfbceefde175172181644ad0d43412ab64d41cf8ecf03828dd66010f",
+      "date": "2026-11-14",
+      "note": "Extracts skills, roles and projects from a redacted résumé as one JSON object.",
+      "variables": [],
+      "status": "live",
+      "route": "profile/profile_extract"
+    }
+  },
+  "routes": {
+    "interviews/interviewer_turn": {
+      "plain": "interviewer_v4",
+      "notes": "interviewer_v7_json",
+      "profile": "interviewer_v8_json"
+    },
+    "interviews/interviewer_stream": {
+      "plain": "interviewer_v5",
+      "notes": "interviewer_v7",
+      "profile": "interviewer_v8"
+    },
+    "interviews/full_history": "interviewer_v1",
+    "interviews/follow_up_decision": "follow_up_decision_v1",
+    "interviews/job_description_summary": "job_description_summary_v2",
+    "interviews/feedback_score": "feedback_score_v2",
+    "interviews/feedback_write": "feedback_write_v1",
+    "profile/profile_extract": "profile_extract_v1"
+  },
+  "experiment_routes": [
+    "interviews/full_history"
+  ]
+}

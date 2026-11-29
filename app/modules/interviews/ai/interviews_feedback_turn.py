@@ -17,7 +17,7 @@ from typing import NamedTuple, TypeVar
 
 from pydantic import BaseModel
 
-from app.core.ai.chat import ChatModel, complete_chat, complete_structured, fixed_prompt
+from app.core.ai.chat import ChatModel, complete_chat, complete_structured
 from app.core.ai.context import BuiltContext, ContextManager, ContextTooLargeError
 from app.core.ai.provider import LLMBadResponseError, LLMError, LLMResult
 from app.core.ai.tracing import Tracer
@@ -284,7 +284,6 @@ class FeedbackGenerator:
         """`schema` set: a structured call (the model fills it; `parse` still checks the text); else plain text."""
         version = built.prompt_version
         check = FEEDBACK_CHECKS[task]
-        prompt = fixed_prompt(built.messages)
         results: list[LLMResult] = []
         reasons: list[str] = []
         outcomes: list[str] = []
@@ -296,14 +295,21 @@ class FeedbackGenerator:
                 "max_tokens": max_tokens,
                 "temperature": temperature,
                 "budget_seconds": remaining,
-                "labels": {"task": task, "prompt_version": version, "attempt": attempt, "budget_left_ms": budget_left_ms},
+                "labels": {
+                    "task": task,
+                    "prompt_version": version,
+                    "prompt_source": built.source,
+                    "attempt": attempt,
+                    "budget_left_ms": budget_left_ms,
+                },
+                "prompt_link": built.link,
             }
             fits_schema = True
             try:
                 if schema is None:
-                    result = complete_chat(self.model, prompt, {}, **call)
+                    result = complete_chat(self.model, built.prompt, built.inputs, **call)
                 else:
-                    outcome = complete_structured(self.model, prompt, {}, schema, **call)
+                    outcome = complete_structured(self.model, built.prompt, built.inputs, schema, **call)
                     result, fits_schema = outcome.result, outcome.value is not None
             except LLMBadResponseError as exc:
                 # No text came back. The call layer raises this for an empty reply; the code stays `empty_reply`,

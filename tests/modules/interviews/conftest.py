@@ -12,15 +12,10 @@ from sqlalchemy import delete
 from app.core.ai.chat_fake import FakeChatModel
 from app.core.ai.dependencies import get_chat_model
 from app.core.ai.fake import FakeSynthesizer, FakeTranscriber
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.rate_limit import RateLimiter
 from app.core.speech.limits import SPEECH_PER_MINUTE, TRANSCRIPTIONS_PER_MINUTE
 from app.main import app
-from app.modules.interviews.constants.interviews_constants import (
-    DECISION_PROMPT_VERSION,
-    FEEDBACK_SCORE_PROMPT_VERSION,
-    FEEDBACK_WRITE_PROMPT_VERSION,
-    SUMMARY_PROMPT_VERSION,
-)
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
     get_clock,
     get_synthesizer,
@@ -30,8 +25,8 @@ from app.modules.interviews.dependencies.interviews_voice_dependencies import (
     get_speech_limiter,
     get_transcription_limiter,
 )
-from app.modules.interviews.utils.interviews_utils import load_prompt
-from app.modules.profile.constants.profile_constants import PROFILE_PROMPT_VERSION
+
+PROFILE_VERSION = prompt_registry().route("profile/profile_extract")
 from app.modules.profile.models.profile_model import CandidateProfileRow
 from app.modules.profile.schemas.profile_schema import CandidateProfile
 from tests.provider_chat import ProviderChatModel
@@ -48,7 +43,7 @@ def store_profile(db):
             CandidateProfileRow(
                 user_id=user.id,
                 profile=profile.model_dump(mode="json"),
-                prompt_version=PROFILE_PROMPT_VERSION,
+                prompt_version=PROFILE_VERSION,
                 model="fake",
                 updated_at=datetime.now(UTC),
             )
@@ -255,10 +250,10 @@ def _llm_by_default(llm):
 
 
 # A phrase only the decide prompt has (its role line, before the first placeholder), read from the prompt file.
-_DECISION_MARKER = load_prompt(DECISION_PROMPT_VERSION).splitlines()[1].split("{{")[0]
-_SCORE_MARKER = load_prompt(FEEDBACK_SCORE_PROMPT_VERSION).splitlines()[1].split("{{")[0]
-_WRITE_MARKER = load_prompt(FEEDBACK_WRITE_PROMPT_VERSION).splitlines()[1].split("{{")[0]
-_SUMMARY_MARKER = load_prompt(SUMMARY_PROMPT_VERSION).splitlines()[1].split("{{")[0]
+_DECISION_MARKER = prompt_registry().text("follow_up_decision_v1").splitlines()[1].split("{{")[0]
+_SCORE_MARKER = prompt_registry().text("feedback_score_v2").splitlines()[1].split("{{")[0]
+_WRITE_MARKER = prompt_registry().text("feedback_write_v1").splitlines()[1].split("{{")[0]
+_SUMMARY_MARKER = prompt_registry().text("job_description_summary_v2").splitlines()[1].split("{{")[0]
 
 
 class _RoutedChatModel(ProviderChatModel):

@@ -42,6 +42,7 @@ async def stream_chat(
     budget_seconds: float,
     labels: TraceLabels,
     first_chunk_seconds: float | None = None,
+    prompt_link: Any | None = None,
     clock: Callable[[], float] = time.perf_counter,
     async_sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
 ) -> AsyncGenerator[str | LLMResult]:
@@ -55,7 +56,7 @@ async def stream_chat(
     )
     tracer = _tracer_of(model)
     chain = as_chain(model)
-    trace = ChatTrace(tracer, labels, {"max_tokens": max_tokens}) if tracer is not None else None
+    trace = ChatTrace(tracer, labels, {"max_tokens": max_tokens}, prompt_link) if tracer is not None else None
     config = {"callbacks": [trace]} if trace is not None else None
     start = clock()
 

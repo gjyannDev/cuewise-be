@@ -9,7 +9,9 @@ metadata-only line per build. Feature-agnostic: features register their own task
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple, Protocol
+from typing import Any, Literal, NamedTuple, Protocol
+
+from langchain_core.prompts import ChatPromptTemplate
 
 from app.core.logging import get_logger
 
@@ -26,10 +28,20 @@ def estimate_tokens(messages: Sequence[ChatMessage]) -> int:
 
 
 class StrategyOutput(NamedTuple):
+    """`messages` is the rendered payload (token estimate, trace, fingerprint tests); a strategy produces it by
+    rendering `prompt` with `inputs`, so it is exactly what the call sends."""
+
     messages: list[ChatMessage]
     prompt_version: str
     # Numbers only (they go to the log): e.g. turns sent in full, ledger entries.
     counts: Mapping[str, int]
+    # The system prompt as a template with this build's per-interview values bound, and the rest of its inputs
+    # (`{"messages": [history]}`). `source` says where the text came from; `link` is the Langfuse prompt client when
+    # Langfuse served it, so the generation can link to the prompt.
+    prompt: ChatPromptTemplate
+    inputs: Mapping[str, Any] = {}
+    source: Literal["repo", "langfuse"] = "repo"
+    link: Any | None = None
 
 
 class Strategy(Protocol):
@@ -63,6 +75,10 @@ class BuiltContext(NamedTuple):
     messages: list[ChatMessage]
     prompt_version: str
     report: ContextReport
+    prompt: ChatPromptTemplate
+    inputs: Mapping[str, Any] = {}
+    source: Literal["repo", "langfuse"] = "repo"
+    link: Any | None = None
 
 
 class ContextTooLargeError(Exception):
@@ -108,7 +124,9 @@ class ContextManager:
             _log(logging.WARNING, report, "too_large")
             raise ContextTooLargeError(report)
         _log(logging.INFO, report, "ok")
-        return BuiltContext(output.messages, output.prompt_version, report)
+        return BuiltContext(
+            output.messages, output.prompt_version, report, output.prompt, output.inputs, output.source, output.link
+        )
 
 
 def _log(level: int, report: ContextReport, outcome: str) -> None:

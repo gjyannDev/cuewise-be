@@ -2,8 +2,6 @@ from enum import StrEnum
 from fractions import Fraction
 from pathlib import Path
 
-from . import interviews_prompt_registry as _prompts
-
 
 class JobRole(StrEnum):
     frontend = "frontend"
@@ -72,6 +70,16 @@ class QuestionKind(StrEnum):
 
     main = "main"
     follow_up = "follow_up"
+
+
+class Data(StrEnum):
+    """What an interviewer write carries beyond the job description; it picks the prompt variant of its route."""
+
+    plain = "plain"
+    # The interview's reference notes (knowledge-base RAG, Slice 8a).
+    notes = "notes"
+    # The candidate profile, with any notes too (resume-aware interview, Slice 8d).
+    profile = "profile"
 
 
 class FollowUpAction(StrEnum):
@@ -424,25 +432,9 @@ ROLE_KEYTERMS: dict[JobRole, tuple[str, ...]] = {
     role: SHARED_KEYTERMS + terms for role, terms in _ROLE_ONLY_KEYTERMS.items()
 }
 
-# The interviews module root: prompts/ and templates/ live there, next to the layer folders.
+# The interviews module root: templates/ and data/ live there, next to the layer folders.
 MODULE_DIR = Path(__file__).resolve().parents[1]
-
-PROMPTS_DIR = MODULE_DIR / "prompts"
-# Prompt versions, their history and which task sends which: interviews_prompt_registry.py. The *_PROMPT_VERSION names
-# below are kept as aliases of it so existing imports keep working; change versions there, never here.
-INTERVIEWER_PROMPT_VERSION = _prompts.FULL_HISTORY_VERSION
-INTERVIEWER_V2_PROMPT_VERSION = _prompts.INTERVIEWER_V2
-INTERVIEWER_V3_PROMPT_VERSION = _prompts.INTERVIEWER_V3
-INTERVIEWER_V4_PROMPT_VERSION = _prompts.INTERVIEWER_V4
-INTERVIEWER_V5_PROMPT_VERSION = _prompts.INTERVIEWER_V5
-INTERVIEWER_V7_PROMPT_VERSION = _prompts.INTERVIEWER_V7
-INTERVIEWER_V7_JSON_PROMPT_VERSION = _prompts.INTERVIEWER_V7_JSON
-INTERVIEWER_V8_PROMPT_VERSION = _prompts.INTERVIEWER_V8
-INTERVIEWER_V8_JSON_PROMPT_VERSION = _prompts.INTERVIEWER_V8_JSON
-DECISION_PROMPT_VERSION = _prompts.DECISION_VERSION
-SUMMARY_PROMPT_VERSION = _prompts.SUMMARY_VERSION
-FEEDBACK_SCORE_PROMPT_VERSION = _prompts.FEEDBACK_SCORE_VERSION
-FEEDBACK_WRITE_PROMPT_VERSION = _prompts.FEEDBACK_WRITE_VERSION
+# Prompt text, versions and which task sends which: app/prompts/prompt_registry.json (read through app/core/ai/prompt_registry.py).
 
 # --- Context management: what each LLM call sends (see app/core/ai/context.py) ---
 INTERVIEWER_TASK = "interviewer_turn"

@@ -22,10 +22,6 @@ from app.modules.interviews.ai.interviews_turn_types import Written
 from app.modules.interviews.ai.interviews_write import write
 from app.modules.interviews.ai.interviews_write_stream import stream_write
 from app.modules.interviews.constants.interviews_constants import (
-    INTERVIEWER_V4_PROMPT_VERSION,
-    INTERVIEWER_V5_PROMPT_VERSION,
-    INTERVIEWER_V8_JSON_PROMPT_VERSION,
-    INTERVIEWER_V8_PROMPT_VERSION,
     FollowUpAction,
     FollowUpGap,
     InterviewType,
@@ -120,7 +116,7 @@ def test_a_main_write_with_the_profile_is_redacted_but_keeps_its_metadata():  # 
     written, generation = run_write(inputs(candidate_profile=PROFILE))
 
     assert written.reply is not None and written.reply.question == QUESTION
-    assert_redacted(generation, INTERVIEWER_V8_JSON_PROMPT_VERSION)
+    assert_redacted(generation, "interviewer_v8_json")
     assert generation.get("usage_details") or generation.get("usage")  # tokens still recorded
 
 
@@ -128,7 +124,7 @@ def test_a_main_write_without_the_profile_is_traced_as_today():  # AC10, EC2
     _, generation = run_write(inputs())
 
     assert_traced_in_full(generation)
-    assert generation["metadata"]["prompt_version"] == INTERVIEWER_V4_PROMPT_VERSION
+    assert generation["metadata"]["prompt_version"] == "interviewer_v4"
 
 
 def test_a_follow_up_write_of_a_profile_interview_is_not_redacted():  # AC6: no profile in it, nothing to hide
@@ -144,7 +140,7 @@ async def test_a_streamed_main_write_with_the_profile_is_redacted():  # AC10
     written, generation = await run_stream_write(inputs(candidate_profile=PROFILE))
 
     assert written.reply is not None
-    assert_redacted(generation, INTERVIEWER_V8_PROMPT_VERSION)
+    assert_redacted(generation, "interviewer_v8")
 
 
 @pytest.mark.anyio
@@ -152,4 +148,4 @@ async def test_a_streamed_main_write_without_the_profile_is_traced_as_today():  
     _, generation = await run_stream_write(inputs())
 
     assert_traced_in_full(generation)
-    assert generation["metadata"]["prompt_version"] == INTERVIEWER_V5_PROMPT_VERSION
+    assert generation["metadata"]["prompt_version"] == "interviewer_v5"

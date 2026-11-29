@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -9,12 +10,15 @@ from app.core.ai.factory import (
     build_synthesizer,
     build_transcriber,
 )
+from app.core.ai.prompt_registry import prompt_registry
+from app.core.ai.prompt_store import build_prompt_store
 from app.core.ai.tracing import build_tracer
 from app.core.config import settings
 from app.core.exception_handlers import register_exception_handlers
 from app.core.logging import setup_logging
 from app.core.middleware import RequestContextMiddleware
 from app.modules.auth.routes.auth_route import router as auth_router
+from app.modules.interviews.ai.interviews_context import build_context_manager
 from app.modules.interviews.routes.interviews_route import router as interviews_router
 from app.modules.interviews.utils.interviews_prompt_utils import check_prompts
 from app.modules.profile.routes.profile_route import router as profile_router
@@ -28,19 +32,27 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Before anything else: a missing or broken routed prompt stops startup instead of failing mid-interview.
     check_prompts()
     tracer = build_tracer(settings)
+    # Which text each route sends: Langfuse's when PROMPT_SOURCE asks for it and it matches a registry version, else the
+    # repo file. The refresh runs in the background, so startup never waits on Langfuse.
+    prompt_store = build_prompt_store(settings, tracer, prompt_registry())
     # The provider chain every LLM task runs on (U3a, U3b1, U3c), shared by all requests.
     chat_model = build_chat_model(settings, tracer=tracer)
     transcriber = build_transcriber(settings)
     synthesizer = build_synthesizer(settings)
     embedder = build_embedder(settings)
     app.state.tracer = tracer
+    app.state.prompt_store = prompt_store
+    app.state.context_manager = build_context_manager(store=prompt_store)
     app.state.chat_model = chat_model
     app.state.transcriber = transcriber
     app.state.synthesizer = synthesizer
     app.state.embedder = embedder
+    prompt_store.start()
     try:
         yield
     finally:
+        # `stop()` joins the refresh thread (up to the fetch timeout + 1 s): off the event loop.
+        await asyncio.to_thread(prompt_store.stop)
         if transcriber is not None:
             await transcriber.aclose()
         if synthesizer is not None:

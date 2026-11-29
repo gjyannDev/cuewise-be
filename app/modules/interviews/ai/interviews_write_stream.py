@@ -6,14 +6,13 @@ which retries only before the first chunk and flags a failure after text with `a
 
 import logging
 import uuid
-from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import aclosing
 
-from app.core.ai.chat import ChatModel, fixed_prompt
+from app.core.ai.chat import ChatModel
 from app.core.ai.chat_stream import stream_chat
-from app.core.ai.context import ContextManager, ContextTooLargeError
+from app.core.ai.context import BuiltContext, ContextManager, ContextTooLargeError
 from app.core.ai.provider import (
-    ChatMessage,
     LLMError,
     LLMResult,
     LLMTimeoutError,
@@ -65,7 +64,7 @@ async def stream_write(
         try:
             labels = write_trace_labels(INTERVIEWER_STREAM_TASK, built, budget_left_ms)
             draft = stream_draft(
-                model, built.messages, remaining, deadline, follow_up_category, labels, max_tokens=max_tokens
+                model, built, remaining, deadline, follow_up_category, labels, max_tokens=max_tokens
             )
             async with aclosing(draft) as chunks:
                 async for item in chunks:
@@ -140,7 +139,7 @@ async def stream_write(
 
 async def stream_draft(
     model: ChatModel,
-    messages: Sequence[ChatMessage],
+    built: BuiltContext,
     remaining: float,
     deadline: Deadline,
     follow_up_category: QuestionCategory | None,
@@ -154,7 +153,13 @@ async def stream_draft(
     buffer, category, text = "", follow_up_category, ""
     result: LLMResult | None = None
     stream = stream_chat(
-        model, fixed_prompt(messages), {}, max_tokens=max_tokens, budget_seconds=remaining, labels=trace_labels
+        model,
+        built.prompt,
+        built.inputs,
+        max_tokens=max_tokens,
+        budget_seconds=remaining,
+        labels=trace_labels,
+        prompt_link=built.link,
     )
     async with aclosing(stream) as items:
         async for item in items:

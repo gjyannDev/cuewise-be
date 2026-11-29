@@ -114,8 +114,8 @@ def test_a_write_retry_is_skipped_below_the_retry_minimum(
 
 
 def test_usage_of_both_calls_is_summed_and_every_call_logs_metadata_only(
-    start_interview, make_user, answer, llm, budget, reply_json, decision_json, app_logs, db
-):  # AC10, AC19
+    start_interview, make_user, answer, llm, budget, clock, reply_json, decision_json, app_logs, db
+):  # AC10, AC19; the fake clock keeps "30000 left" exact (the real clock needs under 0.5 ms before the decide call)
     owner, session_id, q1 = start(start_interview, make_user)
     secret_note = "Talked about the SECRET-NOTE project."
     llm.script_decide(result(decision_json(note=secret_note), 100, 10, 300))

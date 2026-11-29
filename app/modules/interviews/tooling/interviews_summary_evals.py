@@ -21,6 +21,7 @@ from typing import Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 
 from app.core.ai.chat import ChatModel
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.tracing import ExperimentRun, Tracer
 
 from ..ai.interviews_reply import InvalidReplyError, validate_summary
@@ -30,7 +31,6 @@ from ..constants.interviews_constants import (
     SUMMARY_THRESHOLD,
     SUMMARY_TIME_CAP_SECONDS,
 )
-from ..constants.interviews_prompt_registry import SUMMARY_VERSION
 from .interviews_eval_runs import (
     Score,
     final_line,
@@ -208,6 +208,7 @@ def run_summary(
     wait: Callable[[], None],
 ) -> None:
     cases = load_summary_cases(SUMMARY_EVAL_CASES_PATH)
+    summary_version = prompt_registry().route("interviews/job_description_summary")
     max_tokens = settings.llm_max_tokens
     print(
         f"summary: max_tokens={max_tokens} time_cap={SUMMARY_TIME_CAP_SECONDS}s cases={len(cases)}\n"
@@ -240,13 +241,13 @@ def run_summary(
                 "summary",
                 stamp,
                 repeat,
-                label=f"{SUMMARY_VERSION}/{model or 'default-model'}",
+                label=f"{summary_version}/{model or 'default-model'}",
             ),
             metadata=run_metadata(
                 task="summary",
                 commit=commit,
                 model=model,
-                prompts={"summary": SUMMARY_VERSION},
+                prompts={"summary": summary_version},
                 repeat=repeat,
                 flags={
                     "max_tokens": max_tokens,

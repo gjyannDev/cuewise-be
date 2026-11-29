@@ -10,7 +10,7 @@ import time
 import uuid
 from collections.abc import Callable
 
-from app.core.ai.chat import ChatModel, complete_structured, fixed_prompt
+from app.core.ai.chat import ChatModel, complete_structured
 from app.core.ai.context import ContextManager, ContextTooLargeError
 from app.core.ai.provider import LLMError, LLMResult
 
@@ -53,7 +53,6 @@ def decide(
         )
         return None, [], None
     version = built.prompt_version
-    prompt = fixed_prompt(built.messages)
     # Never past the write call's reserve: leftover time goes to the question the candidate sees.
     end = clock() + min(
         DECIDE_MAX_SECONDS, deadline.remaining() - WRITE_RESERVE_SECONDS
@@ -64,12 +63,18 @@ def decide(
         try:
             outcome = complete_structured(
                 model,
-                prompt,
-                {},
+                built.prompt,
+                built.inputs,
                 ModelDecision,
                 max_tokens=max_tokens,
                 budget_seconds=left,
-                labels={"task": DECISION_TASK, "prompt_version": version, "budget_left_ms": budget_left_ms},
+                labels={
+                    "task": DECISION_TASK,
+                    "prompt_version": version,
+                    "prompt_source": built.source,
+                    "budget_left_ms": budget_left_ms,
+                },
+                prompt_link=built.link,
                 clock=clock,
                 sleep=sleep,
             )

@@ -46,9 +46,10 @@ import anyio
 from anyio.from_thread import BlockingPortal, start_blocking_portal
 from pydantic import BaseModel, ConfigDict, TypeAdapter
 
-from app.core.ai.chat import ChatModel, complete_chat, complete_structured, fixed_prompt
+from app.core.ai.chat import ChatModel, complete_chat, complete_structured
 from app.core.ai.chat_stream import stream_chat
 from app.core.ai.context import ContextManager, ContextTooLargeError
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMError, LLMResult
 from app.core.ai.tracing import ExperimentRun, Tracer
 
@@ -81,15 +82,6 @@ from ..constants.interviews_constants import (
     Level,
     QuestionCategory,
     QuestionKind,
-)
-from ..constants.interviews_prompt_registry import (
-    CATALOG,
-    DECISION_VERSION,
-    FULL_HISTORY_VERSION,
-    INTERVIEWER_JSON,
-    INTERVIEWER_STREAM,
-    SUMMARY_VERSION,
-    Data,
 )
 from ..utils.interviews_utils import QuestionTurn
 from .interviews_eval_runs import (
@@ -379,8 +371,8 @@ def run_decide_case(
     try:
         result = complete_structured(
             chat_model,
-            fixed_prompt(built.messages),
-            {},
+            built.prompt,
+            built.inputs,
             ModelDecision,
             max_tokens=max_tokens,
             budget_seconds=budget_seconds,
@@ -451,8 +443,8 @@ def run_case(
     try:
         result = complete_chat(
             chat_model,
-            fixed_prompt(built.messages),
-            {},
+            built.prompt,
+            built.inputs,
             max_tokens=max_tokens,
             budget_seconds=budget_seconds,
             labels={"task": INTERVIEWER_TASK, "prompt_version": built.prompt_version},
@@ -506,8 +498,8 @@ def run_stream_case(
         start, first_token_ms, buffer, final = time.perf_counter(), None, "", None
         stream = stream_chat(
             chat_model,
-            fixed_prompt(built.messages),
-            {},
+            built.prompt,
+            built.inputs,
             max_tokens=max_tokens,
             budget_seconds=budget_seconds,
             labels={"task": INTERVIEWER_STREAM_TASK, "prompt_version": built.prompt_version},
@@ -877,8 +869,9 @@ def main(
         return run_rag_task(args, chat_model, settings, tracer)
     context = CONTEXT_MANAGER
     if args.prompt:
-        # Every catalogued version, archived ones too: old comparisons stay repeatable.
-        versions = sorted(CATALOG)
+        # Every registry version, archived ones too: old comparisons stay repeatable. The context pins that version's
+        # repo file, so a run measures exactly one version.
+        versions = sorted(prompt_registry().versions)
         if args.prompt not in versions:
             parser.error(
                 f"unknown prompt version {args.prompt!r}; valid: {', '.join(versions)}"
@@ -958,11 +951,14 @@ def interviewer_prompt_version(task: str, strategy: str | None, prompt: str | No
     """The interviewer prompt a write or stream run actually used: `--prompt` for the chosen strategy, else the
     strategy's plain route (window_ledger: the JSON route, full_history: the baseline); the streamed turn always uses
     the stream route's plain version (no reference notes or profile in the eval cases)."""
+    registry = prompt_registry()
     if task == "stream":
-        return INTERVIEWER_STREAM[Data.plain]
+        return registry.route("interviews/interviewer_stream", "plain")
     if prompt:
         return prompt
-    return INTERVIEWER_JSON[Data.plain] if (strategy or WINDOW_LEDGER) == WINDOW_LEDGER else FULL_HISTORY_VERSION
+    if (strategy or WINDOW_LEDGER) == WINDOW_LEDGER:
+        return registry.route("interviews/interviewer_turn", "plain")
+    return registry.route("interviews/full_history")
 
 
 def write_run_scores(results: Sequence[CaseResult]) -> list[tuple[str, float]]:
@@ -1000,12 +996,12 @@ def _run_as_experiment(
     description = run_description(args.note)
     flags: dict[str, object] = {"max_tokens": max_tokens}
     if args.task == "decide":
-        prompts: dict[str, str | None] = {"decision": DECISION_VERSION}
+        prompts: dict[str, str | None] = {"decision": prompt_registry().route("interviews/follow_up_decision")}
         run_scores_of = decide_run_scores
     else:
         prompts = {"interviewer": interviewer_prompt_version(args.task, args.strategy, args.prompt)}
         if args.summary == "on":
-            prompts["summary"] = SUMMARY_VERSION
+            prompts["summary"] = prompt_registry().route("interviews/job_description_summary")
         flags |= {"notes": args.notes, "summary": args.summary}
         if args.task == "write":
             flags["strategy"] = args.strategy or WINDOW_LEDGER

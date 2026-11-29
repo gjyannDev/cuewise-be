@@ -40,7 +40,7 @@ def anyio_backend():
     return "asyncio"
 
 
-async def run(model, *, budget=30.0, first_chunk_seconds=None, close_after=None):
+async def run(model, *, budget=30.0, first_chunk_seconds=None, close_after=None, prompt_link=None):
     """Every text chunk, then the LLMResult or the LLMError the stream ended with."""
     clock = Clock()
     items: list[str | LLMResult | LLMError] = []
@@ -52,6 +52,7 @@ async def run(model, *, budget=30.0, first_chunk_seconds=None, close_after=None)
         budget_seconds=budget,
         labels=LABELS,
         first_chunk_seconds=first_chunk_seconds,
+        prompt_link=prompt_link,
         clock=clock,
         async_sleep=clock.async_sleep,
     )
@@ -173,6 +174,16 @@ async def test_one_generation_per_call_with_its_labels_and_usage():  # FR10, AC1
     final = generation.final
     assert final["output"] == "Hi?" and final["metadata"]["attempts"] == 2
     assert final["usage_details"]["input"] == 40
+
+
+async def test_a_prompt_link_reaches_the_streamed_generation():  # AC8
+    model = FakeChatModel([fake_chunks("Hi?")])
+    client = traced(model)
+    link = object()
+
+    await run(model, prompt_link=link)
+
+    assert client.generations[0].kwargs["prompt"] is link
 
 
 async def test_a_failure_after_text_records_the_partial_text():  # FR10

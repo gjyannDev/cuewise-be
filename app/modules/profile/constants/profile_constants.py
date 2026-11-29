@@ -27,7 +27,6 @@ COLUMN_MIN_LINES = 3
 # About four pages of dense text; the rest is cut (the first part is kept) and the log says so.
 PROFILE_INPUT_MAX_CHARS = 12_000
 PROFILE_TOTAL_SECONDS = 20.0
-PROFILE_PROMPT_VERSION = "profile_extract_v1"
 PROFILE_TASK = "profile-extract"
 # Extraction copies facts; a low temperature keeps two runs on the same résumé close (and the eval comparable).
 PROFILE_TEMPERATURE = 0.0

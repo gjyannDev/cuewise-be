@@ -9,6 +9,7 @@ and the provider are metadata), which keeps Hobby-plan usage low.
 Full prompt and reply text is sent on purpose (owner's decision, see docs/features/langfuse-tracing/spec.md).
 """
 
+import math
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, ExitStack, contextmanager
 from typing import Any, NamedTuple
@@ -296,14 +297,38 @@ class Tracer:
             logger.warning("langfuse_failed", action="experiment", error=type(exc).__name__)
             return None
 
+    @_safe("prompt fetch")
+    def get_prompt(self, name: str, label: str, *, cache_ttl_seconds: float, timeout_seconds: float) -> Any | None:
+        """The Langfuse text prompt `name` at `label`, or None when tracing is off or the fetch failed (a missing label
+        raises in the SDK, so it is None too). Blocking: only the prompt store's background refresh calls it."""
+        if self._client is None:
+            return None
+        return self._client.get_prompt(
+            name,
+            label=label,
+            type="text",
+            # The SDK takes whole seconds; 0 means "never serve its own cache" (the prompt store keeps the last good).
+            cache_ttl_seconds=math.ceil(cache_ttl_seconds),
+            fetch_timeout_seconds=math.ceil(timeout_seconds),
+        )
+
+    @property
+    def sdk_client(self) -> Any | None:
+        """The Langfuse SDK client, for tooling in `core/ai` that manages prompts (the sync script); None when off."""
+        return self._client
+
     def start_generation(
         self,
         messages: Sequence[ChatMessage],
         labels: TraceLabels,
         model_parameters: Mapping[str, int | float] | None = None,
+        prompt_link: Any | None = None,
     ) -> Generation:
         if self._client is None:
             return Generation(None, labels)
+        # `prompt_link` is the Langfuse prompt client that served this call's text; with it the generation links to
+        # that prompt name and version. A repo-served call has none, so the generation carries no prompt field.
+        link = {"prompt": prompt_link} if prompt_link is not None else {}
         try:
             observation = self._client.start_observation(
                 name=str(labels.get("task") or DEFAULT_GENERATION_NAME),
@@ -311,6 +336,7 @@ class Tracer:
                 input=REDACTED if labels.get(REDACT_LABEL) else [m.model_dump() for m in messages],
                 metadata=dict(labels),
                 model_parameters=dict(model_parameters or {}),
+                **link,
             )
         except Exception as exc:  # noqa: BLE001  fail-open: the call runs untraced if the generation can't start
             logger.warning("langfuse_failed", action="generation start", error=type(exc).__name__)

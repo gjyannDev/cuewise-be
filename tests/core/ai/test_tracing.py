@@ -54,7 +54,15 @@ class FakeClient:
         self.datasets: list[dict] = []
         self.dataset_items: list[dict] = []
         self.span_updates: list[dict] = []
+        self.prompts: dict[str, object] = {}
+        self.prompt_calls: list[dict] = []
         self.flushed = self.shut_down = 0
+
+    def get_prompt(self, name, **kwargs):
+        self.prompt_calls.append({"name": name, **kwargs})
+        if self.fail:
+            raise RuntimeError("langfuse down: secret prompt text")
+        return self.prompts[name]
 
     def start_observation(self, **kwargs):
         if self.fail:
@@ -480,6 +488,58 @@ def test_one_key_builds_a_disabled_tracer_with_one_warning_that_hides_the_value(
     [warning] = [r for r in app_logs.records if r.name == "app.llm"]
     assert "LANGFUSE" in warning.getMessage()
     assert "secretvalue" not in warning.getMessage()
+
+
+# --- prompt fetch and the generation's prompt link (U4 Step 4) ---
+
+
+def test_a_generation_started_with_a_prompt_link_passes_it_to_langfuse(tracer, client):  # AC8
+    link = object()
+
+    tracer.start_generation(MESSAGES, LABELS, prompt_link=link)
+
+    [generation] = client.generations
+    assert generation.kwargs["prompt"] is link
+
+
+def test_a_generation_without_a_link_carries_no_prompt_field(tracer, client):  # EC10
+    tracer.start_generation(MESSAGES, LABELS)
+
+    assert "prompt" not in client.generations[0].kwargs
+
+
+def test_get_prompt_asks_langfuse_for_a_text_prompt_by_name_and_label(tracer, client):
+    client.prompts["interviews/feedback_write"] = "the prompt client"
+
+    prompt = tracer.get_prompt("interviews/feedback_write", "production", cache_ttl_seconds=60, timeout_seconds=2)
+
+    assert prompt == "the prompt client"
+    assert client.prompt_calls == [
+        {
+            "name": "interviews/feedback_write",
+            "label": "production",
+            "type": "text",
+            "cache_ttl_seconds": 60,
+            "fetch_timeout_seconds": 2,
+        }
+    ]
+
+
+def test_a_failed_prompt_fetch_returns_none_and_logs_no_text(tracer, client, app_logs):
+    client.fail = True
+
+    assert tracer.get_prompt("interviews/feedback_write", "production", cache_ttl_seconds=60, timeout_seconds=2) is None
+
+    [warning] = [r for r in app_logs.records if r.getMessage().startswith("langfuse_failed")]
+    assert "secret prompt text" not in repr(warning.__dict__)
+
+
+def test_a_missing_label_returns_none(tracer, client):  # EC16: the SDK raises for a label that doesn't exist
+    assert tracer.get_prompt("nope", "staging", cache_ttl_seconds=60, timeout_seconds=2) is None
+
+
+def test_get_prompt_with_tracing_off_makes_no_call():  # EC3
+    assert Tracer(None).get_prompt("x", "production", cache_ttl_seconds=60, timeout_seconds=2) is None
 
 
 def test_both_keys_build_an_enabled_tracer(monkeypatch):  # AC1

@@ -25,7 +25,6 @@ from app.modules.interviews.ai.interviews_model_schemas import ModelDecision
 from app.modules.interviews.ai.interviews_turn_limits import Deadline
 from app.modules.interviews.constants.interviews_constants import (
     DECIDE_MAX_SECONDS,
-    DECISION_PROMPT_VERSION,
     DECISION_TASK,
     NOTE_MAX_LENGTH,
     WRITE_RESERVE_SECONDS,
@@ -90,7 +89,7 @@ def test_a_valid_decision_is_used_with_its_usage(app_logs):  # FR6, AC6
     assert found is not None and (found.action, found.gap) == (FollowUpAction.follow_up, FollowUpGap.no_tradeoff)
     assert found.note == "Covered sharding by user id."
     [result] = results
-    assert (result.prompt_tokens, result.completion_tokens) == (300, 20) and version == DECISION_PROMPT_VERSION
+    assert (result.prompt_tokens, result.completion_tokens) == (300, 20) and version == "follow_up_decision_v1"
     [line] = call_lines(app_logs)
     assert "outcome=ok" in line and "action=follow_up" in line and "gap=no_tradeoff" in line
     assert "sharding" not in line  # the note never reaches the log
@@ -165,7 +164,7 @@ def test_a_context_too_large_makes_no_call(app_logs):  # EC13
 
     model = FakeChatModel([decision()])
 
-    found, _, _ = run(model, context=SimpleNamespace(build=build))
+    found, _, _ = run(model, context=SimpleNamespace(build=build))  # pyright: ignore[reportArgumentType]
 
     assert found is None and model.calls == []
     assert outcomes(app_logs) == ["context_too_large"]
@@ -180,5 +179,5 @@ def test_one_generation_per_call_with_the_decide_labels():  # FR10, AC10
 
     [generation] = client.generations
     metadata = generation.kwargs["metadata"]
-    assert (metadata["task"], metadata["prompt_version"]) == (DECISION_TASK, DECISION_PROMPT_VERSION)
+    assert (metadata["task"], metadata["prompt_version"]) == (DECISION_TASK, "follow_up_decision_v1")
     assert metadata["budget_left_ms"] == 30000

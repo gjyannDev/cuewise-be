@@ -20,10 +20,8 @@ from app.modules.interviews.ai.interviews_context import (
     build_context_manager,
 )
 from app.modules.interviews.constants.interviews_constants import (
-    DECISION_PROMPT_VERSION,
     FULL_HISTORY,
     INTERVIEWER_TASK,
-    SUMMARY_PROMPT_VERSION,
     SUMMARY_THRESHOLD,
     WINDOW_LEDGER,
 )
@@ -633,7 +631,7 @@ def test_the_interviewer_prompt_recorded_is_the_one_used(experiments, argv, prom
 def test_a_summarised_run_records_the_summary_prompt(experiments):  # AC2
     main(["--task", "write", "--summary", "on"], provider=FakeProvider(default=noted), tracer=experiments.tracer)
 
-    assert experiments.client.experiments[0]["metadata"]["prompt.summary"] == SUMMARY_PROMPT_VERSION
+    assert experiments.client.experiments[0]["metadata"]["prompt.summary"] == "job_description_summary_v2"
 
 
 def console_number(out, label):
@@ -838,7 +836,7 @@ def test_each_run_carries_what_produced_it(experiments):  # AC2, EC11
 
     first, second = (r["metadata"] for r in experiments.client.experiments)
     assert first["task"] == "decide" and first["commit"] == "abc1234" and first["model"] == "m1"
-    assert first["prompt.decision"] == DECISION_PROMPT_VERSION
+    assert first["prompt.decision"] == "follow_up_decision_v1"
     assert (first["repeat"], second["repeat"]) == ("1", "2")
     assert first["note"] == "baseline"  # also in the metadata, wherever the UI shows the description
     assert all(isinstance(v, str) for v in first.values())
@@ -848,7 +846,7 @@ def test_the_run_name_says_which_prompt_and_model_it_tested(experiments):  # Ste
     run_decide(experiments, ["--model", "m1", "--repeat", "2"], FakeProvider(default=decision))
 
     names = [r["run_name"] for r in experiments.client.experiments]
-    assert all(name.startswith(f"decide/{DECISION_PROMPT_VERSION}/m1/") for name in names)
+    assert all(name.startswith(f"decide/{"follow_up_decision_v1"}/m1/") for name in names)
     assert [name.rsplit("/", 1)[1] for name in names] == ["r1", "r2"]
 
 

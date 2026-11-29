@@ -13,7 +13,6 @@ from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_TASK,
     SUMMARY_TIME_CAP_SECONDS,
 )
-from app.modules.interviews.constants.interviews_prompt_registry import SUMMARY_VERSION
 from tests.core.ai.test_tracing import FakeClient
 
 JD = "We build booking software for fitness studios in TypeScript and React, with a Python API. " * 9
@@ -36,7 +35,7 @@ def test_a_valid_summary_is_returned_and_logged_as_ok(app_logs):
     assert summarize_job_description(model, JD, max_tokens=4000).summary == SUMMARY
 
     [line] = [m for m in llm_lines(app_logs) if "outcome=summary" in m]
-    assert "outcome=summary_ok" in line and f"prompt_version={SUMMARY_VERSION}" in line and "prompt_tokens=420" in line
+    assert "outcome=summary_ok" in line and f"prompt_version={"job_description_summary_v2"}" in line and "prompt_tokens=420" in line
     assert "fitness" not in " ".join(llm_lines(app_logs))  # usage is logged, never the text
 
 
@@ -91,5 +90,9 @@ def test_the_generation_carries_the_summary_task_and_prompt_version():  # FR5, A
 
     [generation] = client.generations
     assert generation.kwargs["name"] == SUMMARY_TASK
-    assert generation.kwargs["metadata"] == {"task": SUMMARY_TASK, "prompt_version": SUMMARY_VERSION}
+    assert generation.kwargs["metadata"] == {
+        "task": SUMMARY_TASK,
+        "prompt_version": "job_description_summary_v2",
+        "prompt_source": "repo",
+    }
     assert generation.final["output"] == SUMMARY  # the summary is not redacted (as today)

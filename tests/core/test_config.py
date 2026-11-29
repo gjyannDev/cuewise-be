@@ -464,3 +464,50 @@ def test_env_example_lists_every_embedding_setting():  # AC27
     assert {"EMBEDDING_MODEL", "EMBEDDING_DIMENSIONS", "EMBEDDING_BASE_URL", "EMBEDDING_TIMEOUT_SECONDS"} <= keys
     assert "EMBEDDING_API_KEY" not in keys
 
+
+@pytest.fixture
+def no_prompt_env(monkeypatch):
+    for name in ("PROMPT_SOURCE", "PROMPT_CACHE_TTL_SECONDS", "PROMPT_FETCH_TIMEOUT_SECONDS"):
+        monkeypatch.delenv(name, raising=False)
+    return monkeypatch
+
+
+def test_prompt_settings_default_to_the_repo_source(no_prompt_env):  # AC16
+    settings = _settings()
+
+    assert (settings.prompt_source, settings.prompt_cache_ttl_seconds, settings.prompt_fetch_timeout_seconds) == (
+        "repo",
+        60,
+        2,
+    )
+
+
+@pytest.mark.parametrize("source", ["repo", "staging", "production"])
+def test_prompt_source_accepts_the_three_sources(no_prompt_env, source):
+    no_prompt_env.setenv("PROMPT_SOURCE", source)
+
+    assert _settings().prompt_source == source
+
+
+@pytest.mark.parametrize("value", ["prod", "Production ", "", "langfuse"])
+def test_an_invalid_prompt_source_refuses_to_start(no_prompt_env, value):  # EC17
+    no_prompt_env.setenv("PROMPT_SOURCE", value)
+
+    with pytest.raises(ValidationError):
+        _settings()
+
+
+@pytest.mark.parametrize("name", ["PROMPT_CACHE_TTL_SECONDS", "PROMPT_FETCH_TIMEOUT_SECONDS"])
+def test_prompt_timings_must_be_positive(no_prompt_env, name):
+    no_prompt_env.setenv(name, "0")
+
+    with pytest.raises(ValidationError):
+        _settings()
+
+
+def test_env_example_lists_every_prompt_setting():  # AC16
+    with open(".env.example", encoding="utf-8") as f:
+        keys = {line.split("=", 1)[0] for line in f if "=" in line and not line.startswith("#")}
+
+    assert {"PROMPT_SOURCE", "PROMPT_CACHE_TTL_SECONDS", "PROMPT_FETCH_TIMEOUT_SECONDS"} <= keys
+

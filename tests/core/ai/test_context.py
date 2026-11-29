@@ -9,6 +9,7 @@ from app.core.ai.context import (
     Task,
     estimate_tokens,
 )
+from app.core.ai.prompts import langchain_message, prompt_template, render_messages
 from app.core.ai.provider import ChatMessage
 
 
@@ -32,7 +33,7 @@ class Stub:
         kept = inputs.turns[dropped:]
         messages = [ChatMessage(role="system", content=inputs.system)]
         messages += [ChatMessage(role="user", content=t) for t in [*kept, inputs.latest]]
-        return StrategyOutput(messages, self.version, {"turns_sent": len(kept)})
+        return StrategyOutput(messages, self.version, {"turns_sent": len(kept)}, prompt_template(inputs.system))
 
 
 def manager(limit: int | None = None) -> ContextManager:
@@ -102,7 +103,9 @@ def test_the_log_line_has_counts_and_sizes_but_no_text(app_logs):  # AC11
 def test_a_second_task_with_its_own_strategy_leaves_the_first_alone():  # AC12 part 1
     class SendEverything(Stub):
         def build(self, inputs, dropped):
-            return StrategyOutput([ChatMessage(role="user", content=" | ".join(inputs.turns))], "feedback_v1", {})
+            return StrategyOutput(
+                [ChatMessage(role="user", content=" | ".join(inputs.turns))], "feedback_v1", {}, prompt_template("all")
+            )
 
     tasks = {
         "turn": Task(default="stub", strategies={"stub": Stub(30)}),
@@ -112,3 +115,56 @@ def test_a_second_task_with_its_own_strategy_leaves_the_first_alone():  # AC12 p
 
     assert context.build("feedback", INPUTS).messages[0].content == " | ".join(INPUTS.turns)
     assert context.build("turn", INPUTS).report.dropped == 2
+
+
+# --- the template a strategy builds (U4 Step 6) ---
+
+
+def test_a_strategy_that_leaves_inputs_source_and_link_out_gets_the_defaults():
+    built = manager().build("turn", INPUTS)
+
+    assert (dict(built.inputs), built.source, built.link) == ({}, "repo", None)
+    assert built.prompt is not None
+
+
+class TemplateStub(Stub):
+    """Builds its messages by rendering a template, and hands the template, its inputs, the source and the link on."""
+
+    LINK = object()
+
+    def build(self, inputs: Inputs, dropped: int) -> StrategyOutput:
+        history = [ChatMessage(role="user", content=t) for t in [*inputs.turns[dropped:], inputs.latest]]
+        template = prompt_template(inputs.system).partial()
+        values = {"messages": [langchain_message(m) for m in history]}
+        return StrategyOutput(
+            render_messages(template, values), self.version, {"turns_sent": len(history) - 1}, template, values, "langfuse", self.LINK
+        )
+
+
+def template_manager(limit: int | None = None) -> ContextManager:
+    return ContextManager({"turn": Task(default="t", strategies={"t": TemplateStub(limit)})})
+
+
+def test_the_template_inputs_source_and_link_reach_the_built_context():
+    built = template_manager().build("turn", INPUTS)
+
+    assert built.prompt is not None
+    assert [m.content for m in built.messages] == [INPUTS.system, *INPUTS.turns, INPUTS.latest]
+    assert len(built.inputs["messages"]) == 4
+    assert (built.source, built.link) == ("langfuse", TemplateStub.LINK)
+
+
+def test_the_messages_are_what_the_template_renders():  # the estimate is of exactly what is sent
+    built = template_manager().build("turn", INPUTS)
+
+    rendered = built.prompt.invoke(dict(built.inputs)).to_messages()
+
+    assert [m.content for m in rendered] == [m.content for m in built.messages]
+    assert [m.role for m in built.messages] == ["system", "user", "user", "user", "user"]
+
+
+def test_trimming_a_template_built_context_drops_history_the_same_way():
+    built = template_manager(limit=30).build("turn", INPUTS)
+
+    assert [m.content for m in built.messages] == [INPUTS.system, "c" * 40, INPUTS.latest]
+    assert built.report.dropped == 2 and len(built.inputs["messages"]) == 2

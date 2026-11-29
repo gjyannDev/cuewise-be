@@ -10,7 +10,7 @@ text and never blocks the interview. Usage is logged, never the text.
 import logging
 from typing import NamedTuple
 
-from app.core.ai.chat import ChatModel, complete_chat, fixed_prompt
+from app.core.ai.chat import ChatModel, complete_chat
 from app.core.ai.context import ContextManager
 from app.core.ai.provider import LLMError, LLMResult
 
@@ -38,11 +38,12 @@ def summarize_job_description(
     try:
         result = complete_chat(
             model,
-            fixed_prompt(built.messages),
-            {},
+            built.prompt,
+            built.inputs,
             max_tokens=max_tokens,
             budget_seconds=SUMMARY_TIME_CAP_SECONDS,
-            labels={"task": SUMMARY_TASK, "prompt_version": built.prompt_version},
+            labels={"task": SUMMARY_TASK, "prompt_version": built.prompt_version, "prompt_source": built.source},
+            prompt_link=built.link,
         )
     except LLMError as exc:
         log_llm_call(

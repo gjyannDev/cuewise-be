@@ -18,7 +18,6 @@ from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_THRESHOLD,
     SUMMARY_TIME_CAP_SECONDS,
 )
-from app.modules.interviews.constants.interviews_prompt_registry import SUMMARY_VERSION
 from app.modules.interviews.tooling import interviews_evals as evals_module
 from app.modules.interviews.tooling.interviews_evals import main
 from app.modules.interviews.tooling.interviews_summary_evals import (
@@ -172,8 +171,8 @@ def test_main_runs_every_case_as_one_experiment_run_with_check_scores(lf, capsys
     assert set(lf.datasets) == {SUMMARY_DATASET}
     names = {s["name"] for s in lf.item_scores(run["run_name"])}
     assert {"valid_summary", "facts_kept", "injection_ignored", "case_passed", "errored"} <= names
-    assert run["metadata"]["prompt.summary"] == SUMMARY_VERSION
-    assert run["run_name"].startswith(f"summary/{SUMMARY_VERSION}/")
+    assert run["metadata"]["prompt.summary"] == "job_description_summary_v2"
+    assert run["run_name"].startswith(f"summary/{"job_description_summary_v2"}/")
     assert f"passed {len(CASES)}/{len(CASES)}" in capsys.readouterr().out
 
 
@@ -199,5 +198,5 @@ def test_each_case_records_a_summary_generation_with_its_labels(lf):  # FR5: sam
 
     generations = [o for o in lf.observations if o.get("as_type") == "generation"]
     assert len(generations) == len(CASES)
-    assert all(g["name"] == SUMMARY_TASK and g["metadata"]["prompt_version"] == SUMMARY_VERSION for g in generations)
+    assert all(g["name"] == SUMMARY_TASK and g["metadata"]["prompt_version"] == "job_description_summary_v2" for g in generations)
     assert [g["item"] for g in generations] == [f"summary:{c.id}" for c in CASES]  # each inside its case's trace

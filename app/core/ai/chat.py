@@ -15,12 +15,11 @@ prompt) and call `complete_chat` or `complete_structured`, which add what LangCh
 """
 
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
-from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.messages import AIMessage
 from langchain_core.runnables import Runnable
 
 from app.core.config import settings
@@ -30,7 +29,6 @@ from .chat_chain import ChatChain, as_chain, log_switch
 from .chat_errors import to_llm_error
 from .chat_tracing import ChatTrace, TracerHandle
 from .provider import (
-    ChatMessage,
     LLMBadResponseError,
     LLMError,
     LLMResult,
@@ -58,18 +56,6 @@ class Structured[T](NamedTuple):
     result: LLMResult
 
 
-_MESSAGE_TYPES: dict[str, type[BaseMessage]] = {"system": SystemMessage, "user": HumanMessage, "assistant": AIMessage}
-
-
-def fixed_prompt(messages: Sequence[ChatMessage]) -> ChatPromptTemplate:
-    """A prompt of already-built messages (our context manager's output), sent exactly as they are.
-
-    Message objects, not `("role", "text")` tuples: a tuple is parsed as a template, so a `{` inside a job description
-    or résumé would be read as a variable. With message objects nothing is substituted; the prompt takes no inputs.
-    """
-    return ChatPromptTemplate.from_messages([_MESSAGE_TYPES[m.role](content=m.content) for m in messages])
-
-
 def complete_chat(
     model: ChatModel,
     prompt: Runnable[Any, Any],
@@ -81,10 +67,12 @@ def complete_chat(
     temperature: float | None = None,
     timeout_seconds: float | None = None,
     max_retries: int | None = None,
+    prompt_link: Any | None = None,
     clock: Callable[[], float] = time.perf_counter,
     sleep: Callable[[float], None] = time.sleep,
 ) -> LLMResult:
-    """Run `prompt | model` once under the rules above; raises an LLMError when no usable text came back."""
+    """Run `prompt | model` once under the rules above; raises an LLMError when no usable text came back.
+    `prompt_link` (a Langfuse prompt client) links the generation to the prompt that served the text."""
     _output, result = _run(
         model,
         prompt,
@@ -96,6 +84,7 @@ def complete_chat(
         temperature=temperature,
         timeout_seconds=timeout_seconds,
         max_retries=max_retries,
+        prompt_link=prompt_link,
         clock=clock,
         sleep=sleep,
     )
@@ -114,6 +103,7 @@ def complete_structured[T](
     temperature: float | None = None,
     timeout_seconds: float | None = None,
     max_retries: int | None = None,
+    prompt_link: Any | None = None,
     clock: Callable[[], float] = time.perf_counter,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Structured[T]:
@@ -130,6 +120,7 @@ def complete_structured[T](
         temperature=temperature,
         timeout_seconds=timeout_seconds,
         max_retries=max_retries,
+        prompt_link=prompt_link,
         clock=clock,
         sleep=sleep,
     )
@@ -152,6 +143,7 @@ def _run(
     temperature: float | None,
     timeout_seconds: float | None,
     max_retries: int | None,
+    prompt_link: Any | None,
     clock: Callable[[], float],
     sleep: Callable[[float], None],
 ) -> tuple[Any, LLMResult]:
@@ -166,7 +158,7 @@ def _run(
     chain = as_chain(model)
     tracer = _tracer_of(model)
     params: dict[str, int | float] = {"max_tokens": max_tokens} | ({"temperature": temperature} if temperature is not None else {})
-    trace = ChatTrace(tracer, labels, params) if tracer is not None else None
+    trace = ChatTrace(tracer, labels, params, prompt_link) if tracer is not None else None
     config = {"callbacks": [trace]} if trace is not None else None
     temperature_update = {"temperature": temperature} if temperature is not None else {}
 

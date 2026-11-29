@@ -26,8 +26,8 @@ def result(**overrides) -> LLMResult:
     return LLMResult(**(fields | overrides))
 
 
-def traced_call(client, labels=LABELS, *, attempts=1, params=None):
-    trace = ChatTrace(Tracer(client), labels, params or {"max_tokens": 4000})
+def traced_call(client, labels=LABELS, *, attempts=1, params=None, prompt_link=None):
+    trace = ChatTrace(Tracer(client), labels, params or {"max_tokens": 4000}, prompt_link=prompt_link)
     model = FakeChatModel()
     for _ in range(attempts):
         model.invoke(MESSAGES, config={"callbacks": [trace]})
@@ -51,6 +51,21 @@ def test_a_call_records_one_generation_with_its_messages_labels_and_usage():
     assert final["usage_details"] == {"input": 120, "output": 30, "output_reasoning_tokens": 4}
     assert final["metadata"]["prompt_version"] == "job_description_summary_v2"
     assert final["metadata"]["latency_ms"] == 850 and generation.ended == 1
+
+
+def test_a_call_with_a_prompt_link_links_its_generation_to_the_prompt():  # AC8
+    client = FakeClient()
+    link = object()
+    traced_call(client, prompt_link=link).succeed(result())
+
+    assert client.generations[0].kwargs["prompt"] is link
+
+
+def test_a_call_without_a_link_has_no_prompt_field():  # EC10
+    client = FakeClient()
+    traced_call(client).succeed(result())
+
+    assert "prompt" not in client.generations[0].kwargs
 
 
 def test_retried_attempts_are_still_one_generation_with_the_attempt_count():

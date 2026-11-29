@@ -36,6 +36,7 @@ def get_now() -> Callable[[], datetime]:
     return _utc_now
 
 
-def get_context_manager() -> ContextManager:
-    """Decides what each LLM call sends; tests swap in one with a tiny limit."""
-    return CONTEXT_MANAGER
+def get_context_manager(request: Request) -> ContextManager:
+    """Decides what each LLM call sends: the one the app's lifespan built on its prompt store (so Langfuse's text can be
+    served); the repo-only default when the lifespan didn't run. Tests swap in one with a tiny limit."""
+    return getattr(request.app.state, "context_manager", None) or CONTEXT_MANAGER

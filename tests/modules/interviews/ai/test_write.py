@@ -20,7 +20,6 @@ from app.modules.interviews.ai.interviews_turn_limits import Deadline
 from app.modules.interviews.ai.interviews_write import write
 from app.modules.interviews.constants.interviews_constants import (
     INTERVIEWER_TASK,
-    INTERVIEWER_V4_PROMPT_VERSION,
     InterviewType,
     JobRole,
     Level,
@@ -67,7 +66,7 @@ def test_a_valid_reply_is_the_question_with_its_usage(app_logs):  # FR5, AC5
     assert written.reply is not None and (written.reply.question, written.reply.category) == (QUESTION, "technical")
     [result] = written.results
     assert (result.prompt_tokens, result.completion_tokens, result.attempts) == (120, 15, 1)
-    assert written.prompt_version == INTERVIEWER_V4_PROMPT_VERSION
+    assert written.prompt_version == "interviewer_v4"
     [(messages, kwargs)] = model.calls
     assert messages[0].type == "system" and kwargs["max_output_tokens"] == 200
     [line] = call_lines(app_logs)
@@ -134,7 +133,7 @@ def test_a_context_too_large_makes_no_call(app_logs):  # EC13
 
     model = FakeChatModel([reply()])
 
-    written = run(model, context=SimpleNamespace(build=build))
+    written = run(model, context=SimpleNamespace(build=build))  # pyright: ignore[reportArgumentType]
 
     assert written.reply is None and model.calls == []
     assert "outcome=context_too_large" in call_lines(app_logs)[0]
@@ -156,5 +155,5 @@ def test_one_generation_per_call_with_the_write_labels():  # FR10, AC10
     [generation] = client.generations
     metadata = generation.kwargs["metadata"]
     assert generation.kwargs["name"] == INTERVIEWER_TASK
-    assert (metadata["task"], metadata["prompt_version"]) == (INTERVIEWER_TASK, INTERVIEWER_V4_PROMPT_VERSION)
+    assert (metadata["task"], metadata["prompt_version"]) == (INTERVIEWER_TASK, "interviewer_v4")
     assert metadata["budget_left_ms"] == 30000

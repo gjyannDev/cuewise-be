@@ -33,16 +33,23 @@ class TracerHandle(BaseCallbackHandler):
 class ChatTrace(BaseCallbackHandler):
     """One traced call: started by the first model run it sees, finished by the call helper."""
 
-    def __init__(self, tracer: Tracer, labels: TraceLabels, model_parameters: Mapping[str, int | float]):
+    def __init__(
+        self,
+        tracer: Tracer,
+        labels: TraceLabels,
+        model_parameters: Mapping[str, int | float],
+        prompt_link: Any | None = None,
+    ):
         self._tracer = tracer
         self._labels = labels
         self._params = model_parameters
+        self._prompt_link = prompt_link
         self._generation: Generation | None = None
 
     def on_chat_model_start(self, serialized: dict[str, Any], messages: list[list[BaseMessage]], **_: Any) -> None:
         # A retried call runs the model again: the first run opens the one generation, later ones add nothing.
         if self._generation is None:
-            self._start(_chat_messages(messages[0]) if messages else [])
+            self._start(chat_messages(messages[0]) if messages else [])
 
     def succeed(self, result: LLMResult) -> None:
         self._started().succeed(result)
@@ -60,11 +67,11 @@ class ChatTrace(BaseCallbackHandler):
         return self._generation or self._start([])
 
     def _start(self, messages: Sequence[ChatMessage]) -> Generation:
-        self._generation = self._tracer.start_generation(messages, self._labels, self._params)
+        self._generation = self._tracer.start_generation(messages, self._labels, self._params, self._prompt_link)
         return self._generation
 
 
-def _chat_messages(messages: Sequence[BaseMessage]) -> list[ChatMessage]:
+def chat_messages(messages: Sequence[BaseMessage]) -> list[ChatMessage]:
     """LangChain messages in our own shape, so the trace reads as role + text."""
     return [
         ChatMessage(role=_ROLES.get(m.type, "user"), content=m.content if isinstance(m.content, str) else m.text)  # type: ignore[arg-type]

@@ -45,8 +45,9 @@ from typing import Any, Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.core.ai.chat import ChatModel, complete_chat, fixed_prompt
+from app.core.ai.chat import ChatModel, complete_chat
 from app.core.ai.embedder import Embedder, EmbeddingKind
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMError
 from app.core.ai.tracing import ExperimentRun, Tracer
 from app.core.config import settings
@@ -68,11 +69,6 @@ from ..constants.interviews_constants import (
     InterviewType,
     JobRole,
     Level,
-)
-from ..constants.interviews_prompt_registry import (
-    INTERVIEWER_JSON,
-    INTERVIEWER_STREAM,
-    Data,
 )
 from ..repositories.interviews_knowledge_repository import KnowledgeRepository
 from ..services.interviews_retrieval_service import RetrievalService
@@ -113,20 +109,12 @@ ALL_ARMS = ("A", "B", "C", "D", "E")
 DEFAULT_ARMS = ("A", "B", "C")
 PROFILE_ARMS = frozenset({"D", "E"})
 # What each arm sends, from the stream route (the generation eval runs the streamed turn).
-ARM_PROMPTS = {
-    "A": INTERVIEWER_STREAM[Data.plain],
-    "B": INTERVIEWER_STREAM[Data.notes],
-    "C": INTERVIEWER_STREAM[Data.notes],
-    "D": INTERVIEWER_STREAM[Data.profile],
-    "E": INTERVIEWER_STREAM[Data.profile],
-}
+_REGISTRY = prompt_registry()
+_ARM_VARIANTS = {"A": "plain", "B": "notes", "C": "notes", "D": "profile", "E": "profile"}
+ARM_PROMPTS = {arm: _REGISTRY.route("interviews/interviewer_stream", variant) for arm, variant in _ARM_VARIANTS.items()}
 # `--blocking`: the same arms on the JSON writer (the blocking answer route): v4, v7_json, v8_json.
 BLOCKING_ARM_PROMPTS = {
-    "A": INTERVIEWER_JSON[Data.plain],
-    "B": INTERVIEWER_JSON[Data.notes],
-    "C": INTERVIEWER_JSON[Data.notes],
-    "D": INTERVIEWER_JSON[Data.profile],
-    "E": INTERVIEWER_JSON[Data.profile],
+    arm: _REGISTRY.route("interviews/interviewer_turn", variant) for arm, variant in _ARM_VARIANTS.items()
 }
 # Neutral sheet labels, one per arm in the run, in a seeded random order per setup.
 LABELS = ("X", "Y", "Z", "V", "W")
@@ -350,8 +338,8 @@ def simulate_main_questions(
         try:
             result = complete_chat(
                 chat_model,
-                fixed_prompt(built.messages),
-                {},
+                built.prompt,
+                built.inputs,
                 max_tokens=max_tokens,
                 budget_seconds=settings.llm_total_budget_seconds,
                 labels={"task": task, "prompt_version": built.prompt_version},

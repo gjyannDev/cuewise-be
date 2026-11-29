@@ -21,6 +21,7 @@ from typing import Literal, NamedTuple
 from pydantic import BaseModel, ConfigDict
 
 from app.core.ai.chat import ChatModel
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMResult
 from app.core.ai.tracing import ExperimentRun, Tracer
 
@@ -37,9 +38,8 @@ from app.modules.interviews.tooling.interviews_eval_runs import (
     run_stamp,
 )
 
-from ..ai.profile_extract import ExtractionFailedError, extract_profile
+from ..ai.profile_extract import PROFILE_ROUTE, ExtractionFailedError, extract_profile
 from ..ai.profile_reply import EmptyProfileError
-from ..constants.profile_constants import PROFILE_PROMPT_VERSION
 from ..schemas.profile_schema import CandidateProfile
 from ..utils.profile_resume_utils import ResumeRefusal, read_resume
 from ..utils.profile_utils import ground_profile, scrub_contacts
@@ -49,6 +49,8 @@ from .profile_resume_files import Rect, Text, make_docx, make_pdf
 CASES_PATH = Path(__file__).resolve().parent.parent / "data" / "profile_eval_cases.json"
 DATASET = "profile-eval/extract"
 TASK = "profile"
+# The evals send the repo file of the routed version (extract_profile's default store never asks Langfuse).
+PROFILE_VERSION = prompt_registry().route(PROFILE_ROUTE)
 
 
 class EvalCase(BaseModel):
@@ -185,7 +187,7 @@ def main(
         chat_model = build_chat_model(settings, model=args.model, tracer=tracer)
     tracer = tracer or Tracer(None)
     cases = load_cases()
-    print(f"model={model} prompt={PROFILE_PROMPT_VERSION} cases={len(cases)} repeat={args.repeat}\n")
+    print(f"model={model} prompt={PROFILE_VERSION} cases={len(cases)} repeat={args.repeat}\n")
     wait = pacer(args.pause_seconds, sleep=sleep)
     commit, stamp = git_commit(), run_stamp()
     items = {
@@ -222,9 +224,9 @@ def main(
             scores_of=case_scores,
             run_scores_of=lambda done: list(summary(done).items()),
             name=TASK,
-            run_name=run_name(TASK, stamp, repeat, label=f"{PROFILE_PROMPT_VERSION}/{model or 'default-model'}"),
+            run_name=run_name(TASK, stamp, repeat, label=f"{PROFILE_VERSION}/{model or 'default-model'}"),
             metadata=run_metadata(
-                task=TASK, commit=commit, model=model, prompts={"extract": PROFILE_PROMPT_VERSION}, repeat=repeat,
+                task=TASK, commit=commit, model=model, prompts={"extract": PROFILE_VERSION}, repeat=repeat,
                 flags={"pause_seconds": args.pause_seconds},
             ),
             description=run_description(args.note),

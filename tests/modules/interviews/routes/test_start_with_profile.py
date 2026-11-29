@@ -12,7 +12,6 @@ from sqlalchemy import select
 from app.core.ai.fake import FakeEmbedder
 from app.main import app
 from app.modules.interviews.constants.interviews_constants import (
-    INTERVIEWER_V8_JSON_PROMPT_VERSION,
     PROFILE_REQUIRED_MESSAGE,
     SessionStatus,
 )
@@ -132,7 +131,7 @@ def test_flag_on_with_a_profile_writes_the_first_question_with_it(
     [call] = llm.fake.calls
     assert "<candidate_profile>" in call[1].content and "ZZALPHA-project" in call[1].content
     assert "ZZALPHA-org" not in call[1].content  # organization is never sent (minimization)
-    assert first_question(db, r).prompt_version == INTERVIEWER_V8_JSON_PROMPT_VERSION
+    assert first_question(db, r).prompt_version == "interviewer_v8_json"
 
 
 def test_flag_off_never_reads_or_sends_an_existing_profile(
@@ -145,7 +144,7 @@ def test_flag_off_never_reads_or_sends_an_existing_profile(
 
     assert r.status_code == 201 and r.json()["session"]["use_profile"] is False
     assert "ZZALPHA" not in sent(llm.fake.calls)
-    assert first_question(db, r).prompt_version != INTERVIEWER_V8_JSON_PROMPT_VERSION
+    assert first_question(db, r).prompt_version != "interviewer_v8_json"
 
 
 def test_each_interview_gets_only_its_owners_profile(start_interview, make_user, store_profile, llm):  # AC8, EC10

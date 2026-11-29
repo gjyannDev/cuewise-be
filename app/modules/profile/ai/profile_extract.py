@@ -12,17 +12,16 @@ clean-up (caps, dedupe, the empty-profile check) is the same `clean_profile` as 
 
 import re
 from collections.abc import Callable
-from pathlib import Path
 from typing import NamedTuple
 
-from app.core.ai.chat import ChatModel, complete_structured, fixed_prompt
-from app.core.ai.prompts import load_prompt
+from app.core.ai.chat import ChatModel, complete_structured
+from app.core.ai.prompt_store import PromptStore, repo_prompt_store
+from app.core.ai.prompts import MESSAGES, langchain_message, prompt_template
 from app.core.ai.provider import ChatMessage, LLMBadResponseError, LLMError, LLMResult
 from app.core.ai.tracing import REDACT_LABEL
 
 from ..constants.profile_constants import (
     PROFILE_INPUT_MAX_CHARS,
-    PROFILE_PROMPT_VERSION,
     PROFILE_TASK,
     PROFILE_TEMPERATURE,
     PROFILE_TOTAL_SECONDS,
@@ -30,8 +29,8 @@ from ..constants.profile_constants import (
 from ..schemas.profile_schema import CandidateProfile
 from .profile_reply import ModelProfile, clean_profile
 
-PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 MAX_ATTEMPTS = 2
+PROFILE_ROUTE = "profile/profile_extract"
 # Anything that could close or reopen the fence is removed from the résumé text, so it stays inside the markers.
 _FENCE_MARKER = re.compile(r"</?\s*resume\s*>", re.IGNORECASE)
 
@@ -50,29 +49,34 @@ class Extraction(NamedTuple):
     model_input: str  # the text the model was given: grounding checks against exactly this
     cut: bool  # the input was over the cap and its end was cut
     results: list[LLMResult]  # one per attempt (tokens and latency are logged)
+    prompt_version: str  # the registry version whose text was sent (stored on the profile row)
 
 
 def build_messages(text: str) -> tuple[list[ChatMessage], str, bool]:
-    """The messages, the fenced text, and whether it was cut to the cap (the first part is kept)."""
+    """The user message (the system prompt is a template), the fenced text, and whether it was cut to the cap (the
+    first part is kept)."""
     text = _FENCE_MARKER.sub(" ", text)
     cut = len(text) > PROFILE_INPUT_MAX_CHARS
     if cut:
         # Keep the line breaks (the model reads the layout); drop the word the cap fell inside.
         head = text[:PROFILE_INPUT_MAX_CHARS]
         text = re.sub(r"\s+\S*$", "", head) or head
-    messages = [
-        ChatMessage(role="system", content=load_prompt(PROMPTS_DIR, PROFILE_PROMPT_VERSION)),
-        ChatMessage(role="user", content=f"<resume>\n{text}\n</resume>"),
-    ]
-    return messages, text, cut
+    return [ChatMessage(role="user", content=f"<resume>\n{text}\n</resume>")], text, cut
 
 
 def extract_profile(
-    model: ChatModel, text: str, *, max_tokens: int, clock: Callable[[], float]
+    model: ChatModel,
+    text: str,
+    *,
+    max_tokens: int,
+    clock: Callable[[], float],
+    store: PromptStore | None = None,
 ) -> Extraction:
     """Raises ExtractionFailedError, or EmptyProfileError when a valid reply holds no skills and no roles."""
-    messages, model_input, cut = build_messages(text)
-    prompt = fixed_prompt(messages)
+    history, model_input, cut = build_messages(text)
+    resolved = (store or repo_prompt_store()).resolve(PROFILE_ROUTE)
+    prompt = prompt_template(resolved.text)
+    inputs = {MESSAGES: [langchain_message(m) for m in history]}
     end = clock() + PROFILE_TOTAL_SECONDS
     results: list[LLMResult] = []
     reason = "no_time"
@@ -85,12 +89,18 @@ def extract_profile(
             outcome = complete_structured(
                 model,
                 prompt,
-                {},
+                inputs,
                 ModelProfile,
                 max_tokens=max_tokens,
                 temperature=PROFILE_TEMPERATURE,
                 budget_seconds=left,
-                labels={"task": PROFILE_TASK, "prompt_version": PROFILE_PROMPT_VERSION, REDACT_LABEL: True},
+                labels={
+                    "task": PROFILE_TASK,
+                    "prompt_version": resolved.version,
+                    "prompt_source": resolved.source,
+                    REDACT_LABEL: True,
+                },
+                prompt_link=resolved.link,
             )
         except LLMBadResponseError:
             # The model answered with nothing: a malformed reply (spec EC9), so the next attempt gets a chance.
@@ -102,5 +112,5 @@ def extract_profile(
         if outcome.value is None:
             reason = "invalid_reply:schema"
             continue
-        return Extraction(clean_profile(outcome.value), model_input, cut, results)
+        return Extraction(clean_profile(outcome.value), model_input, cut, results, resolved.version)
     raise ExtractionFailedError(reason, results)

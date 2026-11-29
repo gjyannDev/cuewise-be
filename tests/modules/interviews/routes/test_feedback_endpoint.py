@@ -24,7 +24,6 @@ from app.modules.interviews.constants.interviews_constants import (
     CATEGORY_CRITERIA,
     FEEDBACK_INSUFFICIENT_MESSAGE,
     FEEDBACK_RUBRIC_VERSION,
-    FEEDBACK_SCORE_PROMPT_VERSION,
     FEEDBACK_SCORE_TASK,
     FEEDBACK_WRITE_TASK,
     FeedbackStatus,
@@ -242,7 +241,7 @@ def test_a_completed_interview_gets_scored_written_and_stored(client, auth_heade
     stored = row(db, session_id)
     assert stored.status == FeedbackStatus.generated and stored.text_source == TextSource.llm
     assert stored.score_model == "fake-model" and stored.score_prompt_tokens and stored.write_prompt_tokens
-    assert stored.score_prompt_version == FEEDBACK_SCORE_PROMPT_VERSION and stored.write_prompt_version == "feedback_write_v1"
+    assert stored.score_prompt_version == "feedback_score_v2" and stored.write_prompt_version == "feedback_write_v1"
     assert stored.finished_at is not None and stored.failure_reason is None
 
 
@@ -705,7 +704,7 @@ def test_the_trace_shows_a_score_step_and_a_write_step_with_their_checks(client,
     assert score["metadata"]["rubric_version"] == FEEDBACK_RUBRIC_VERSION and "budget_left_ms" in score["metadata"]
     assert score["output"]["outcome"] == "ok" and score["output"]["attempts"] == ["ok"]
     assert score["output"]["scores"] == {"q1": {c.value: 3 for c in CATEGORY_CRITERIA[B]}, "q2": {c.value: 3 for c in CATEGORY_CRITERIA[B]}}
-    assert score["output"]["prompt_version"] == FEEDBACK_SCORE_PROMPT_VERSION and score["output"]["estimated_input_tokens"] > 0
+    assert score["output"]["prompt_version"] == "feedback_score_v2" and score["output"]["estimated_input_tokens"] > 0
     assert write["output"] == {"outcome": "ok", "prompt_version": "feedback_write_v1", "attempts": ["ok"], "text_source": "llm"}
     assert [(c["name"], c["as_type"], c["output"]) for c in recording.checks] == [
         ("check-score-reply", "guardrail", {"passed": True, "verdict": "ok"}),

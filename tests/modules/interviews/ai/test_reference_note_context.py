@@ -10,6 +10,7 @@ import uuid
 import pytest
 
 from app.core.ai.context import ContextManager, Task
+from app.core.ai.prompt_registry import prompt_registry
 from app.core.ai.provider import LLMServerError
 from app.modules.interviews.ai.interviews_context import (
     CONTEXT_MANAGER,
@@ -23,11 +24,6 @@ from app.modules.interviews.constants.interviews_constants import (
     DECISION_TASK,
     INTERVIEWER_STREAM_TASK,
     INTERVIEWER_TASK,
-    INTERVIEWER_V4_PROMPT_VERSION,
-    INTERVIEWER_V5_PROMPT_VERSION,
-    INTERVIEWER_V7_JSON_PROMPT_VERSION,
-    INTERVIEWER_V7_PROMPT_VERSION,
-    INTERVIEWER_V8_JSON_PROMPT_VERSION,
     KNOWLEDGE_HEADING_MAX_LENGTH,
     KNOWLEDGE_SECTION_MAX_LENGTH,
     RETRIEVAL_TOP_K,
@@ -41,9 +37,9 @@ from app.modules.interviews.constants.interviews_constants import (
 from app.modules.interviews.utils.interviews_knowledge_utils import ReferenceNote
 from app.modules.interviews.utils.interviews_utils import (
     QuestionTurn,
-    load_prompt,
-    render_interviewer_v2_prompt,
+    interviewer_v2_values,
 )
+from tests.prompt_render import system_text
 from tests.provider_fakes import FakeStream
 
 SECTIONS = ["# Role", "# Task", "# Input", "# Output", "# Constraints", "# Capabilities"]
@@ -76,7 +72,7 @@ def first_user(built) -> str:
 
 @pytest.mark.parametrize(
     ("task", "version"),
-    [(INTERVIEWER_TASK, INTERVIEWER_V7_JSON_PROMPT_VERSION), (INTERVIEWER_STREAM_TASK, INTERVIEWER_V7_PROMPT_VERSION)],
+    [(INTERVIEWER_TASK, "interviewer_v7_json"), (INTERVIEWER_STREAM_TASK, "interviewer_v7")],
 )
 def test_a_main_question_write_gets_the_notes_after_the_job_description_in_rank_order(task, version):  # AC17
     built = CONTEXT_MANAGER.build(task, inputs(notes=tuple(reversed(NOTES))))
@@ -93,14 +89,14 @@ def test_a_main_question_write_gets_the_notes_after_the_job_description_in_rank_
 def test_the_first_question_gets_the_notes_too():  # AC17: the first question is a main-question write
     built = CONTEXT_MANAGER.build(INTERVIEWER_TASK, inputs(n_turns=0))
 
-    assert "<reference_notes>" in first_user(built) and built.prompt_version == INTERVIEWER_V7_JSON_PROMPT_VERSION
+    assert "<reference_notes>" in first_user(built) and built.prompt_version == "interviewer_v7_json"
 
 
 @pytest.mark.parametrize(
     ("task", "plain"),
     [
-        (INTERVIEWER_TASK, WindowLedger(INTERVIEWER_V4_PROMPT_VERSION)),
-        (INTERVIEWER_STREAM_TASK, WindowLedger(INTERVIEWER_V5_PROMPT_VERSION, text_replies=True)),
+        (INTERVIEWER_TASK, WindowLedger("interviewer_v4")),
+        (INTERVIEWER_STREAM_TASK, WindowLedger("interviewer_v5", text_replies=True)),
     ],
 )
 @pytest.mark.parametrize("n_turns", [0, 1, 4])
@@ -120,7 +116,7 @@ def test_a_follow_up_write_gets_no_notes_and_the_plain_prompt(task):  # AC17
     built = CONTEXT_MANAGER.build(task, data)
 
     assert "<reference_notes>" not in "".join(m.content for m in built.messages)
-    assert built.prompt_version in (INTERVIEWER_V4_PROMPT_VERSION, INTERVIEWER_V5_PROMPT_VERSION)
+    assert built.prompt_version in ("interviewer_v4", "interviewer_v5")
 
 
 def test_the_decide_call_gets_no_notes():  # AC17
@@ -158,21 +154,21 @@ def test_the_largest_interview_with_six_maximum_notes_keeps_the_notes(task):  # 
 
 def test_over_the_limit_even_without_history_the_notes_go_and_the_question_is_still_written():  # EC26
     data = inputs(n_turns=0)
-    without = WindowLedger(INTERVIEWER_V4_PROMPT_VERSION).build(data, 0)
+    without = WindowLedger("interviewer_v4").build(data, 0)
     limit = sum(len(m.content) for m in without.messages) // 4 + 1  # fits without the notes, not with them
-    plain = WindowLedger(INTERVIEWER_V4_PROMPT_VERSION, limit=limit)
-    notes_aware = WithInterviewData(plain, INTERVIEWER_V7_JSON_PROMPT_VERSION, INTERVIEWER_V8_JSON_PROMPT_VERSION, allowance=0)
+    plain = WindowLedger("interviewer_v4", limit=limit)
+    notes_aware = WithInterviewData(plain, "interviewer_v7_json", "interviewer_v8_json", allowance=0)
     manager = ContextManager({"w": Task(default="w", strategies={"w": notes_aware})})
 
     built = manager.build("w", data)
 
-    assert built.prompt_version == INTERVIEWER_V4_PROMPT_VERSION
+    assert built.prompt_version == "interviewer_v4"
     assert built.messages == without.messages and built.report.counts["reference_notes"] == 0
 
 
 def test_interviews_without_notes_keep_the_plain_limit():  # AC17: the allowance is for notes only
-    plain = WindowLedger(INTERVIEWER_V4_PROMPT_VERSION)
-    notes_aware = WithInterviewData(plain, INTERVIEWER_V7_JSON_PROMPT_VERSION, INTERVIEWER_V8_JSON_PROMPT_VERSION)
+    plain = WindowLedger("interviewer_v4")
+    notes_aware = WithInterviewData(plain, "interviewer_v7_json", "interviewer_v8_json")
     with_notes = notes_aware.limit_for(inputs())
 
     assert notes_aware.limit_for(inputs(notes=())) == plain.limit == WINDOW_INPUT_LIMIT
@@ -183,8 +179,8 @@ def test_older_history_is_trimmed_before_the_notes():  # AC29: notes are the las
     data = inputs(n_turns=8)
     with_notes = CONTEXT_MANAGER.build(INTERVIEWER_TASK, data)
     limit = with_notes.report.estimated_tokens - 20
-    plain = WindowLedger(INTERVIEWER_V4_PROMPT_VERSION, limit=limit)
-    manager = ContextManager({"w": Task(default="w", strategies={"w": WithInterviewData(plain, INTERVIEWER_V7_JSON_PROMPT_VERSION, INTERVIEWER_V8_JSON_PROMPT_VERSION, allowance=0)})})
+    plain = WindowLedger("interviewer_v4", limit=limit)
+    manager = ContextManager({"w": Task(default="w", strategies={"w": WithInterviewData(plain, "interviewer_v7_json", "interviewer_v8_json", allowance=0)})})
 
     built = manager.build("w", data)
 
@@ -193,19 +189,20 @@ def test_older_history_is_trimmed_before_the_notes():  # AC29: notes are the las
 
 @pytest.mark.parametrize(
     ("version", "base"),
-    [(INTERVIEWER_V7_PROMPT_VERSION, INTERVIEWER_V5_PROMPT_VERSION), (INTERVIEWER_V7_JSON_PROMPT_VERSION, INTERVIEWER_V4_PROMPT_VERSION)],
+    [("interviewer_v7", "interviewer_v5"), ("interviewer_v7_json", "interviewer_v4")],
 )
 def test_the_v7_prompts_keep_the_six_sections_and_their_bases_rules(version, base):
-    text = load_prompt(version)
+    text = prompt_registry().text(version)
 
     assert [line for line in text.splitlines() if re.match(r"^# \w", line)] == SECTIONS
     assert "<reference_notes>" in text and "never quote" in text.lower()
     # v6's regression: the notes chose the topic over the job description's skills. In v7 the job description does.
     assert "never pick the topic" in text and "favouring the earlier notes" not in text
     role_line = text.splitlines()[1]
-    assert role_line != load_prompt(base).splitlines()[1]  # the test llm fixture routes calls by prompt text
-    rendered = render_interviewer_v2_prompt(
-        role=JobRole.backend, level=Level.senior, interview_type=InterviewType.mixed, question_count=5, template=text
+    assert role_line != prompt_registry().text(base).splitlines()[1]  # the test llm fixture routes calls by prompt text
+    rendered = system_text(
+        text,
+        interviewer_v2_values(role=JobRole.backend, level=Level.senior, interview_type=InterviewType.mixed, question_count=5),
     )
     assert "{{" not in rendered
 
@@ -223,6 +220,6 @@ async def test_a_reset_retry_in_a_stream_reuses_the_same_notes(llm, clock):  # E
     settled = events[-1]
     assert isinstance(settled, Settled)
     written = settled.outcome.written
-    assert written is not None and written.prompt_version == INTERVIEWER_V7_PROMPT_VERSION
+    assert written is not None and written.prompt_version == "interviewer_v7"
     first, retry = llm.fake.calls
     assert first == retry and "<reference_notes>" in first[1].content
