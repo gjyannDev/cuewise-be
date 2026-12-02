@@ -4,7 +4,7 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 
 ## The rules for this path
 
-- **Frameworks stay in the AI layers.** LangChain replaces the hand-built `LLMProvider` (U3) and becomes the model abstraction, but it lives only in `app/core/ai/` and the feature `ai/` folders. Routes, controllers, services and repositories stay framework-free: services call the feature's `ai/` functions, as they do today. Speech stays behind `SpeechSynthesizer` / `Transcriber` until U9 moves the real-time path to LiveKit.
+- **Frameworks stay in the AI layers.** LangChain replaces the hand-built `LLMProvider` (U3) and becomes the model abstraction, but it lives only in `app/core/ai/` and the feature `ai/` folders. Routes, controllers, services and repositories stay framework-free: services call the feature's `ai/` functions, as they do today. Speech stays behind `SpeechSynthesizer` / `Transcriber` until U8 moves the real-time path to LiveKit.
 - **No upgrade without a number.** Each slice records a baseline before the change and the same measurement after it (eval score, recall@k, latency p50/p95, cost per interview). "It feels better" doesn't count.
 - **One owner per concern.** Retries, logging and tracing each have exactly one layer responsible for them. When a slice is done, the new library has replaced the old code. During a migration both may exist, but never inside the same task.
 - **Each new dependency is justified in its slice**: what it replaces, what it adds, and its weight. Check that it supports Python 3.14 before adding it.
@@ -17,26 +17,29 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U0 | Baselines | Every later slice compares against these numbers |
 | U1 | structlog | Every later slice logs through it |
 | U2 | tenacity | Replaces the custom retry code before new vendors arrive |
-| U3 | Migrate to LangChain + fallback chain | The base that U4, U6 and U8 build on; also delivers the old Slice 10. Runs as four sub-slices: |
+| U3 | Migrate to LangChain + fallback chain | The base that U4 and U7 build on; also delivers the old Slice 10. Runs as four sub-slices: |
 | U3a | ↳ Foundation + first chains | Model factory, error mapping, deadline, callbacks, fake model; JD summary and profile extraction |
 | U3b1 | ↳ Interview calls | Write, write-stream (async), decide, feedback; the eval tooling moves with each task |
 | U3b2 | ↳ Retrieval | Embeddings, the retriever, the splitter if chunks stay identical |
 | U3c | ↳ Fallback chain + remove the old layer | `.with_fallbacks()`, question bank removed, old LLM layer deleted |
 | U4 | Prompt templates + Langfuse Prompt Management | Uses LangChain templates; prompts linked to traces |
-| U5 | Expand the knowledge corpus | Hybrid RAG can't show a gain on a tiny corpus |
-| U6 | Advanced RAG: hybrid, reranking, query rewriting | Needs the U5 corpus and evals |
-| U7 | Langfuse evaluators: LLM-as-judge and online evals | The old skipped Slice 7, done with Langfuse |
-| U8 | LangGraph turn graph + tool use | Gives LiveKit one clean, streamable turn to call; covers the old Slice 9 |
-| U9 | LiveKit real-time interview + ElevenLabs | The biggest change; needs everything above |
+| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as three sub-slices: |
+| U5a | ↳ Measure | Notes vs no notes, the retrieval eval gaps, cases from messy real postings; the new retrieval baseline row |
+| U5b | ↳ See and keep honest | Note guide fixes, ingest warnings, retrieval mode and score shares in the interview report, test log fix |
+| U5c | ↳ Eval-gated changes | Round-robin filter mode, per-file cap, unused notes only, the floor; each kept only if the numbers say so |
+| U6 | Langfuse evaluators: LLM-as-judge and online evals | The old skipped Slice 7, done with Langfuse |
+| U7 | LangGraph turn graph + tool use | Gives LiveKit one clean, streamable turn to call; covers the old Slice 9 |
+| U8 | LiveKit real-time interview + ElevenLabs | The biggest change; needs everything above |
 
 **What depends on what:**
 - U0 comes before everything: every slice compares against it.
 - U1 and U2 are small and standalone; you can swap them.
-- U4, U6 and U8 need U3 (LangChain templates, retrievers and models). U9 needs U8.
-- Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U6 after U3b2 (the retriever exists); U8 waits for U3c (fallbacks in place, old layer gone).
-- U6 needs U5 (a corpus big enough to measure on).
-- **U5 is content work, not code**: draft notes while you do U1 to U4, so the corpus is ready when U6 starts.
-- U7 only needs U0. It comes after U6 in the list, but you can move it earlier if you want a judge to compare U3/U4 changes.
+- U4 and U7 need U3 (LangChain templates and models). U8 needs U7.
+- Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U7 waits for U3c (fallbacks in place, old layer gone).
+- **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool reuses the current retriever.
+- **U5 is mostly eval and content work, plus a few small eval-gated code changes.** Its eval cases and notes can be drafted while you do U1 to U4.
+- Inside U5: U5a (measure) and U5b (see and keep honest) are independent and can run in either order; U5c (eval-gated changes) needs both, because U5a gives it the better eval and the baseline to compare against, and U5b's production shares show which change is worth trying.
+- U6 only needs U0. It comes after U5 in the list, but you can move it earlier if you want a judge to compare U3/U4 changes.
 
 ## Slices in detail
 
@@ -146,12 +149,12 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 
 **How LangChain covers the harder parts** (and the small piece of each that stays yours):
 - **Errors: handled inside the chain.** `.with_retry(retry_if_exception_type=..., wait_exponential_jitter=True, stop_after_attempt=n)` (built on tenacity, so U2 carries over) and `.with_fallbacks(exceptions_to_handle=...)` deal with transient vendor errors, and the model's own `timeout` / `max_retries` cover the request itself. **Stays yours:** a thin `to_llm_error()` at the edge of `core/ai/` for errors that escape every retry and fallback, because SSE `error` events, HTTP 503s, retrieval degrade reasons and logs need one vendor-neutral category. Expect the five `LLMError` classes to shrink to the ones callers actually branch on.
-- **The turn `Deadline`: model timeouts now, graph state in U8.** U3 uses the per-model `timeout` plus `asyncio.timeout(deadline.remaining())` around each call, since LangChain has no "rest of this turn's budget". In U8 the deadline moves into the LangGraph state and conditional edges decide what to skip when time runs short (for example skip decide and write the next main question), so the time rules become visible in the graph instead of hidden in helpers.
+- **The turn `Deadline`: model timeouts now, graph state in U7.** U3 uses the per-model `timeout` plus `asyncio.timeout(deadline.remaining())` around each call, since LangChain has no "rest of this turn's budget". In U7 the deadline moves into the LangGraph state and conditional edges decide what to skip when time runs short (for example skip decide and write the next main question), so the time rules become visible in the graph instead of hidden in helpers.
 - **`reasoning_effort`: declarative config instead of code.** LangChain doesn't unify it (`ChatOpenAI(reasoning_effort=...)`, the thinking settings on `ChatGoogleGenerativeAI`, ...). Build the model with `init_chat_model(..., configurable_fields=(...))` and set it per call with `.with_config(configurable={...})`; a small vendor → parameter table in config replaces the mapping code. (Alternative: Gemini through `ChatOpenAI` on Google's OpenAI-compatible endpoint, where `reasoning_effort` works as today, at the cost of skipping the native Gemini integration.)
 - **Streaming rules: mostly built in.** On a stream, `.with_fallbacks()` only moves to the next model if the error comes before the first chunk; after that it raises. `.with_retry()` doesn't retry streams, and the SDK's `max_retries` retries the request before any token arrives. So "no retry or fallback after the first chunk" comes from LangChain, and the done-when tests prove it instead of trusting it. **Stays yours:** the "reset" on a rejected draft, because that's an interview rule (your check of the text), not plumbing.
-- **Knowledge base: LangChain retrievers over your own tables.** LangChain is strong at *composing* retrieval (fusion, multi-query, reranking; see U6), weak at *owning* your schema. So the tables stay Alembic-made with UUIDv7 keys, and SQL stays in `KnowledgeRepository`. On top of it, `interviews/ai/` defines LangChain `BaseRetriever`s that return `Document`s; the service hands them the repository's search functions, so `ai/` never imports the repository. Not used: LangChain vector stores (`PGVector` / `PGVectorStore`); they bring their own engine and connections next to your session and transactions, and your role/level filters and U6's hybrid SQL already fit the repository.
+- **Knowledge base: LangChain retrievers over your own tables.** LangChain is strong at *composing* retrieval (fusion, multi-query, reranking), weak at *owning* your schema. So the tables stay Alembic-made with UUIDv7 keys, and SQL stays in `KnowledgeRepository`. On top of it, `interviews/ai/` defines LangChain `BaseRetriever`s that return `Document`s; the service hands them the repository's search functions, so `ai/` never imports the repository. Not used: LangChain vector stores (`PGVector` / `PGVectorStore`); they bring their own engine and connections next to your session and transactions, and your role/level filters already fit the repository.
 - **Ingestion: LangChain splitters where they fit.** `Document` and `MarkdownHeaderTextSplitter` can replace the section splitter in `interviews_knowledge_utils.py`. **Stays yours:** the note header (roles, levels, source), hash-based change detection and the corpus checks.
-- **Speech: LiveKit, not LangChain.** LangChain has no STT/TTS pipeline. In U9, LiveKit Agents' STT/TTS plugins (Deepgram, ElevenLabs) and its fallback adapters take over the real-time path, and LiveKit's LangChain plugin can run the U8 graph as the agent's LLM. Until then, the current speech code stays; after U9 it's only needed for the pause-and-continue fallback flow.
+- **Speech: LiveKit, not LangChain.** LangChain has no STT/TTS pipeline. In U8, LiveKit Agents' STT/TTS plugins (Deepgram, ElevenLabs) and its fallback adapters take over the real-time path, and LiveKit's LangChain plugin can run the U7 graph as the agent's LLM. Until then, the current speech code stays; after U8 it's only needed for the pause-and-continue fallback flow.
 
 **Split into four sub-slices.** U3 is too big for one spec, so it runs as U3a, U3b1, U3b2 and U3c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder. Old and new layers live side by side until U3c, but never inside the same task (rule: one owner per concern). Each migration step is checked against the U0 evals before the next one starts.
 
@@ -203,7 +206,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 - the strangler pattern: migrating a live system one piece at a time behind evals
 - the same prompt behaving differently across vendors
 
-**Not included:** LangChain agents (U8 uses LangGraph), LangChain vector stores, circuit breakers, routing by difficulty.
+**Not included:** LangChain agents (U7 uses LangGraph), LangChain vector stores, circuit breakers, routing by difficulty.
 
 **Check first:** LangChain moves fast (in 1.x several retrievers and chains moved to `langchain-classic`). Confirm import paths and the streaming fallback/retry behavior above in the U3a step 1 spike, with tests.
 
@@ -226,7 +229,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 - **Langfuse Prompt Management**: prompts stored with versions and labels (`production`, `staging`), fetched with a cache and a local-file fallback when Langfuse is down. Each generation is linked to the prompt version that produced it.
 - **Migration**: the current `.md` files become the seed versions; `interviews_prompt_registry.py` points to Langfuse names and labels, and its `live` / `archived` statuses map to Langfuse labels.
 - **One source of truth**: decide in the spec whether the repo files or Langfuse own the text. Recommended: the repo files are the source (reviewed in git); a sync script pushes them to Langfuse, the app reads Langfuse with the files as fallback, and a test fails if the two differ.
-- **Guard the `production` label**: changing it changes what every interview sends, with no deploy. Until U7's regression gate exists, promote a version only after running its evals by hand; after U7, the gate decides.
+- **Guard the `production` label**: changing it changes what every interview sends, with no deploy. Until U6's regression gate exists, promote a version only after running its evals by hand; after U6, the gate decides.
 
 **You learn:**
 - templates as contracts (inputs validated before the call)
@@ -239,59 +242,75 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 - the app still starts and answers with Langfuse unreachable (local fallback)
 - the interviewer evals match U0 after the migration
 
-### U5: Expand the knowledge corpus
+### U5: Improve the current RAG (targeted)
 
-**Goal:** Enough reference notes that retrieval has real choices to make, across the roles and levels interviews actually use.
+**Scope changed on 2026-12-02.** The MVP ships on the retrieval it has today: the SQL role and level filter, vector ranking, the 0.55 floor and the fail-soft fallbacks. Advanced RAG (hybrid search, reranking, query rewriting) is not part of this path. U5 is now mostly eval and content work, with a few small code changes that must each earn their place with a number.
 
-**What the user sees:** Better-grounded questions for more roles and topics.
+**Goal:** Know that retrieval works on the queries production really sends, and that the notes make interviews better. Fix the gaps that evidence shows, and no others.
 
-**What you build:**
-- **A coverage map**: roles × levels × topics, with which cells have notes today (21 notes now). The gaps decide what to write.
-- **New notes** that follow `note-guide.md` and `note-template.md` and pass the ingest checks (header, sections, hidden-character check, `source_share_problem`).
-- **A drafting decision**: hand-written, or LLM-drafted and reviewed by you. If drafted, add a review checklist (facts checked, level-appropriate, no copied text) so a wrong fact doesn't become "ground truth" for the interviewer.
-- **More retrieval eval cases**: a few new cases in `retrieval_eval_cases.json` for every new topic, including hard ones (similar topics, wrong role, wrong level).
-- **Corpus stats** in the ingest output: notes and chunks per role and level, average chunk length.
+**Why not just double the corpus:** the eligible pool is 10 to 15 chunks per interview and top-k is 6, so retrieval returns 40% to 60% of the pool and recall@5 of 1.00 proves little. A bigger corpus would mainly serve advanced retrieval techniques this path doesn't include. The unknowns that matter for the MVP are different: do notes beat no notes, what do real queries look like, and where is the eval blind.
+
+**What the user sees:** Interviews that are at least as well grounded as today, with evidence that the notes help.
+
+**Split into three sub-slices.** U5 mixes three kinds of work: measuring (eval data, no app code), seeing and cleaning (plain code and docs, no AI behaviour change) and changing retrieval (each change judged by a number). They run as U5a, U5b and U5c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. Order: U5a and U5b in either order, then U5c.
+
+**U5a: Measure** (steps 1-3; needs U0, U3b2)
+1. **A notes-vs-no-notes check.** Fill in a blind ranking sheet (`--task generation`, arm A against a notes arm, then `--task ranking`). The skill-coverage scores are noisy (0.18 to 0.28 between repeats of the same code) and can't answer this. If the notes don't win, fix the note content or how the prompt uses them before anything else in this slice.
+2. **Fill the retrieval eval gaps** in `retrieval_eval_cases.json` (today 26 cases, only 23 of 75 chunks ever labelled, 22 cases with a single expected chunk):
+   - intern cases (none today)
+   - senior cases for frontend, fullstack, data and designer
+   - mid cases for mobile and qa
+   - hard negatives: similar topic, wrong role, wrong level
+   - cases with more than one expected chunk
+3. **Test the real query path.** Production embeds the LLM-written job-description summary (or the raw job description when there is no summary), but the cases are hand-written, clean texts. Add cases built from messy real postings (benefits, boilerplate) and from their summaries.
+
+Run the retrieval eval on the new set and keep its threshold sweep output: U5c reads it.
+
+Done when (U5a):
+- the notes-vs-no-notes result is recorded in the slice's learnings, with the decision it led to (settle first whether the notes arm is today's six-note prompt or something new)
+- the eval covers every role at junior, mid and senior, plus intern, hard negatives and cases from messy postings and their summaries
+- recall@k and MRR on the new set are recorded as the new retrieval baseline row in `docs/evals/baselines.md`, with the corpus fingerprint, and the threshold sweep is written down
+
+**U5b: See and keep honest** (steps 4-6; needs U3b2)
+4. **Keep the notes honest.**
+   - Fix the stale commands in `docs/features/knowledge-base-rag/note-guide.md` (the ingest module moved to `tooling.ingest`, and `parse_note` now takes the splitter).
+   - Warn at ingest when a section lacks Strong or Weak, or looks like two ideas.
+   - Add notes only where a real interview had no good match. Keep the source mix in mind: 7 of 21 notes are non-drafted, exactly the one-third floor, so every 2 new drafted notes need 1 new `posting` or `user` note.
+   - If notes are LLM-drafted, keep a review checklist (facts checked, level-appropriate, no copied text).
+5. **See what production does.** Add retrieval mode and outcome shares (vector, filter, degraded, skipped) and the score distribution to the interview report. Stop tests writing fake-embedding retrieval lines into the real `logs/app.log`.
+6. **Optional:** a light coverage map (role × level × topic) and notes and chunks per role and level in the ingest output.
+
+Done when (U5b):
+- the note guide's commands run as written
+- ingest warns when a section lacks Strong or Weak, or looks like two ideas
+- the interview report shows how often interviews ran in vector, filter, degraded and skipped mode, with the score distribution
+- tests no longer write fake-embedding retrieval lines into the real `logs/app.log`
+- if notes were added, the source mix still holds and the new corpus fingerprint has its own baseline row (this is plain code and docs otherwise, so no baseline comparison is needed)
+
+**U5c: Eval-gated changes** (step 7; needs U5a and U5b)
+7. **Small changes, one per eval run.** Compare each against the U5a baseline, keep one only if the numbers say so, and write down the result either way. Ending with none kept is a valid result:
+   - filter mode takes one chunk per note file first (round-robin), then fills the rest, instead of a plain seeded shuffle (interviews without a job description get recall@5 of 0.506 today)
+   - a cap of chunks per note file in vector mode, only if the eval shows the top 6 clustering in one file
+   - pass each main question only the notes not yet used, instead of all six every time (judge by distinct competencies and prompt tokens)
+   - move the 0.55 floor, only if the U5a sweep on the new eval set says so
+
+Done when (U5c):
+- every change that was tried has its result written down, and the ones that didn't help are not kept
+- a change that stays is compared with the U5a baseline (same model, at least 2 repeats) and recorded as a new baseline row
+
+**A candidate follow-up slice, not part of U5:** ground feedback scoring in the Strong and Weak text of the notes behind each question. The feedback code doesn't use the notes today. It needs its own spec and a feedback eval run.
 
 **You learn:**
-- that data quality limits RAG more than retrieval tricks do
-- coverage analysis and building an eval set alongside the data
-- the trade-offs of synthetic data
+- that an eval has to measure the path production takes, and what a too-easy eval hides
+- how to tell whether retrieval helps generation, not just whether it ranks well
+- data quality, coverage analysis and the trade-offs of synthetic data
+- reading production behaviour from outcome codes and score distributions
 
-**Done when:**
-- the coverage map has no empty cell for the target roles and levels
-- retrieval evals run on the larger set, and recall@k is recorded as the U6 baseline
+**Not included:** hybrid search, reranking and query rewriting, and growing the corpus for its own sake.
 
-### U6: Advanced RAG
+**Done when:** U5a, U5b and U5c are each done (their lists above).
 
-**Goal:** Go beyond naive vector top-k, one technique at a time, each kept only if the retrieval evals say it helps.
-
-**What you build (in this order, measuring after each):**
-1. **Hybrid search**: Postgres full-text search (`tsvector` column + GIN index, through an Alembic migration) next to pgvector, as a second `BaseRetriever` over `KnowledgeRepository`, fused with the vector retriever by `EnsembleRetriever` (weighted **Reciprocal Rank Fusion, RRF**). Keyword search catches exact terms (tool names, acronyms) that embeddings blur. Use Postgres for the keyword side, not the in-memory `BM25Retriever`, which would rebuild a second index outside the DB.
-2. **Reranking**: take the top ~20 from hybrid and rerank with `ContextualCompressionRetriever` plus a reranker. Choose the reranker in the spec, because each option has a cost:
-   - a local cross-encoder: a heavy dependency (`sentence-transformers` / PyTorch) and CPU latency
-   - a hosted reranker: a new vendor that receives the job description and profile
-   - an LLM reranker: one more model call
-
-   Measure the quality gain against the added latency. Retrieval runs **once, at interview start** (`interviews_service.py`), so the budget is `RETRIEVAL_TIME_CAP_SECONDS`, not a turn's deadline.
-3. **Query rewriting**: `MultiQueryRetriever` (or HyDE) turns the job description and profile into focused queries, with the rewrite prompt as data and the job description as untrusted input.
-4. **Optional, if the evals show a need**: contextual chunk headers or a better chunking strategy.
-
-Each step stays a separate, testable retriever or function: query building → retrieve (vector, keyword) → fuse → rerank → filter. Composing them from LangChain parts means a stage can be switched off by config without touching the others.
-
-**You learn:**
-- lexical vs. semantic retrieval and why fusing them works
-- RRF vs. weighted score fusion
-- the latency cost of each stage, and that every extra stage needs a time cap and a fallback
-- retrieval metrics: recall@k, MRR, nDCG
-
-**Not included:** a separate vector database, GraphRAG, agentic retrieval (U8 adds a `search_notes` tool).
-
-**Done when:**
-- a table shows recall@k / MRR for vector-only vs. hybrid vs. hybrid + rerank vs. + rewriting, on the U5 eval set
-- every stage that didn't improve the numbers is removed or switched off by config, and the reason is written down
-- retrieval still finishes within `RETRIEVAL_TIME_CAP_SECONDS`, or falls back to the previous stage
-
-### U7: Langfuse evaluators
+### U6: Langfuse evaluators
 
 **Goal:** Automated quality scores you can trust, offline on datasets and online on live traces.
 
@@ -312,16 +331,16 @@ Each step stays a separate, testable retriever or function: query building → r
 - a deliberately worse prompt fails the regression gate
 - live traces in Langfuse carry judge scores, without raw answers going anywhere they shouldn't
 
-### U8: LangGraph turn graph + tool use
+### U7: LangGraph turn graph + tool use
 
 **Goal:** The interview turn as an explicit state graph, then a bounded tool loop inside it, with the code still deciding what's allowed.
 
 **What you build:**
 - **Turn graph**: nodes for decide → write → settle (retrieval stays at interview start, and its notes are part of the state), with conditional edges (follow-up vs. next main question, the follow-up cap, last question). State is a typed object rebuilt from Postgres on each request. **Postgres stays the source of truth**; no LangGraph checkpointer for the session unless the spec gives a reason.
-- **Streaming**: the graph streams tokens and progress events, and the existing SSE route and the U9 agent both consume it.
+- **Streaming**: the graph streams tokens and progress events, and the existing SSE route and the U8 agent both consume it.
 - **The deadline in the graph**: the turn's `Deadline` lives in the graph state, and conditional edges route around slow steps when time runs short (for example skip decide and write the next main question), replacing the U3 `asyncio.timeout` helpers.
 - **Same rules**: one atomic save, and a client that disconnects saves nothing.
-- **Tool use (old Slice 9)**: read-only tools such as `search_notes(role, level, topic)` (the first time retrieval can happen per turn, reusing the U6 retrievers) and `get_rubric(criterion)` with Pydantic argument schemas, an allowlist, a cap on calls per turn, a timeout per tool, everything scoped to the session and user, and tool results treated as untrusted.
+- **Tool use (old Slice 9)**: read-only tools such as `search_notes(role, level, topic)` (the first time retrieval can happen per turn, reusing the current retriever from U3b2) and `get_rubric(criterion)` with Pydantic argument schemas, an allowlist, a cap on calls per turn, a timeout per tool, everything scoped to the session and user, and tool results treated as untrusted.
 - **A comparison**: the tool-using graph vs. the fixed pipeline, on cost, latency and quality.
 
 **You learn:**
@@ -337,7 +356,7 @@ Each step stays a separate, testable retriever or function: query building → r
 - a tool result containing an instruction doesn't change behavior
 - you can say with numbers whether tools beat the fixed pipeline
 
-### U9: LiveKit real-time interview + ElevenLabs
+### U8: LiveKit real-time interview + ElevenLabs
 
 **Goal:** A real conversation instead of record → upload → wait → listen. The candidate speaks, the interviewer answers within about a second, and either side can interrupt.
 
@@ -351,7 +370,7 @@ Each step stays a separate, testable retriever or function: query building → r
 
 **What you build:**
 - **A spike first**: a minimal LiveKit agent with streaming Deepgram STT, your LLM and ElevenLabs TTS, measuring end-to-end latency before touching the real pipeline.
-- **An agent worker** (a separate process, e.g. `agent/` or its own service) that joins the interview's room and runs the U8 turn graph as its LLM (through LiveKit's LangChain plugin, or a thin custom LLM node if the plugin doesn't fit the graph's events). It keeps to the layer rules: the agent is a new entry point like a route, and it talks to services.
+- **An agent worker** (a separate process, e.g. `agent/` or its own service) that joins the interview's room and runs the U7 turn graph as its LLM (through LiveKit's LangChain plugin, or a thin custom LLM node if the plugin doesn't fit the graph's events). It keeps to the layer rules: the agent is a new entry point like a route, and it talks to services.
 - **Speech through LiveKit plugins**: Deepgram STT and ElevenLabs TTS as LiveKit plugins, with LiveKit's fallback adapters for vendor outages. These replace the REST speech adapters on the real-time path.
 - **Token issuing in FastAPI**: an authenticated route that checks session ownership and returns a short-lived LiveKit access token for that room only.
 - **Turn-taking**: voice activity detection plus LiveKit's end-of-turn model, tuned for interviews (candidates pause to think, so don't cut them off).
@@ -391,8 +410,10 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
   - [x] U3b2: Retrieval (embeddings, retriever, splitter) - implemented 2026-11-27, reviewed (low)
   - [x] U3c: Fallback chain + remove the old layer - implemented 2026-11-28, evals unchanged (`docs/evals/u3c-chain-vs-baseline.md`), review pending
 - [ ] U4: Prompt templates + Langfuse Prompt Management
-- [ ] U5: Expand the knowledge corpus
-- [ ] U6: Advanced RAG (hybrid → rerank → query rewriting)
-- [ ] U7: Langfuse evaluators (LLM-as-judge, online evals, regression gate)
-- [ ] U8: LangGraph turn graph + tool use
-- [ ] U9: LiveKit real-time interview + ElevenLabs
+- [ ] U5: Improve the current RAG (targeted; scope changed 2026-12-02)
+  - [ ] U5a: Measure (notes vs no notes, eval gaps, real query path, new baseline row)
+  - [ ] U5b: See and keep honest (note guide, ingest warnings, report shares, test log fix)
+  - [ ] U5c: Eval-gated changes (each kept only if the numbers say so)
+- [ ] U6: Langfuse evaluators (LLM-as-judge, online evals, regression gate)
+- [ ] U7: LangGraph turn graph + tool use
+- [ ] U8: LiveKit real-time interview + ElevenLabs

@@ -1,6 +1,6 @@
 # U0 baselines
 
-The numbers every upgrade slice (U1–U9) compares against. Filled from Langfuse on 2026-11-26 (experiments with the note "U0 baseline", run on 2026-11-25), plus the live-interview reports from `logs/app.log`.
+The numbers every upgrade slice (U1–U8) compares against. Filled from Langfuse on 2026-11-26 (experiments with the note "U0 baseline", run on 2026-11-25), plus the live-interview reports from `logs/app.log`.
 
 **Setup for every run:** model `gemini-3.5-flash-lite`, commit `e12941b` (working tree not clean), max tokens 2000, reasoning effort default, notes and job-description summary on.
 

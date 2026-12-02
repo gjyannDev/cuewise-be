@@ -8,7 +8,7 @@ that doesn't matter for ranking.
 The key goes in the `x-goog-api-key` header, never the URL (httpx logs request URLs). Nothing here logs: callers log
 the result's metadata, never the input text.
 
-It is also a LangChain `Embeddings` (U3b2), so LangChain retrievers and U6 can use it. Not `GoogleGenerativeAIEmbeddings`:
+It is also a LangChain `Embeddings` (U3b2), so LangChain retrievers can use it. Not `GoogleGenerativeAIEmbeddings`:
 that class sends no per-call timeout and its Google client retries 503s on its own for up to 60 s, so the caller's time
 cap and our retry budget could not hold (docs/features/u3b2-retrieval/learnings.md).
 """
