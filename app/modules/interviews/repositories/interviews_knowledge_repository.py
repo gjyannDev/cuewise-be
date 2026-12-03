@@ -51,6 +51,23 @@ class KnowledgeRepository:
             self.db.scalars(select(KnowledgeChunk).where(KnowledgeChunk.active).order_by(KnowledgeChunk.corpus_order))
         )
 
+    def note_pools(self) -> dict[str, tuple[list[str], list[str]]]:
+        """Each active note's roles and levels, by note key: who can be given it (the eval checks its labels with this)."""
+        rows = self.db.execute(
+            select(KnowledgeChunk.note_key, KnowledgeChunkScope.role, KnowledgeChunkScope.level)
+            .join(KnowledgeChunkScope, KnowledgeChunkScope.chunk_id == KnowledgeChunk.id)
+            .where(KnowledgeChunk.active)
+            .order_by(KnowledgeChunk.corpus_order)
+        )
+        pools: dict[str, tuple[list[str], list[str]]] = {}
+        for key, role, level in rows:
+            roles, levels = pools.setdefault(key, ([], []))
+            if role not in roles:
+                roles.append(role)
+            if level not in levels:
+                levels.append(level)
+        return pools
+
     def release(self) -> None:
         """End the read transaction before a slow call (the embedding), so no connection is held while waiting."""
         self.db.rollback()

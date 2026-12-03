@@ -20,5 +20,37 @@
     "long-job-description-frontend-junior": ["react", "typescript", "booking", "accessib", "slow network", "test", "react query", "payment"],
     "near-empty-data-intern": [],
     "complete-behavioral-junior": []
-  }
+  },
+  "notes_setups": [
+    {
+      "id": "notes-fullstack-mid",
+      "setup": {"role": "fullstack", "level": "mid", "interview_type": "technical", "question_count": 3},
+      "job_description": "Full-stack engineer for our clinic booking product. You will build features across a Next.js front end and a Python API: patients pick a slot, pay a deposit and get reminders. You agree request and response shapes with the mobile team, add login with roles for staff and patients, write tests for each feature and ship it behind a flag. 3+ years with React and a server-side language; PostgreSQL experience is a plus.",
+      "skills": ["next.js", "booking", "api", "authentication", "test", "feature flag"]
+    },
+    {
+      "id": "notes-designer-mid",
+      "setup": {"role": "designer", "level": "mid", "interview_type": "technical", "question_count": 3},
+      "job_description": "Product designer for a budgeting app used by first-time earners. You turn product goals into user flows and screens, run quick usability tests with real users, and check with engineers what can ship this quarter. You write the words in forms and error messages, and you track whether a redesign improved sign-up completion. Figma and a portfolio with research behind the decisions are required.",
+      "skills": ["user flow", "usability", "research", "engineer", "form", "sign-up", "metric"]
+    },
+    {
+      "id": "notes-qa-junior",
+      "setup": {"role": "qa", "level": "junior", "interview_type": "technical", "question_count": 3},
+      "job_description": "Junior QA tester for a food-delivery web and mobile app. You will write test cases for new features, check orders through the API with Postman and confirm the data in the database with SQL, retest fixes on Android, iOS and the browser, and write bug reports developers can reproduce. 1 year of manual testing; Jira experience is a plus.",
+      "skills": ["test case", "api", "postman", "sql", "bug report", "android", "regression"]
+    },
+    {
+      "id": "notes-devops-senior",
+      "setup": {"role": "devops", "level": "senior", "interview_type": "technical", "question_count": 3},
+      "job_description": "Senior DevOps engineer for a payments platform on AWS. You own the CI/CD pipelines with safe rollback, manage infrastructure with Terraform, run our Kubernetes clusters and set up the alerts on-call relies on. You lead the response when production breaks for no obvious reason and keep backups and access controls audit-ready. 6+ years running production systems.",
+      "skills": ["ci/cd", "rollback", "terraform", "kubernetes", "alert", "backup", "incident"]
+    },
+    {
+      "id": "notes-mobile-mid",
+      "setup": {"role": "mobile", "level": "mid", "interview_type": "technical", "question_count": 3},
+      "job_description": "React Native developer for a field-inspection app used on construction sites with patchy signal. Inspectors fill forms and take photos offline; the app syncs when they are back online. You will improve start-up time and battery use, roll out releases in stages and track crashes after each release. 3+ years building iOS and Android apps.",
+      "skills": ["react native", "offline", "sync", "battery", "crash", "release", "photo"]
+    }
+  ]
 }

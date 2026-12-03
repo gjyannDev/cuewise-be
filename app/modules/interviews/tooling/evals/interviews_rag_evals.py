@@ -73,6 +73,7 @@ from app.modules.interviews.ai.reply.interviews_reply import (
     split_header,
 )
 from app.modules.interviews.constants.interviews_constants import (
+    GENERAL_ROLE,
     INTERVIEWER_STREAM_TASK,
     INTERVIEWER_TASK,
     MODULE_DIR,
@@ -106,6 +107,9 @@ from app.modules.interviews.utils.interviews_utils import QuestionTurn
 from app.modules.profile.schemas.profile_schema import CandidateProfile
 
 RETRIEVAL_CASES_PATH = MODULE_DIR / "data" / "retrieval_eval_cases.json"
+RETRIEVAL_POSTINGS_PATH = MODULE_DIR / "data" / "retrieval_eval_postings.json"
+# Role and level cells no note fits: [{"role", "level", "reason"}]. A listed cell needs no case (and is U5b's list).
+RETRIEVAL_GAPS_PATH = MODULE_DIR / "data" / "retrieval_eval_gaps.json"
 GENERATION_KEYWORDS_PATH = MODULE_DIR / "data" / "generation_eval_keywords.json"
 GENERATION_PROFILES_PATH = MODULE_DIR / "data" / "generation_eval_profiles.json"
 RETRIEVAL_DATASET = "interviews-eval/retrieval"
@@ -136,9 +140,34 @@ SWEEP_THRESHOLDS = [0.0, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8]
 CANNED_ANSWER = "I would start from the requirements, compare two options, and explain the trade-off I chose."
 MIN_CASES = 15
 REQUIRED_KINDS = {"synonym": 3, "vague": 1, "role_boundary": 1}
+# U5a: a query that covers several topics must be able to score more than one right note (22 of 26 had a single one).
+MIN_MULTI_NOTE_CASES = 8
+# The notes-vs-no-notes verdict needs at least this many setups ranked; fewer is no verdict, not a smaller sheet.
+MIN_RANKED_SETUPS = 8
+# U5a: production embeds the summary of a messy real posting; the eval needs enough of them, from enough roles.
+MIN_POSTINGS = 8
+MIN_POSTING_ROLES = 6
+# A heuristic, not a parser: an email address, or a phone number written in groups (so "2020-2024" and salaries pass).
+_CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+\.[\w.-]+"
+    r"|\+\d{8,}"
+    r"|(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)|\d{2,4})[\s.-]\d{3,4}[\s.-]\d{3,4}"
+)
 
 
-CaseKind = Literal["plain", "synonym", "vague", "role_boundary", "profile"]
+CaseKind = Literal[
+    "plain",
+    "synonym",
+    "vague",
+    "role_boundary",
+    "profile",
+    "hard_negative",
+    "posting_raw",
+    "posting_summary",
+]
+# note_key -> (roles, levels) as the notes declare them (GENERAL_ROLE counts for every role): what the case-set rules
+# read, so the same rules run on the shipped files in tests and on the database's active chunks at eval time.
+NotePools = Mapping[str, tuple[Sequence[str], Sequence[str]]]
 # A profile case's query is a candidate's short items, as profile_query_text writes them (resume-aware-interview).
 PROFILE_CASE_KIND = "profile"
 PROFILE_ITEM_MAX_LENGTH = 40
@@ -155,6 +184,48 @@ class RetrievalCase(BaseModel):
     level: Level
     query: str
     expected: list[str] = Field(min_length=1)
+    # hard_negative only: notes in the same role and level pool that look similar but are wrong; the case passes
+    # when the expected note ranks above all of them.
+    distractor: list[str] = []
+
+
+class Posting(BaseModel):
+    """A real public job ad kept in `retrieval_eval_postings.json`. It gives two cases: the raw text (what production
+    embeds when there is no summary) and the saved summary (what it embeds otherwise). The summary comes from the
+    real summary prompt, run by `interviews_posting_summaries`, with the prompt version and model it recorded."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    role: JobRole
+    level: Level
+    expected: list[str] = Field(min_length=1)
+    text: str
+    summary: str | None = None
+    summary_prompt: str | None = None
+    summary_model: str | None = None
+
+
+def posting_cases(postings: Sequence[Posting]) -> list[RetrievalCase]:
+    """The raw case of every posting, and the summary case of each posting that has a saved summary."""
+    cases: list[RetrievalCase] = []
+    for p in postings:
+        cases.append(_posting_case(p, "raw", p.text))
+        if p.summary:
+            cases.append(_posting_case(p, "summary", p.summary))
+    return cases
+
+
+def _posting_case(p: Posting, which: Literal["raw", "summary"], query: str) -> RetrievalCase:
+    kind: CaseKind = "posting_raw" if which == "raw" else "posting_summary"
+    return RetrievalCase(
+        id=f"{p.id}-{which}",
+        kind=kind,
+        role=p.role,
+        level=p.level,
+        query=query,
+        expected=p.expected,
+    )
 
 
 class SheetError(Exception):
@@ -181,6 +252,28 @@ class RankingReport(NamedTuple):
     rankings: dict[str, list[str]]
     ratings: dict[str, dict[str, Rating]]
     notes: dict[str, dict[str, str]]
+
+
+class Verdict(NamedTuple):
+    outcome: Literal["shown", "not shown", "no verdict"]
+    message: str
+
+
+def ranking_verdict(report: RankingReport) -> Verdict:
+    """Do the notes help? Shown only when the notes arm (C) was ranked first in strictly more setups than the no-notes
+    arm (A). A tie counts as not shown. Fewer than MIN_RANKED_SETUPS ranked setups, or A or C missing from the sheet,
+    gives no verdict: the missing setups are re-run instead."""
+    if "A" not in report.first or "C" not in report.first:
+        return Verdict("no verdict", "arms A and C must both be on the sheet")
+    if report.graded < MIN_RANKED_SETUPS:
+        return Verdict(
+            "no verdict",
+            f"{report.graded} ranked setups; at least {MIN_RANKED_SETUPS} are needed (re-run the left-out setups)",
+        )
+    counts = f"notes arm C first in {report.first['C']}, no-notes arm A first in {report.first['A']}, of {report.graded} setups"
+    if report.first["C"] > report.first["A"]:
+        return Verdict("shown", f"shown: {counts}")
+    return Verdict("not shown", f"not shown: {counts}")
 
 
 class WrittenQuestion(NamedTuple):
@@ -259,7 +352,16 @@ def threshold_sweep(
     return rows
 
 
-def case_set_problems(cases: Sequence[RetrievalCase]) -> list[str]:
+def case_set_problems(
+    cases: Sequence[RetrievalCase],
+    *,
+    pools: NotePools | None = None,
+    gaps: Collection[tuple[JobRole, Level]] = (),
+    postings: Sequence[Posting] | None = None,
+) -> list[str]:
+    """What is wrong with the labelled set, one message each (empty = fine). With `pools` the coverage rules run too:
+    every role and level cell has a job-description case, or is a listed gap (a cell no note fits). With `postings`
+    the posting rules run: enough of them, from enough roles, each with its saved summary, none with contact details."""
     problems = []
     if len(cases) < MIN_CASES:
         problems.append(
@@ -277,6 +379,81 @@ def case_set_problems(cases: Sequence[RetrievalCase]) -> list[str]:
         f"profile case {c.id!r}: the query must be short items (two or more, comma-separated, no sentences)"
         for c in cases
         if c.kind == PROFILE_CASE_KIND and not _is_short_items(c.query)
+    ]
+    if pools is not None:
+        covered = {(c.role, c.level) for c in cases if c.kind != PROFILE_CASE_KIND}
+        problems += [
+            f"no case for {role.value}/{level.value} (add one, or list the cell as a gap)"
+            for role in JobRole
+            for level in Level
+            if (role, level) not in covered and (role, level) not in gaps
+        ]
+        problems += [
+            f"no hard negative for {role.value}"
+            for role in JobRole
+            if not any(c.kind == "hard_negative" and c.role == role for c in cases)
+        ]
+        multi = sum(len(c.expected) > 1 for c in cases)
+        if multi < MIN_MULTI_NOTE_CASES:
+            problems.append(
+                f"{multi} cases with more than one expected note; at least {MIN_MULTI_NOTE_CASES} are needed"
+            )
+        for c in cases:
+            problems += _label_problems(c, pools)
+    if postings is not None:
+        problems += _posting_problems(postings)
+    return problems
+
+
+def _posting_problems(postings: Sequence[Posting]) -> list[str]:
+    problems = []
+    if len(postings) < MIN_POSTINGS:
+        problems.append(
+            f"{len(postings)} postings; at least {MIN_POSTINGS} are needed"
+        )
+    roles = {p.role for p in postings}
+    if len(roles) < MIN_POSTING_ROLES:
+        problems.append(
+            f"postings from {len(roles)} role(s); at least {MIN_POSTING_ROLES} roles are needed"
+        )
+    for p in postings:
+        if not (p.summary and p.summary_prompt and p.summary_model):
+            problems.append(
+                f"posting {p.id!r}: no saved summary with its prompt version and model "
+                "(run interviews_posting_summaries)"
+            )
+        for name, text in (("text", p.text), ("summary", p.summary or "")):
+            if _CONTACT.search(text):
+                problems.append(
+                    f"posting {p.id!r}: the {name} has contact details (an email address or phone number); remove them"
+                )
+    return problems
+
+
+def _label_problems(case: RetrievalCase, pools: NotePools) -> list[str]:
+    """Every expected and distractor note exists and is eligible for the case's role and level; a hard negative has a
+    distractor, and the distractor is not also expected."""
+    where = f"case {case.id!r} ({case.role.value}/{case.level.value})"
+    eligible = {
+        key
+        for key, (roles, levels) in pools.items()
+        if (case.role.value in roles or GENERAL_ROLE in roles) and case.level in levels
+    }
+    problems = []
+    if case.kind == "hard_negative" and not case.distractor:
+        problems.append(f"{where}: a hard negative must name a distractor")
+    for label, keys in (("expected", case.expected), ("distractor", case.distractor)):
+        for key in keys:
+            if key not in pools:
+                problems.append(f"{where}: {label} {key!r} is an unknown note")
+            elif key not in eligible:
+                problems.append(
+                    f"{where}: {label} {key!r} is not eligible for this role and level"
+                )
+    problems += [
+        f"{where}: distractor {key!r} is also an expected note"
+        for key in case.distractor
+        if key in case.expected
     ]
     return problems
 
@@ -469,7 +646,8 @@ class ExtraSetupFields(BaseModel):
 
 
 class ExtraSetup(BaseModel):
-    """A generation-only setup, run with arm D or E: the injection and the mismatch cases (not shared eval cases)."""
+    """A generation-only setup (not a shared eval case): the injection and mismatch cases run with arm D or E, and
+    the U5a `notes_setups` of the keywords file run with arms A, B and C."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -707,6 +885,8 @@ class RetrievalRow(NamedTuple):
     filter_recall: float
     filter_rr: float
     error: str | None
+    # Ranked notes that are not in the case's role and level pool; always empty unless the SQL filter breaks.
+    outside_pool: tuple[str, ...] = ()
 
 
 def run_retrieval(
@@ -720,15 +900,24 @@ def run_retrieval(
     cases: Sequence[RetrievalCase] | None = None,
 ) -> int:
     """Rank the notes for every labelled query and score where the right note landed, as one Langfuse experiment
-    run (console unchanged). Stops before any call when the label set breaks its rules or the notes aren't ready."""
-    cases = list(cases) if cases is not None else _retrieval_cases()
-    problems = case_set_problems(cases)
-    for problem in problems:
-        print(f"label set: {problem}")
-    if problems:
+    run (console unchanged). Stops before any call when the label set breaks its rules or the notes aren't ready. The
+    shipped set (no `cases` passed) is also checked against the database's notes: every role and level cell, hard
+    negatives, multi-note cases, real eligible labels, and the postings."""
+    shipped = cases is None
+    cases = _retrieval_cases() if cases is None else list(cases)
+    if not shipped and _refused(case_set_problems(cases)):
         return 1
     active = _ready_notes(repo, embedder)
     if active is None:
+        return 1
+    if shipped and _refused(
+        case_set_problems(
+            cases,
+            pools=repo.note_pools(),
+            gaps=load_gaps(),
+            postings=load_postings(),
+        )
+    ):
         return 1
     position = itertools.count()
 
@@ -796,6 +985,18 @@ def run_retrieval(
             f"profile cases (vector, scored apart): recall@5={totals['profile_vector_recall_at_5']:.3f} "
             f"MRR={totals['profile_vector_mrr']:.3f}"
         )
+    for kind in dict.fromkeys(r.case.kind for r in rows if r.case.kind != PROFILE_CASE_KIND):
+        print(
+            f"  {kind}: vector recall@5={totals[f'vector_recall_at_5_{kind}']:.3f} "
+            f"MRR={totals[f'vector_mrr_{kind}']:.3f} | filter recall@5={totals[f'filter_recall_at_5_{kind}']:.3f} "
+            f"MRR={totals[f'filter_mrr_{kind}']:.3f}"
+        )
+    print(
+        f"hard negatives: {totals['hard_negatives']:.0f} (distractor outranked {totals['hard_negatives_outranked']:.0f})"
+    )
+    print(
+        f"notes outside the case's pool: {totals['ineligible_notes_count']:.0f} cases"
+    )
     print("\nthreshold  recall@5  kept")
     jd_rows = [row for row in rows if row.case.kind != PROFILE_CASE_KIND]
     sweep = threshold_sweep(
@@ -809,10 +1010,38 @@ def run_retrieval(
     return 0
 
 
+def _refused(problems: Sequence[str]) -> bool:
+    for problem in problems:
+        print(f"label set: {problem}")
+    return bool(problems)
+
+
 def _retrieval_cases() -> list[RetrievalCase]:
-    return TypeAdapter(list[RetrievalCase]).validate_json(
+    cases = TypeAdapter(list[RetrievalCase]).validate_json(
         RETRIEVAL_CASES_PATH.read_text(encoding="utf-8")
     )
+    return [*cases, *posting_cases(load_postings())]
+
+
+def load_postings(path: Path | None = None) -> list[Posting]:
+    return TypeAdapter(list[Posting]).validate_json(
+        (path or RETRIEVAL_POSTINGS_PATH).read_text(encoding="utf-8")
+    )
+
+
+class Gap(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    role: JobRole
+    level: Level
+    reason: str = Field(min_length=1)
+
+
+def load_gaps(path: Path | None = None) -> set[tuple[JobRole, Level]]:
+    gaps = TypeAdapter(list[Gap]).validate_json(
+        (path or RETRIEVAL_GAPS_PATH).read_text(encoding="utf-8")
+    )
+    return {(g.role, g.level) for g in gaps}
 
 
 def _ready_notes(repo: KnowledgeRepository, embedder: Embedder) -> list[Any] | None:
@@ -866,6 +1095,7 @@ def _retrieval_row(
     )
     ranking = [(chunk.note_key, score) for chunk, score in nearest]
     keys = [key for key, score in ranking if score >= RETRIEVAL_MIN_SIMILARITY]
+    pool = set(eligible)
     return RetrievalRow(
         case,
         ranking,
@@ -873,6 +1103,7 @@ def _retrieval_row(
         reciprocal_rank(keys, case.expected),
         *base,
         error=None,
+        outside_pool=tuple(key for key, _ in ranking if key not in pool),
     )
 
 
@@ -915,7 +1146,39 @@ def retrieval_run_scores(rows: Sequence[RetrievalRow]) -> list[tuple[str, float]
             ("profile_vector_recall_at_5", mean(r.vector_recall for r in profile)),
             ("profile_vector_mrr", mean(r.vector_rr for r in profile)),
         ]
+    for kind in dict.fromkeys(r.case.kind for r in jd):
+        of_kind = [r for r in jd if r.case.kind == kind]
+        scores += [
+            (f"vector_recall_at_5_{kind}", mean(r.vector_recall for r in of_kind)),
+            (f"vector_mrr_{kind}", mean(r.vector_rr for r in of_kind)),
+            (f"filter_recall_at_5_{kind}", mean(r.filter_recall for r in of_kind)),
+            (f"filter_mrr_{kind}", mean(r.filter_rr for r in of_kind)),
+        ]
+    hard = [r for r in rows if r.case.kind == "hard_negative"]
+    scores += [
+        ("hard_negatives", len(hard)),
+        (
+            "hard_negatives_outranked",
+            sum(
+                distractor_outranks(r.ranking, r.case.expected, r.case.distractor)
+                for r in hard
+            ),
+        ),
+        ("ineligible_notes_count", sum(bool(r.outside_pool) for r in rows)),
+    ]
     return scores
+
+
+def distractor_outranks(
+    ranked: Sequence[tuple[str, float]],
+    expected: Collection[str],
+    distractor: Collection[str],
+) -> bool:
+    """True when a distractor sits above the best expected note in the full ranking (an expected note missing from
+    the ranking counts as lost). Ignores the similarity floor: it asks which note the vectors prefer."""
+    keys = [key for key, _ in ranked]
+    best = min((keys.index(k) for k in expected if k in keys), default=len(keys))
+    return any(k in keys and keys.index(k) < best for k in distractor)
 
 
 class ArmInterview(NamedTuple):
@@ -956,6 +1219,14 @@ def run_generation(
     by_id = {c.id: c for c in load_cases(EVAL_CASES_PATH) if c.id in data["setups"]}
     setups: list[Any] = [by_id[setup_id] for setup_id in sorted(by_id)]
     skills_of: dict[str, list[str]] = dict(data["setups"])
+    if not PROFILE_ARMS & set(arms):
+        # U5a: setups added for the notes-vs-no-notes check, kept out of the shared eval cases (so the write, stream and
+        # decide baselines keep their items) and out of the résumé arms (they have no synthetic profile).
+        added = TypeAdapter(list[ExtraSetup]).validate_python(
+            data.get("notes_setups", [])
+        )
+        setups = sorted([*setups, *added], key=lambda case: case.id)
+        skills_of |= {extra.id: extra.skills for extra in added}
     profile_data = load_profile_eval_data() if PROFILE_ARMS & set(arms) else None
     if profile_data is not None:
         setups = sorted([*setups, *profile_data.extra_setups], key=lambda case: case.id)
@@ -1327,6 +1598,9 @@ def run_ranking(sheet_path: Path, *, tracer: Tracer) -> int:
     print(f"graded setups: {report.graded}")
     for arm in report.first:
         print(f"arm {arm} ranked first: {report.first[arm]}")
+    for setup_id, labels in report.rankings.items():
+        print(f"{setup_id}: {' > '.join(key[setup_id][label] for label in labels)}")
+    print(f"verdict: {ranking_verdict(report).message}")
     print(
         f"\n{_post_judgements(report, key, sheet_path.with_suffix('.traces.json'), tracer)}"
     )
