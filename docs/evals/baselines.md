@@ -32,7 +32,7 @@ A difference within the noise margin is no change. A drop beyond it is a regress
 | stream | interviewer_v5 | `stream/interviewer_v5/gemini-3.5-flash-lite/20261125-190432` | 19 | pass rate 1.00 / 1.00 | 0 | time to first token 2,591 / 2,698 ms (±107); latency 3,517 / 3,147 ms |
 | decide | follow_up_decision_v1 | `decide/follow_up_decision_v1/gemini-3.5-flash-lite/20261125-193926` | 15 | accuracy 0.80 / 0.80 | 0 | over-probing 2 / 2, under-probing 0 / 0 |
 | feedback | feedback_score_v2 + feedback_write_v1 | `feedback/feedback_score_v2/gemini-3.5-flash-lite/20261125-195121` | 10 | pass rate 1.00 / 0.90 | 0.10 | in-band 1.00 / 1.00, valid replies 1.00 / 1.00 |
-| retrieval | (no model) | `retrieval/threshold-0.55/notes-754d0f/20261125-200010` | 26 | vector recall@5 1.00, MRR 0.909 | n/a (deterministic, 1 run) | with filters: recall@5 0.506, MRR 0.288; profile vector: recall@5 1.00, MRR 1.00 |
+| retrieval | (no model) | `retrieval/threshold-0.55/notes-754d0f/20261125-200010` | 26 | vector recall@5 1.00, MRR 0.909 | n/a (deterministic, 1 run) | **superseded by the U5a retrieval row** (the 26 clean cases were too easy). With filters: recall@5 0.506, MRR 0.288; profile vector: recall@5 1.00, MRR 1.00 |
 | generation arm A | interviewer_v5 | `generation/interviewer_v5/.../20261125-200609` | 7 | skill coverage 0.800 / 0.775 | 0.025 | valid 1.00 / 1.00; ~943 prompt tokens |
 | generation arm B | interviewer_v7 | `generation/interviewer_v7/.../20261125-200609` (arm-B) | 7 | skill coverage 0.867 / 0.442 | **0.43** | valid 0.94 / 0.85; ~1,529 prompt tokens. Very noisy |
 | generation arm C | interviewer_v7 | `generation/interviewer_v7/.../20261125-200609` (arm-C) | 7 | skill coverage 0.700 / 0.700 | 0 | valid 0.85 / 0.83; retrieval start ~370 ms |
@@ -66,6 +66,25 @@ Filled from Langfuse on 2026-11-27 (experiments with the note "U3b1 baseline, ol
 **The `--blocking` rows** (added 2026-11-27 from Langfuse; U3b1 step 4, note "U3b1 baseline, old layer, blocking") run the same arms on the JSON writer the blocking answer route sends. The first run (`130930`) was asked for 3 repeats but only 2 reached Langfuse, so the third was run on its own (`132414`, `--repeat 1`). The comparison at Stop 2 uses the streamed arms' margins (C 0.233, D 0.275), which are at least as wide as these three repeats' spread. Read the run-level `*_mean` scores.
 
 **Reading the generation rows:** skill coverage moves by 0.18–0.28 between repeats of the *same* code, so a generation change smaller than that is no change. The U0 values (A 0.800 / 0.775, C 0.700, D 0.558 / 0.483) fall inside these ranges, so the old layer behaves the same as it did then. A, C and D are the arms the U3b1 spec judges. The `errored` items in the second generation run (1–2 per run) were not looked into, so their cause is unknown.
+
+## U5a baselines (new retrieval case set; notes vs no notes)
+
+Filled from Langfuse on 2026-12-03 (runs of 2026-12-03). Model `gemini-3.5-flash-lite`, embeddings
+`gemini-embedding-001` (768 dimensions), notes fingerprint `754d0f978b7a` (75 sections), `RETRIEVAL_MIN_SIMILARITY`
+0.55, branch `feat/knowledge-base-improvement` (working tree not clean). Details and per-case findings:
+`docs/features/u5a-measure/learnings.md`.
+
+| Eval | Prompt | Langfuse run (prefix) | Items | Score (r1 / r2) | Noise margin | Notes |
+|---|---|---|---|---|---|---|
+| retrieval | (no model) | `retrieval/threshold-0.55/notes-754d0f/20261203-090411/r1` | 63 (58 + 5 profile) | vector recall@5 0.876, MRR 0.867 | n/a (deterministic, 1 run) | All 32 role/level cells, 8 hard negatives, 28 multi-note cases, 8 real postings as raw and summary cases. Filter: recall@5 0.448, MRR 0.334. Profile vector: 1.00 / 1.00. Hard negatives: distractor outranked 3 of 8. Notes outside the pool: 0. Per kind (vector recall@5 / MRR): plain 0.947 / 0.939, synonym 1.000 / 0.932, role_boundary 1.000 / 1.000, vague 1.000 / 0.292, hard_negative 1.000 / 0.792, posting_raw 0.542 / 0.754, posting_summary 0.688 / 0.906. Sweep (recall@5, notes kept): 0.50 0.876 / 5.0; 0.55 0.876 / 4.9; 0.60 0.876 / 4.5; 0.65 0.681 / 2.2; 0.70 0.244 / 0.4; 0.75 0.009 / 0.0 |
+| generation arm A (10 setups) | interviewer_v5 | `generation/interviewer_v5/gemini-3.5-flash-lite/20261203-092004` (`r1`, `r2`, `arm-A`) | 10 | skill coverage 0.663 / 0.679 | 0.016 (these 2 repeats; use 0.175 from the U3b1 row) | valid 0.94 / 1.00; distinct competencies 2.7 / 4.1; ~942 / 952 prompt tokens; errored 1 / 0 |
+| generation arm B (10 setups) | interviewer_v7 | same runs, `arm-B` | 10 | skill coverage 0.601 / 0.539 | 0.062 | valid 0.93 / 0.90; distinct competencies 3.6 / 3.6; ~1,561 / 1,551 prompt tokens; errored 1 / 1 |
+| generation arm C (10 setups) | interviewer_v7 | same runs, `arm-C` | 10 | skill coverage 0.577 / 0.604 | 0.027 (use 0.233 from the U3b1 row) | valid 0.92 / 0.97; distinct competencies 2.9 / 3.7; ~1,551 / 1,560 prompt tokens; retrieval start ~343 / 377 ms; errored 1 / 0 |
+| blind ranking (A/B/C) | – | `--task ranking` on the sheet from `20261203-092004` (24 `human_rank` scores) | 8 ranked (2 left out) | first place A 6, B 1, C 1 | – | **Verdict: not shown.** Ranked blind by Claude (Opus 5.5) at the maintainer's request, not by the maintainer. Left out: `long-history-backend-senior`, `long-job-description-frontend-junior` (an arm had no full set) |
+
+**Reading these rows:** the 10-setup generation rows are not comparable with the 7-setup U0/U3b1 rows (different
+setups). Two repeats agree closely here, but earlier runs of the same code spread 0.18–0.28 on skill coverage, so keep
+the wider margins. The retrieval row replaces the 26-case row for every later retrieval comparison (U5b, U5c).
 
 ## Prompts with no eval baseline (gaps)
 

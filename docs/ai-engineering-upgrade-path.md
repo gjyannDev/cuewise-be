@@ -23,9 +23,10 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U3b2 | ↳ Retrieval | Embeddings, the retriever, the splitter if chunks stay identical |
 | U3c | ↳ Fallback chain + remove the old layer | `.with_fallbacks()`, question bank removed, old LLM layer deleted |
 | U4 | Prompt templates + Langfuse Prompt Management | Uses LangChain templates; prompts linked to traces |
-| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as three sub-slices: |
+| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as four sub-slices: |
 | U5a | ↳ Measure | Notes vs no notes, the retrieval eval gaps, cases from messy real postings; the new retrieval baseline row |
 | U5b | ↳ See and keep honest | Note guide fixes, ingest warnings, retrieval mode and score shares in the interview report, test log fix |
+| U5n | ↳ Make the notes help | Added 2026-12-03 after U5a's "not shown" verdict: change how the interviewer prompt uses the notes, judged by a blind ranking |
 | U5c | ↳ Eval-gated changes | Round-robin filter mode, per-file cap, unused notes only, the floor; each kept only if the numbers say so |
 | U6 | Langfuse evaluators: LLM-as-judge and online evals | The old skipped Slice 7, done with Langfuse |
 | U7 | LangGraph turn graph + tool use | Gives LiveKit one clean, streamable turn to call; covers the old Slice 9 |
@@ -38,7 +39,7 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 - Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U7 waits for U3c (fallbacks in place, old layer gone).
 - **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool reuses the current retriever.
 - **U5 is mostly eval and content work, plus a few small eval-gated code changes.** Its eval cases and notes can be drafted while you do U1 to U4.
-- Inside U5: U5a (measure) and U5b (see and keep honest) are independent and can run in either order; U5c (eval-gated changes) needs both, because U5a gives it the better eval and the baseline to compare against, and U5b's production shares show which change is worth trying.
+- Inside U5: U5a (measure) and U5b (see and keep honest) are independent and can run in either order. U5n (make the notes help) needs U5a, whose blind ranking is its baseline. U5c (eval-gated changes) needs U5a, U5b and U5n: U5a gives it the better eval and the baseline, U5b's production shares show which change is worth trying, and U5n makes sure the notes help before retrieval is tuned to feed them.
 - U6 only needs U0. It comes after U5 in the list, but you can move it earlier if you want a judge to compare U3/U4 changes.
 
 ## Slices in detail
@@ -252,7 +253,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 
 **What the user sees:** Interviews that are at least as well grounded as today, with evidence that the notes help.
 
-**Split into three sub-slices.** U5 mixes three kinds of work: measuring (eval data, no app code), seeing and cleaning (plain code and docs, no AI behaviour change) and changing retrieval (each change judged by a number). They run as U5a, U5b and U5c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. Order: U5a and U5b in either order, then U5c.
+**Split into four sub-slices.** U5 mixes four kinds of work: measuring (eval data, no app code), seeing and cleaning (plain code and docs, no AI behaviour change), making the notes help the questions (a prompt change judged by a blind ranking) and changing retrieval (each change judged by a number). They run as U5a, U5b, U5n and U5c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. Order: U5a and U5b in either order, then U5n, then U5c. U5n was added on 2026-12-03, when U5a's blind ranking found the notes did not help.
 
 **U5a: Measure** (steps 1-3; needs U0, U3b2)
 1. **A notes-vs-no-notes check.** Fill in a blind ranking sheet (`--task generation`, arm A against a notes arm, then `--task ranking`). The skill-coverage scores are noisy (0.18 to 0.28 between repeats of the same code) and can't answer this. If the notes don't win, fix the note content or how the prompt uses them before anything else in this slice.
@@ -287,8 +288,25 @@ Done when (U5b):
 - tests no longer write fake-embedding retrieval lines into the real `logs/app.log`
 - if notes were added, the source mix still holds and the new corpus fingerprint has its own baseline row (this is plain code and docs otherwise, so no baseline comparison is needed)
 
-**U5c: Eval-gated changes** (step 7; needs U5a and U5b)
-7. **Small changes, one per eval run.** Compare each against the U5a baseline, keep one only if the numbers say so, and write down the result either way. Ending with none kept is a valid result:
+**U5n: Make the notes help** (step 7; needs U5a)
+
+U5a's blind ranking (2026-12-03, `docs/features/u5a-measure/learnings.md`) put the no-notes arm A first in 6 of 8 setups and the production notes arm C first in 1. Without notes, the model built questions from the job description and named its details. With notes, the questions drifted to the notes' general topics and lost the posting's specifics. The notes helped only where the job was broad (C won the senior DevOps setup by covering all four duties). They cost about 610 prompt tokens and 350 ms per call.
+
+7. **Change how the interviewer prompt uses the notes, one change per run.** Ideas to try, each judged on its own:
+   - the job description leads: the notes are framed as a check on level and coverage, not as topics to ask about
+   - fewer notes: pass only the top few, or only notes above a higher similarity
+   - no notes when the job description is long and specific; notes only when it is missing or vague (the near-empty and behavioural setups)
+   - fix the note content itself if the drift comes from how the notes are written
+   
+   First, the maintainer ranks a **fresh** blind sheet themselves, so the starting verdict is a person's, not only Claude's. The U5a sheet can't be reused: its ranking output already shows each setup's arm order, so its labels are no longer blind. Run `--task generation --repeat 2` again with another `--seed` (real calls), rank the new `blind_ranking.md` without opening the key, then `--task ranking`.
+
+Done when (U5n):
+- a change is kept only if its blind ranking puts the notes arm first in strictly more setups than arm A (the U5a rule), with the rule metrics (skill coverage, valid replies, prompt tokens) reported next to it and at least 2 repeats
+- every change tried has its result in the slice's learnings, and "none kept" is a valid end: then the decision is written down (turn the notes off for setups with a job description, or keep them for the cases where they won)
+- a kept change gets a new generation baseline row in `docs/evals/baselines.md`
+
+**U5c: Eval-gated changes** (step 8; needs U5a, U5b and U5n)
+8. **Small changes, one per eval run.** Compare each against the U5a baseline (or U5n's, if U5n kept a change), keep one only if the numbers say so, and write down the result either way. A change that alters which notes reach the prompt is also judged by a blind ranking, not only by recall. Ending with none kept is a valid result:
    - filter mode takes one chunk per note file first (round-robin), then fills the rest, instead of a plain seeded shuffle (interviews without a job description get recall@5 of 0.506 today)
    - a cap of chunks per note file in vector mode, only if the eval shows the top 6 clustering in one file
    - pass each main question only the notes not yet used, instead of all six every time (judge by distinct competencies and prompt tokens)
@@ -308,7 +326,7 @@ Done when (U5c):
 
 **Not included:** hybrid search, reranking and query rewriting, and growing the corpus for its own sake.
 
-**Done when:** U5a, U5b and U5c are each done (their lists above).
+**Done when:** U5a, U5b, U5n and U5c are each done (their lists above).
 
 ### U6: Langfuse evaluators
 
@@ -411,8 +429,9 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
   - [x] U3c: Fallback chain + remove the old layer - implemented 2026-11-28, evals unchanged (`docs/evals/u3c-chain-vs-baseline.md`), review pending
 - [ ] U4: Prompt templates + Langfuse Prompt Management
 - [ ] U5: Improve the current RAG (targeted; scope changed 2026-12-02)
-  - [ ] U5a: Measure (notes vs no notes, eval gaps, real query path, new baseline row)
+  - [x] U5a: Measure (notes vs no notes, eval gaps, real query path, new baseline row) - implemented 2026-12-03, notes verdict "not shown" (follow-up U5n before U5c), new retrieval baseline in `docs/evals/baselines.md`, review pending
   - [ ] U5b: See and keep honest (note guide, ingest warnings, report shares, test log fix)
+  - [ ] U5n: Make the notes help (prompt use of the notes, judged by a blind ranking; added 2026-12-03)
   - [ ] U5c: Eval-gated changes (each kept only if the numbers say so)
 - [ ] U6: Langfuse evaluators (LLM-as-judge, online evals, regression gate)
 - [ ] U7: LangGraph turn graph + tool use
