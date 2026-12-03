@@ -11,21 +11,31 @@ notes (prompt and query). `--arms` picks which run; the blind sheet labels any n
 
 import argparse
 import json
+from typing import cast
 
 import pytest
+from pydantic import TypeAdapter
 
 from app.ai.llm.llm_contract import LLMResult
 from app.modules.interviews.constants.interviews_constants import (
     RETRIEVAL_PROFILE_SLOTS,
+    JobRole,
 )
 from app.modules.interviews.repositories.interviews_knowledge_repository import (
     KnowledgeRepository,
+)
+from app.modules.interviews.tooling.evals import interviews_rag_evals as rag_module
+from app.modules.interviews.tooling.evals.interviews_evals import (
+    EVAL_CASES_PATH,
+    load_cases,
 )
 from app.modules.interviews.tooling.evals.interviews_rag_evals import (
     ALL_ARMS,
     ARM_PROMPTS,
     DEFAULT_ARMS,
+    GENERATION_KEYWORDS_PATH,
     GENERATION_PROFILES_PATH,
+    ExtraSetup,
     SheetError,
     build_sheet,
     load_generation_profiles,
@@ -34,9 +44,11 @@ from app.modules.interviews.tooling.evals.interviews_rag_evals import (
     run_generation,
 )
 from tests.fakes.fakes_clients import FakeEmbedder
+from tests.fakes.fakes_provider import FakeProvider
 from tests.fakes.fakes_provider_chat import ProviderChatModel
 from tests.modules.interviews.tooling.evals.test_generation_eval import (
     SETUP_IDS,
+    SHARED_IDS,
     corpus,  # noqa: F401 (a fixture)
     lf,  # noqa: F401 (a fixture)
     quiet,
@@ -122,7 +134,7 @@ def test_a_ranking_must_name_every_label_of_its_setup():
 def test_every_existing_setup_has_a_valid_synthetic_profile():
     profiles = load_generation_profiles()
 
-    assert set(SETUP_IDS) <= set(profiles)
+    assert set(SHARED_IDS) <= set(profiles)
 
 
 def run(db, tracer, sheet, writer, embedder, arms):
@@ -155,7 +167,10 @@ def test_without_arms_the_run_is_todays_three_arms(db, corpus, lf, tmp_path):
     writer = RecordingWriter()
     args = argparse.Namespace(repeat=1, pause_seconds=0, sheet=str(tmp_path / "b.md"), seed=8, note=None)
 
-    run_generation(args, ProviderChatModel(writer), FakeEmbedder(), KnowledgeRepository(db), 400, tracer=quiet(lf), model="m")
+    run_generation(
+        args, ProviderChatModel(cast(FakeProvider, writer)), FakeEmbedder(), KnowledgeRepository(db), 400,
+        tracer=quiet(lf), model="m",
+    )
 
     assert [r["metadata"]["arm"] for r in lf.experiments] == list(DEFAULT_ARMS)
     assert not any("<candidate_profile>" in p[1].content for p in writer.prompts)
@@ -202,3 +217,57 @@ def test_the_console_reports_the_profile_table_and_refuses_the_guard_below_three
     out = capsys.readouterr().out
     assert "profile_only_mentions" in out and "notes_overlap_vs_C" in out
     assert "guard D: refused" in out and "guard E: refused" in out and "--repeat 3" in out
+
+
+# --- U5a: setups added for the notes-vs-no-notes check (seam S4) ---
+
+ADDED = {
+    "id": "added-qa-mid",
+    "setup": {"role": "qa", "level": "mid", "interview_type": "technical", "question_count": 2},
+    "job_description": "Own the test strategy for a mobile checkout flow: regression suites, flaky-test triage.",
+    "skills": ["regression", "flaky"],
+}
+
+
+@pytest.fixture
+def with_added_setup(monkeypatch, tmp_path):
+    """The real keywords file plus one generation-only setup, so the shipped data stays untouched."""
+    data = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
+    data["notes_setups"] = [ADDED]
+    path = tmp_path / "keywords.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(rag_module, "GENERATION_KEYWORDS_PATH", path)
+
+
+def test_added_setups_run_for_the_default_arms(db, corpus, lf, tmp_path, with_added_setup):  # AC18
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), FakeEmbedder(), DEFAULT_ARMS)
+
+    key = json.loads((tmp_path / "blind.key.json").read_text(encoding="utf-8"))
+    assert set(key) == {*SHARED_IDS, "added-qa-mid"}
+    assert "generation:added-qa-mid" in lf.experiments[0]["item_ids"]
+    stored = lf.datasets["interviews-eval/generation"]
+    assert stored["generation:added-qa-mid"]["metadata"]["skills"] == ["regression", "flaky"]
+
+
+@pytest.mark.parametrize("arms", [("C", "D", "E"), ("D", "E")])
+def test_added_setups_are_not_run_when_a_profile_arm_is_selected(db, corpus, lf, tmp_path, with_added_setup, arms):  # AC18
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), FakeEmbedder(), arms)
+
+    key = json.loads((tmp_path / "blind.key.json").read_text(encoding="utf-8"))
+    assert "added-qa-mid" not in key
+
+
+def test_the_shipped_keywords_file_has_no_added_setup_that_clashes_with_a_shared_case():
+    data = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
+
+    assert not {a["id"] for a in data.get("notes_setups", [])} & set(data["setups"])
+
+
+def test_the_notes_check_runs_at_least_ten_setups_covering_every_role():  # AC1
+    data = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
+    shared = [c for c in load_cases(EVAL_CASES_PATH) if c.id in data["setups"]]
+    added = TypeAdapter(list[ExtraSetup]).validate_python(data.get("notes_setups", []))
+    setups = [*shared, *added]
+
+    assert len(setups) >= 10
+    assert {JobRole(s.setup.role) for s in setups} == set(JobRole)

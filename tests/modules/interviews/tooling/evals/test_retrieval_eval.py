@@ -5,8 +5,8 @@ query is decided by the test. The fake Langfuse client records the run; nothing 
 """
 
 import re
+from argparse import Namespace
 from contextlib import nullcontext
-from types import SimpleNamespace
 
 import pytest
 from sqlalchemy.exc import OperationalError
@@ -26,6 +26,7 @@ from app.modules.interviews.repositories.interviews_knowledge_repository import 
 from app.modules.interviews.services.interviews_knowledge_service import ingest_corpus
 from app.modules.interviews.tooling.evals import interviews_rag_evals as rag_module
 from app.modules.interviews.tooling.evals.interviews_rag_evals import (
+    CaseKind,
     RetrievalCase,
     run_retrieval,
 )
@@ -60,7 +61,9 @@ def corpus(db):
 
 def labelled():
     """15 cases with the kinds the label rules require: most expect API design first; the last expects Testing."""
-    kinds = ["synonym"] * 3 + ["vague", "role_boundary"] + ["plain"] * 10
+    synonym: list[CaseKind] = ["synonym"] * 3
+    plain: list[CaseKind] = ["plain"] * 10
+    kinds: list[CaseKind] = [*synonym, "vague", "role_boundary", *plain]
     cases = [
         RetrievalCase(id=f"q{i}", kind=kind, role=JobRole.backend, level=Level.mid, query=f"query {i}", expected=[API])
         for i, kind in enumerate(kinds)
@@ -119,6 +122,7 @@ def test_the_run_carries_the_embedding_setup_and_the_notes_it_ran_on(db, corpus,
 def summary_numbers(out):
     vector = re.search(r"vector: recall@5=([\d.]+) MRR=([\d.]+)", out)
     flt = re.search(r"filter: recall@5=([\d.]+) MRR=([\d.]+)", out)
+    assert vector and flt
     return [float(vector[1]), float(vector[2]), float(flt[1]), float(flt[2])]
 
 
@@ -185,7 +189,10 @@ def test_notes_embedded_with_another_model_stop_before_any_call_or_run(db, corpu
 
 
 def test_an_unreachable_database_stops_with_how_to_start_it(lf, capsys):  # AC10, EC8
-    class Down:
+    class Down(KnowledgeRepository):
+        def __init__(self):
+            pass
+
         def active_chunks(self):
             raise OperationalError("SELECT 1", {}, Exception("connection refused"))
 
@@ -204,6 +211,64 @@ def test_a_case_set_that_breaks_the_label_rules_is_still_refused(db, corpus, lf,
     assert "label set:" in capsys.readouterr().out and lf.experiments == []
 
 
+# --- U5a: the shipped set is checked against the database's notes before any call ---
+
+
+def test_the_repository_gives_each_active_note_its_roles_and_levels(db, corpus):
+    pools = KnowledgeRepository(db).note_pools()
+
+    assert pools[API] == (["backend"], ["mid"])
+    assert set(pools) == {API, TESTS, "cache.md#Caching"}
+
+
+@pytest.fixture
+def shipped(monkeypatch, tmp_path):
+    """`_retrieval_cases` (the set used when no cases are passed) is the small labelled list; no gaps, no postings."""
+    monkeypatch.setattr(rag_module, "_retrieval_cases", labelled)
+    monkeypatch.setattr(rag_module, "load_postings", lambda path=None: [])
+    gaps = tmp_path / "gaps.json"
+    gaps.write_text("[]", encoding="utf-8")
+    monkeypatch.setattr(rag_module, "RETRIEVAL_GAPS_PATH", gaps)
+    return gaps
+
+
+def test_the_shipped_set_must_cover_the_notes_before_any_call(db, corpus, lf, capsys, shipped):  # AC11, EC9
+    calls = embedder(corpus)
+
+    assert run(db, corpus, quiet(lf), cases=None, embedder=calls) == 1
+
+    out = capsys.readouterr().out
+    assert "label set: no case for designer/mid" in out and "no hard negative for backend" in out
+    assert "0 postings; at least 8" in out
+    assert calls.calls == [] and lf.experiments == []
+
+
+def test_a_listed_gap_is_not_reported(db, corpus, lf, capsys, shipped):  # EC1
+    shipped.write_text('[{"role": "designer", "level": "mid", "reason": "no designer note"}]', encoding="utf-8")
+
+    run(db, corpus, quiet(lf), cases=None)
+
+    out = capsys.readouterr().out
+    assert "no case for designer/mid" not in out and "no case for designer/senior" in out
+
+
+def test_the_gaps_file_is_read_as_role_and_level_pairs(tmp_path):
+    path = tmp_path / "gaps.json"
+    path.write_text('[{"role": "qa", "level": "intern", "reason": "r"}]', encoding="utf-8")
+
+    assert rag_module.load_gaps(path) == {(JobRole.qa, Level.intern)}
+    assert isinstance(rag_module.load_gaps(), set)  # the shipped file parses
+
+
+def test_the_run_prints_the_per_kind_hard_negative_and_ineligible_lines(db, corpus, lf, capsys):  # AC7, AC12
+    run(db, corpus, quiet(lf))
+
+    out = capsys.readouterr().out
+    assert "synonym: vector recall@5=" in out and "plain: vector recall@5=" in out
+    assert "hard negatives: 0 (distractor outranked 0)" in out
+    assert "notes outside the case's pool: 0 cases" in out
+
+
 def test_run_rag_task_passes_the_note_and_ignores_repeat_for_retrieval(db, corpus, lf, monkeypatch):  # D1, AC21
     seen = {}
 
@@ -214,7 +279,7 @@ def test_run_rag_task_passes_the_note_and_ignores_repeat_for_retrieval(db, corpu
     monkeypatch.setattr(rag_module, "run_retrieval", fake_run_retrieval)
     monkeypatch.setattr(rag_module, "_session", lambda: nullcontext(db))
     monkeypatch.setattr("app.ai.embeddings.embeddings_factory.build_embedder", lambda _settings: embedder(corpus))
-    args = SimpleNamespace(task="retrieval", model=None, repeat=3, note="why", pause_seconds=0.0)
+    args = Namespace(task="retrieval", model=None, repeat=3, note="why", pause_seconds=0.0)
 
     assert rag_module.run_rag_task(args, None, quiet(lf)) == 0
 

@@ -9,6 +9,7 @@ import pytest
 
 from app.modules.interviews.constants.interviews_constants import JobRole, Level
 from app.modules.interviews.tooling.evals.interviews_rag_evals import (
+    CaseKind,
     RetrievalCase,
     RetrievalRow,
     _retrieval_cases,
@@ -17,7 +18,7 @@ from app.modules.interviews.tooling.evals.interviews_rag_evals import (
 )
 
 
-def case(case_id="p1", kind="profile", query="Python, PostgreSQL, Redis, Backend Engineer, refunds-service"):
+def case(case_id="p1", kind: CaseKind = "profile", query="Python, PostgreSQL, Redis, Backend Engineer, refunds-service"):
     return RetrievalCase(
         id=case_id, kind=kind, role=JobRole.backend, level=Level.mid, query=query, expected=["n.md#Note"]
     )
@@ -58,7 +59,9 @@ def test_job_description_averages_leave_the_profile_cases_out():
     assert scores["profile_vector_recall_at_5"] == 0.5 and scores["profile_vector_mrr"] == 0.25
 
 
-def test_without_profile_cases_the_run_scores_are_todays():
+def test_without_profile_cases_the_run_scores_start_as_todays():
     names = [name for name, _ in retrieval_run_scores([row(case("j1", kind="plain"), 1.0, 1.0)])]
 
-    assert names == ["vector_recall_at_5", "vector_mrr", "filter_recall_at_5", "filter_mrr", "errored_count"]
+    # U5a (AC12) appends per-kind and hard-negative scores after today's; today's keep their names and order.
+    assert names[:5] == ["vector_recall_at_5", "vector_mrr", "filter_recall_at_5", "filter_mrr", "errored_count"]
+    assert not any(name.startswith("profile_") for name in names)

@@ -8,6 +8,7 @@ A one-note corpus gives the backend setups reference notes; the other setups get
 import json
 from argparse import Namespace
 from contextlib import nullcontext
+from typing import cast
 
 import pytest
 
@@ -30,10 +31,14 @@ from app.modules.interviews.tooling.evals.interviews_rag_evals import (
 )
 from tests.fake_langfuse import FakeLangfuse
 from tests.fakes.fakes_clients import FakeEmbedder
+from tests.fakes.fakes_provider import FakeProvider
 from tests.fakes.fakes_provider_chat import ProviderChatModel
 from tests.note_parsing import parse_note
 
-SETUPS = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))["setups"]
+_KEYWORDS = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
+# The shared eval cases (also run by arms D and E) and, for arms A, B, C, the U5a setups added to them.
+SHARED_IDS = sorted(_KEYWORDS["setups"])
+SETUPS = _KEYWORDS["setups"] | {s["id"]: s["skills"] for s in _KEYWORDS.get("notes_setups", [])}
 SETUP_IDS = sorted(SETUPS)
 BACKEND = ("long-history-backend-senior", "strong-backend-mid")
 
@@ -73,7 +78,8 @@ def quiet(client):
 def run(db, tracer, sheet, provider=None, **overrides):
     args = Namespace(**({"repeat": 1, "pause_seconds": 0, "sheet": str(sheet), "seed": 8, "note": None} | overrides))
     return run_generation(
-        args, ProviderChatModel(provider or Writer()), FakeEmbedder(), KnowledgeRepository(db), 400, tracer=tracer, model="m"
+        args, ProviderChatModel(cast(FakeProvider, provider or Writer())), FakeEmbedder(), KnowledgeRepository(db), 400,
+        tracer=tracer, model="m",
     )
 
 
