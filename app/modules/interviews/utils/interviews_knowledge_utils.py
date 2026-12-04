@@ -35,6 +35,7 @@ from ..constants.interviews_constants import (
     KNOWLEDGE_HEADING_MAX_LENGTH,
     KNOWLEDGE_SECTION_MAX_LENGTH,
     MIN_NON_DRAFTED_SHARE,
+    InputCase,
     JobRole,
     Level,
     NoteSource,
@@ -186,6 +187,14 @@ def query_text(summary: str | None, job_description: str | None) -> str | None:
         if text is not None and text.strip():
             return text
     return None
+
+
+def input_case(query: str | None, profile_query: str | None) -> InputCase:
+    """The interview's input case from what retrieval gets: the job description query (`query_text`'s result) and the
+    profile query (None unless the interview opted in). The eval groups its setups with this too, so both agree."""
+    if query is None:
+        return InputCase.neither if profile_query is None else InputCase.resume
+    return InputCase.jd if profile_query is None else InputCase.jd_resume
 
 
 def pick_filter_notes[T](eligible: Sequence[T], session_id: uuid.UUID, k: int) -> list[T]:

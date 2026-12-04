@@ -9,6 +9,7 @@ import pytest
 
 from app.modules.interviews.constants.interviews_constants import (
     KNOWLEDGE_SECTION_MAX_LENGTH,
+    InputCase,
     JobRole,
     Level,
     NoteSource,
@@ -16,6 +17,7 @@ from app.modules.interviews.constants.interviews_constants import (
 from app.modules.interviews.utils.interviews_knowledge_utils import (
     CorpusError,
     cosine_similarity,
+    input_case,
     pick_filter_notes,
     query_text,
     source_share_problem,
@@ -206,3 +208,16 @@ def test_filter_pick_returns_everything_when_fewer_than_k():  # EC4/EC5 neighbou
 )
 def test_cosine_similarity(a, b, expected):
     assert math.isclose(cosine_similarity(a, b), expected, abs_tol=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("query", "profile_query", "expected"),
+    [
+        ("We use Django.", None, InputCase.jd),
+        ("We use Django.", "Python; Postgres", InputCase.jd_resume),
+        (None, "Python; Postgres", InputCase.resume),
+        (None, None, InputCase.neither),
+    ],
+)
+def test_input_case_names_what_the_interview_has(query, profile_query, expected):  # U5n AC7: the group an interview is in
+    assert input_case(query, profile_query) == expected

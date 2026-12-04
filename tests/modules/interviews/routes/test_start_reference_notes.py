@@ -9,7 +9,12 @@ from sqlalchemy import select
 
 from app.ai.llm.llm_contract import LLMServerError
 from app.main import app
-from app.modules.interviews.constants.interviews_constants import KNOWLEDGE_VECTOR_SIZE
+from app.modules.interviews.constants.interviews_constants import (
+    KNOWLEDGE_VECTOR_SIZE,
+    RETRIEVAL_TOP_K,
+    RETRIEVAL_TOP_K_BY_INPUT,
+    InputCase,
+)
 from app.modules.interviews.dependencies.interviews_shared_dependencies import (
     get_embedder,
 )
@@ -21,6 +26,9 @@ from app.modules.interviews.repositories.interviews_knowledge_repository import 
 )
 from app.modules.interviews.repositories.interviews_repository import (
     InterviewsRepository,
+)
+from app.modules.interviews.services import (
+    interviews_retrieval_service as retrieval_module,
 )
 from app.modules.interviews.services.interviews_knowledge_service import ingest_corpus
 from app.modules.interviews.utils.interviews_knowledge_utils import (
@@ -83,6 +91,28 @@ def session_of(response) -> uuid.UUID:
 
 def retrieval_lines(app_logs) -> list[str]:
     return [r.getMessage() for r in app_logs.records if r.getMessage().startswith("retrieval ")]
+
+
+@pytest.fixture(autouse=True)
+def notes_on_for_every_case(monkeypatch):
+    """These tests cover the notes path end to end. U5n ships notes off wherever a job description or a résumé is
+    given, so here every input case gets 6 notes (as before U5n); the shipped counts have their own test below."""
+    monkeypatch.setattr(retrieval_module, "RETRIEVAL_TOP_K_BY_INPUT", {case: RETRIEVAL_TOP_K for case in InputCase})
+
+
+def test_with_the_shipped_counts_a_start_with_a_job_description_gets_no_notes_and_calls_no_embedder(
+    db, make_user, start_interview, llm, corpus, embedder, monkeypatch, app_logs
+):  # U5n AC7
+    monkeypatch.setattr(retrieval_module, "RETRIEVAL_TOP_K_BY_INPUT", RETRIEVAL_TOP_K_BY_INPUT)
+
+    with_job = start_interview(make_user("a@example.com"), job_description=JOB)
+    without = start_interview(make_user("b@example.com"))
+
+    assert with_job.status_code == 201 and stored(db, with_job) == [] and embedder.calls == []
+    assert any("outcome=retrieval_skipped:notes_off" in line for line in retrieval_lines(app_logs))
+    assert len(stored(db, without)) == 3  # neither: the notes stay
+    with_job_write, without_write = llm.fake.calls
+    assert not has_notes(with_job_write) and has_notes(without_write)  # no <reference_notes> block with a JD
 
 
 def test_a_start_with_a_job_description_stores_ranked_vector_notes_and_returns_none(

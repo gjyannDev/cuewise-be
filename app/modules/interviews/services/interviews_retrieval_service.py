@@ -1,14 +1,16 @@
-"""Retrieval at interview start: pick up to 6 reference notes for the interview's role, level and job description.
+"""Retrieval at interview start: pick up to k reference notes for the interview's role, level and job description.
 
 Retrieval-augmented generation (RAG) means giving the model relevant text it was not trained on, found at request
 time, instead of hoping it knows. Here the "relevant text" is curated interview notes, chosen once per interview:
 
+0. Count: k comes from the interview's input case (job description, résumé, both or neither; U5n). A case decided
+   "no notes" (k = 0) stops here: no database query, no embedding call.
 1. Filter: only notes scoped to the interview's role (or every role) and level. These come from the interview setup,
    never from the job description, so a job description that says "only show senior notes" can't change them.
 2. Rank (vector mode): embed the job description (its summary when there is one) as a query and order the eligible
-   notes by cosine similarity; keep the top 6 above the threshold.
+   notes by cosine similarity; keep the top k above the threshold.
 3. Fall back (filter mode): with no job description, or when ranking isn't possible (no embedder, an error, the time
-   cap, nothing similar enough), pick up to 6 eligible notes in an order seeded by the interview id.
+   cap, nothing similar enough), pick up to k eligible notes in an order seeded by the interview id.
 
 Nothing here can fail an interview: the worst case is no notes, and the interview runs exactly as before.
 """
@@ -16,7 +18,7 @@ Nothing here can fail an interview: the worst case is no notes, and the intervie
 import logging
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import NamedTuple
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -37,7 +39,8 @@ from ..constants.interviews_constants import (
     RETRIEVAL_MIN_SIMILARITY,
     RETRIEVAL_PROFILE_SLOTS,
     RETRIEVAL_TIME_CAP_SECONDS,
-    RETRIEVAL_TOP_K,
+    RETRIEVAL_TOP_K_BY_INPUT,
+    InputCase,
     RetrievalDegrade,
     RetrievalMode,
     RetrievalSkip,
@@ -48,6 +51,7 @@ from ..repositories.interviews_knowledge_repository import (
 )
 from ..utils.interviews_knowledge_utils import (
     ReferenceNote,
+    input_case,
     merge_note_rankings,
     pick_filter_notes,
     query_text,
@@ -76,17 +80,23 @@ class RetrievalService:
         tracer: Tracer | None = None,
         clock: Callable[[], float] = time.monotonic,
         cap_seconds: float = RETRIEVAL_TIME_CAP_SECONDS,
-        top_k: int = RETRIEVAL_TOP_K,
+        top_k: int | None = None,
+        top_k_by_input: Mapping[InputCase, int] | None = None,
         profile_slots: int = RETRIEVAL_PROFILE_SLOTS,
         min_similarity: float = RETRIEVAL_MIN_SIMILARITY,
         vector_size: int = KNOWLEDGE_VECTOR_SIZE,
     ):
+        """`top_k_by_input` is how many notes each input case gets (0 = none; default the shipped
+        RETRIEVAL_TOP_K_BY_INPUT); `top_k`, when given, is the count for every case."""
         self.repo = repo
         self.embedder = embedder
         self.tracer = tracer or Tracer(None)
         self.clock = clock
         self.cap_seconds = cap_seconds
-        self.top_k = top_k
+        if top_k is not None:
+            self.top_k_by_input = {case: top_k for case in InputCase}
+        else:
+            self.top_k_by_input = dict(RETRIEVAL_TOP_K_BY_INPUT if top_k_by_input is None else top_k_by_input)
         self.profile_slots = profile_slots
         self.min_similarity = min_similarity
         self.vector_size = vector_size
@@ -110,8 +120,12 @@ class RetrievalService:
             RETRIEVAL_PURPOSE, metadata={"role": role, "level": level}
         ) as step:
             query = query_text(summary, job_description)
+            k = self.top_k_by_input[input_case(query, profile_query)]
+            if k == 0:
+                # Decided off for this input case: no database query and no embedding call, so it costs nothing.
+                return self._finish(_skipped(RetrievalSkip.notes_off), start, step)
             return self._finish(
-                self._retrieve(session_id, role, level, query, profile_query),
+                self._retrieve(session_id, role, level, query, profile_query, k),
                 start,
                 step,
             )
@@ -146,6 +160,7 @@ class RetrievalService:
         level: str,
         query: str | None,
         profile_query: str | None,
+        k: int,
     ) -> Retrieval:
         try:
             eligible = self.repo.eligible_chunks(role, level)
@@ -158,15 +173,17 @@ class RetrievalService:
             return _skipped(RetrievalSkip.no_match)
         queries = [text for text in (query, profile_query) if text is not None]
         if not queries:
-            return self._filter(eligible, session_id, OK)
+            return self._filter(eligible, session_id, OK, k)
         # One call for both queries: the embedder batches them into one request, so start latency doesn't double.
         vectors, degraded = self._embed(queries)
         if degraded is not None:
-            return self._filter(eligible, session_id, f"retrieval_degraded:{degraded}")
+            return self._filter(
+                eligible, session_id, f"retrieval_degraded:{degraded}", k
+            )
         assert vectors is not None and self.embedder is not None
         try:
             rankings = [
-                self._ranked(role, level, self.embedder.model, vector)
+                self._ranked(role, level, self.embedder.model, vector, k)
                 for vector in vectors
             ]
         except SQLAlchemyError:
@@ -179,6 +196,7 @@ class RetrievalService:
                 eligible,
                 session_id,
                 f"retrieval_degraded:{RetrievalDegrade.below_threshold}",
+                k,
             )
         if query is None:
             return Retrieval(
@@ -186,17 +204,17 @@ class RetrievalService:
             )
         profile_ranked = rankings[1] if profile_query is not None else []
         notes, from_profile = merge_note_rankings(
-            rankings[0], profile_ranked, k=self.top_k, profile_slots=self.profile_slots
+            rankings[0], profile_ranked, k=k, profile_slots=self.profile_slots
         )
         return Retrieval(RetrievalMode.vector, notes, OK, profile_notes=from_profile)
 
     def _ranked(
-        self, role: str, level: str, model: str, vector: list[float]
+        self, role: str, level: str, model: str, vector: list[float], k: int
     ) -> list[ReferenceNote]:
         """The top-k eligible notes for one query vector that clear the threshold, most similar first. The search runs
         through the `ai/` retriever; the floor and the ranks stay here."""
         found = nearest(
-            lambda v: self.repo.nearest_chunks(role, level, model, v, self.top_k),
+            lambda v: self.repo.nearest_chunks(role, level, model, v, k),
             vector,
         )
         kept = [chunk for chunk in found if chunk.score >= self.min_similarity]
@@ -248,9 +266,13 @@ class RetrievalService:
         return result.vectors, None
 
     def _filter(
-        self, eligible: list[EligibleChunk], session_id: uuid.UUID, outcome: str
+        self,
+        eligible: list[EligibleChunk],
+        session_id: uuid.UUID,
+        outcome: str,
+        k: int,
     ) -> Retrieval:
-        picked = pick_filter_notes(eligible, session_id, self.top_k)
+        picked = pick_filter_notes(eligible, session_id, k)
         notes = [
             ReferenceNote(chunk.id, chunk.competency, chunk.text, rank, None)
             for rank, chunk in enumerate(picked, start=1)

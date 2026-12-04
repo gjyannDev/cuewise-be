@@ -675,6 +675,18 @@ class RetrievalSkip(StrEnum):
 
     no_match = "no_match"
     db_error = "db_error"
+    # The interview's input case gets 0 notes by an eval decision (U5n): no database query, no embedding call.
+    notes_off = "notes_off"
+
+
+class InputCase(StrEnum):
+    """What an interview gives retrieval to rank with (U5n): a job description, a résumé (the stored profile with
+    `use_profile` on), both, or neither. Each case gets its own notes count, set from an eval decision."""
+
+    jd = "jd"
+    jd_resume = "jd_resume"
+    resume = "resume"
+    neither = "neither"
 
 
 class NoteSource(StrEnum):
@@ -687,6 +699,16 @@ class NoteSource(StrEnum):
 
 
 RETRIEVAL_TOP_K = 6
+# How many notes each input case gets (U5n): 0 = no notes (retrieval_skipped:notes_off), fewer = a smaller top count.
+# Set only from an eval decision per case, never per environment. U5n's blind ranking (2026-12-03,
+# docs/features/u5n-notes-help/learnings.md): with a job description or a résumé the notes pulled the questions off
+# them, so those cases get none; with neither, the notes helped and stay.
+RETRIEVAL_TOP_K_BY_INPUT: dict[InputCase, int] = {
+    InputCase.jd: 0,
+    InputCase.jd_resume: 0,
+    InputCase.resume: 0,
+    InputCase.neither: RETRIEVAL_TOP_K,
+}
 # Of those, at most this many may come from the candidate profile's query (resume-aware-interview): the job description
 # keeps the topic, the profile only adds notes it didn't pick. 0 turns the profile half of the query off (code kept),
 # the switch the eval's decision rule uses if the query change breaks the skill_coverage guard.

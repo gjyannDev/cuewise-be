@@ -19,6 +19,9 @@ from app.modules.interviews.constants.interviews_constants import (
     KNOWLEDGE_DIR,
     KNOWLEDGE_VECTOR_SIZE,
     RETRIEVAL_TIME_CAP_SECONDS,
+    RETRIEVAL_TOP_K,
+    RETRIEVAL_TOP_K_BY_INPUT,
+    InputCase,
     RetrievalMode,
 )
 from app.modules.interviews.repositories.interviews_knowledge_repository import (
@@ -93,6 +96,10 @@ def service(db, embedder=None, **kwargs) -> RetrievalService:
     # The shipped threshold is tuned on real embeddings (scores ~0.55-0.72); these fake directions spread over 0-1, so
     # each test states its own threshold and none depends on the tuned value.
     kwargs.setdefault("min_similarity", 0.0)
+    # The retrieval steps run for any input case with notes on. U5n ships notes off wherever a job description or a
+    # résumé is given, so these tests turn them on for every case (6, as before U5n) unless a test sets its own counts.
+    if "top_k_by_input" not in kwargs:
+        kwargs.setdefault("top_k", RETRIEVAL_TOP_K)
     return RetrievalService(KnowledgeRepository(db), embedder, **kwargs)
 
 
@@ -285,3 +292,86 @@ def test_a_new_role_gets_its_own_notes_and_never_another_new_roles(db, role, lev
     assert not any(roles & (set(NEW_ROLES) - {role}) for roles in picked)
     eligible_own = [c for c in shipped if role in c.roles and level in c.levels]
     assert eligible_own, f"no {role} note covers {level}"
+
+
+# --- the notes count per input case (U5n Step 1; AC7, EC9, EC15) ---
+
+PROFILE = "Python; REST APIs; Postgres"
+CASES = [
+    (QUERY, None, InputCase.jd),
+    (QUERY, PROFILE, InputCase.jd_resume),
+    (None, PROFILE, InputCase.resume),
+    (None, None, InputCase.neither),
+]
+
+
+def counts(**overrides: int) -> dict[InputCase, int]:
+    return {case: 6 for case in InputCase} | {InputCase(name): count for name, count in overrides.items()}
+
+
+@pytest.mark.parametrize(("job_description", "profile_query", "case"), CASES)
+def test_a_case_with_no_notes_skips_before_the_database_and_the_embedder(
+    db, corpus, monkeypatch, app_logs, job_description, profile_query, case
+):
+    def broken(*args, **kwargs):
+        raise OperationalError("SELECT", {}, Exception("must not be queried"))
+
+    monkeypatch.setattr(KnowledgeRepository, "eligible_chunks", broken)
+    embedder = FakeEmbedder(corpus)
+    steps = Steps()
+    svc = service(db, embedder, tracer=steps, top_k_by_input=counts(**{case: 0}))
+
+    result = svc.retrieve(SESSION, "backend", "mid", summary=None, job_description=job_description, profile_query=profile_query)
+
+    assert (result.mode, result.notes, result.outcome) == (None, [], "retrieval_skipped:notes_off")
+    assert embedder.calls == []
+    [line] = [r for r in app_logs.records if r.getMessage().startswith("retrieval ")]
+    assert line.levelno == logging.INFO and "outcome=retrieval_skipped:notes_off" in line.getMessage()
+    [(_, _, output)] = steps.recorded
+    assert output["outcome"] == "retrieval_skipped:notes_off" and output["count"] == 0
+
+
+@pytest.mark.parametrize(
+    ("job_description", "profile_query", "case", "mode", "expected", "from_profile"),
+    [
+        (QUERY, None, InputCase.jd, RetrievalMode.vector, ["API design", "Communication", "Caching"], 0),
+        # The quota with 3: 1 job-description note, then the 2 profile slots.
+        (QUERY, PROFILE, InputCase.jd_resume, RetrievalMode.vector, ["API design", "Testing", "Caching"], 2),
+        (None, PROFILE, InputCase.resume, RetrievalMode.vector, ["Testing", "Caching", "Communication"], 3),
+        (None, None, InputCase.neither, RetrievalMode.filter, None, 0),
+    ],
+)
+def test_a_smaller_count_for_a_case_is_used_in_every_mode(
+    db, corpus, job_description, profile_query, case, mode, expected, from_profile
+):
+    corpus[PROFILE] = vec(0, 0.6, 0.8)  # nearest: Testing, then Caching, then Communication
+    svc = service(db, FakeEmbedder(corpus), top_k_by_input=counts(**{case: 3}))
+
+    result = svc.retrieve(SESSION, "backend", "mid", summary=None, job_description=job_description, profile_query=profile_query)
+
+    assert result.mode == mode and result.outcome == "ok" and len(result.notes) == 3
+    assert result.profile_notes == from_profile
+    if expected is not None:
+        assert competencies(result) == expected
+
+
+@pytest.mark.parametrize(("job_description", "profile_query", "case"), CASES)
+def test_the_other_cases_keep_their_own_count(db, corpus, job_description, profile_query, case):
+    corpus[PROFILE] = vec(0, 0.6, 0.8)
+    others_off = counts(**{other: 0 for other in InputCase if other != case})
+    svc = service(db, FakeEmbedder(corpus), top_k_by_input=others_off)
+
+    result = svc.retrieve(SESSION, "backend", "mid", summary=None, job_description=job_description, profile_query=profile_query)
+
+    assert result.outcome == "ok" and len(result.notes) == 4  # every eligible note, as with 6 today
+
+
+def test_the_shipped_counts_turn_the_notes_off_wherever_the_interview_has_a_job_description_or_a_resume():
+    # U5n Step 10, from the maintainer's blind ranking (docs/features/u5n-notes-help/learnings.md): with a job
+    # description or a résumé the notes pulled questions off them; with neither they helped.
+    assert RETRIEVAL_TOP_K_BY_INPUT == {
+        InputCase.jd: 0,
+        InputCase.jd_resume: 0,
+        InputCase.resume: 0,
+        InputCase.neither: 6,
+    }
