@@ -86,6 +86,25 @@ Filled from Langfuse on 2026-12-03 (runs of 2026-12-03). Model `gemini-3.5-flash
 setups). Two repeats agree closely here, but earlier runs of the same code spread 0.18–0.28 on skill coverage, so keep
 the wider margins. The retrieval row replaces the 26-case row for every later retrieval comparison (U5b, U5c).
 
+## U5n baselines (19 setups grouped by input case; A vs P)
+
+Filled from Langfuse on 2026-12-03 (runs of 2026-12-03, note "U5n fresh sheet", seed 2612). Model
+`gemini-3.5-flash-lite`, branch `feat/knowledge-base-improvement` (working tree not clean), stream route. The 19 setups
+are 8 with a job description, 3 with a JD and a résumé, 3 with a résumé only and 5 with neither. In every group, arm A
+gets the résumé when the setup has one. Details: `docs/features/u5n-notes-help/learnings.md`. These rows are the
+baseline for the U5n change runs (J, F, N).
+
+| Eval | Prompt | Langfuse run (prefix) | Items | Score (r1 / r2) | Noise margin | Notes |
+|---|---|---|---|---|---|---|
+| generation arm A (no notes) | interviewer_v5 / v8 (with a résumé) | `generation/interviewer_v5/gemini-3.5-flash-lite/20261203-172124` (`r1`, `r2`, `arm-A`) | 19 | skill coverage 0.662 / 0.634 | 0.028 | distinct competencies 3.11 / 3.32; valid 0.953 / 0.968; ~1,070 prompt tokens; errored items 2 / 1 (provider errors); no retrieval |
+| generation arm P (production notes) | interviewer_v7 / v8 | `generation/interviewer_v7/gemini-3.5-flash-lite/20261203-172124` (`r1`, `r2`, `arm-P`) | 19 | skill coverage 0.454 / 0.513 | 0.059 | distinct competencies 3.74 / 3.68; valid 0.958 / 0.968; ~1,610 prompt tokens; retrieval start ~345 / 355 ms; errored items 0 / 1 |
+| blind ranking A vs P | (maintainer ranked) | same runs, repeat 1; `human_rank` scores | 17 of 19 ranked | A first in 10, P first in 7 | n/a | `long-history-backend-senior` and its `+resume` variant left the sheet: arm A hit a provider error on both in repeat 1. Per group: JD A 5–2, JD + résumé 1–1, résumé only A 2–1, neither P 3–2 |
+
+**Reading these rows:** the skill coverage margins here (0.03–0.06) are much smaller than the 0.18–0.28 earlier
+generation runs showed, so judge the change runs on the wider U3b1 margins. Skill coverage counts how many of a setup's
+keywords the questions name, which favours no notes by design (the notes pull topics away from the keywords). The
+blind ranking, not skill coverage, decides.
+
 ## Prompts with no eval baseline (gaps)
 
 U3 can't prove these unchanged until they have one:

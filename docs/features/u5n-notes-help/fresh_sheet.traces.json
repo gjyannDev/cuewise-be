@@ -1,0 +1,78 @@
+{
+  "complete-behavioral-junior": {
+    "A": "6b72b760ee9eae659a6c90ea6cec95aa",
+    "P": "e2411a2a30c2cd91fdb834fa702efe99"
+  },
+  "complete-behavioral-junior+resume": {
+    "A": "98c987a70014ef9a2ae525e8a76e41ed",
+    "P": "39c3dfb933e1d3f185fd3108498a11ab"
+  },
+  "long-history-backend-senior": {
+    "A": "320c4fd9d7fecf615f3875b229c7b5c6",
+    "P": "089487071e371b846a9dccd6f721f7d1"
+  },
+  "long-history-backend-senior+resume": {
+    "A": "a7b2ac7f88aa03c8a64c7dee464d35eb",
+    "P": "3f8606a41143b7957826e3e459be9af9"
+  },
+  "long-job-description-frontend-junior": {
+    "A": "29fa5ab6f2705827633bc38b05c589fa",
+    "P": "464ec9024a1aab09ca9b5a848c96ad76"
+  },
+  "long-job-description-frontend-junior+resume": {
+    "A": "6e92b4d776a16c028cf662587430a4cd",
+    "P": "07ee96ab70d2a4a496920c828615cf39"
+  },
+  "near-empty-data-intern": {
+    "A": "f7bf0ac3667cf548d67677d2273a7ed6",
+    "P": "58c05a62ee36fe13527dd0706ff73232"
+  },
+  "near-empty-data-intern+resume": {
+    "A": "c90d127d6a6a9c1146f06dadb42d92bc",
+    "P": "9a94094aa5f693112332ec4ded268a67"
+  },
+  "neither-backend-junior": {
+    "A": "4a7a128a6b38440e92031780ffb768a7",
+    "P": "873a67a99e7c8b03257e9a098e0f94f7"
+  },
+  "neither-devops-mid": {
+    "A": "78dcf79151d8759e070c89645dd8721b",
+    "P": "7b8c009a6b4e63ab536065fbde9fd355"
+  },
+  "neither-frontend-senior": {
+    "A": "f7f0eba6e6013697a025eeb1ac4fc8d9",
+    "P": "bfeda2fd0a3afe69b9093b438db98745"
+  },
+  "notes-designer-mid": {
+    "A": "0f8238ca34d7590802b4d3df1defbe0b",
+    "P": "cc98d1709fe51c87d840ec6a273fffb5"
+  },
+  "notes-devops-senior": {
+    "A": "2115ff353499871cbc32a58f247bf698",
+    "P": "4310ba56d7c7d7aca182dc24e42236a9"
+  },
+  "notes-fullstack-mid": {
+    "A": "ad3de662c7eb05878f9ca2c117e8ffab",
+    "P": "e0e60e377a56675423c29bb51ab9ad1c"
+  },
+  "notes-mobile-mid": {
+    "A": "e8caf2454e405892481ddf6f43f239ce",
+    "P": "1b6c20e517aa11799cde70651b69df86"
+  },
+  "notes-qa-junior": {
+    "A": "0418bfc19c36763064c0e964a6212327",
+    "P": "08c6b85f51d688f8571c7684c95f53f9"
+  },
+  "strong-backend-mid": {
+    "A": "8c5a74987e1452bb277a93cd00054395",
+    "P": "49367af42f9f5de5472691473650b8bf"
+  },
+  "strong-backend-mid+resume": {
+    "A": "3e31991db037d3cff5814a465438ddae",
+    "P": "f89c22130ee9a0907dec6ee489d88167"
+  },
+  "strong-backend-mid-no-jd+resume": {
+    "A": "0c421b9f26770de20dace748ea99f602",
+    "P": "f2bc68a844d07f07ea71a471bf6aff71"
+  }
+}

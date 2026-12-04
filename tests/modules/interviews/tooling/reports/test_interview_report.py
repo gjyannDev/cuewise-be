@@ -730,3 +730,14 @@ def test_an_interview_without_a_retrieval_line_shows_no_notes_fact(app_logs):  #
     emit_start()
 
     assert "reference_notes" not in dict(analysis(app_logs, [question(1)]).facts)
+
+
+def test_an_input_case_decided_without_notes_shows_its_skip_reason(app_logs):  # U5n AC8, EC9
+    bind_log_context(request_id="req-start")
+    bind_log_context(session=str(S))
+    log_retrieval(logging.INFO, mode=None, scores=[], outcome="retrieval_skipped:notes_off", latency_ms=0)
+    emit_start()
+
+    facts = dict(analysis(app_logs, [question(1)]).facts)
+
+    assert facts["reference_notes"] == "-, 0 notes, scores -, retrieval_skipped:notes_off, 0 ms"

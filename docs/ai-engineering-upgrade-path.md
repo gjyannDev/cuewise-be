@@ -305,6 +305,27 @@ Done when (U5n):
 - every change tried has its result in the slice's learnings, and "none kept" is a valid end: then the decision is written down (turn the notes off for setups with a job description, or keep them for the cases where they won)
 - a kept change gets a new generation baseline row in `docs/evals/baselines.md`
 
+**U5n result (2026-12-04, `docs/features/u5n-notes-help/learnings.md`).** The maintainer ranked a fresh blind sheet of
+19 setups grouped by input case (A, no notes, vs P, notes on). With a job description A won 5–2, and with a résumé only
+A won 2–1, while with neither P won 3–2 (JD + résumé tied 1–1). The maintainer decided: **notes off whenever the
+interview has a job description and/or a résumé, on (6) with neither**, because those inputs are there to focus the
+interview and the notes pulled it away. Shipped as `RETRIEVAL_TOP_K_BY_INPUT` (jd 0, jd_resume 0, resume 0, neither 6);
+those interviews skip retrieval entirely (`retrieval_skipped:notes_off`). The change runs (JD-leads prompts, 3 notes,
+no notes with a JD) were skipped, since none could change the decision. New generation baseline rows: the U5n rows in
+`docs/evals/baselines.md`. What this means for U5c: production notes now come only from filter mode (neither has no
+query), so the filter-mode item below matters most, and vector-mode changes only pay off if notes return.
+
+**Proposed next notes slice (after U5n): the notes judge answers, not questions.** Each note is a rubric (what to
+probe, strong and weak answers, a follow-up), and neither the follow-up decision nor the feedback scoring uses notes
+today. Two parts, each measured on its own:
+- a topic order per input case for the interviewer prompt (e.g. JD + résumé: skills both name, then JD gaps, then
+  standout résumé experience), judged by a blind ranking;
+- one note per question (the chosen topic's competency and level) given to the follow-up decision and the feedback
+  scoring, judged by `--task decide` and `--task feedback` with and without notes.
+
+Stop rule: if the notes don't help judge answers either, keep them only for interviews with neither input, or remove
+the knowledge base. The full per-case table is in U5n's learnings, section 9.
+
 **U5c: Eval-gated changes** (step 8; needs U5a, U5b and U5n)
 8. **Small changes, one per eval run.** Compare each against the U5a baseline (or U5n's, if U5n kept a change), keep one only if the numbers say so, and write down the result either way. A change that alters which notes reach the prompt is also judged by a blind ranking, not only by recall. Ending with none kept is a valid result:
    - filter mode takes one chunk per note file first (round-robin), then fills the rest, instead of a plain seeded shuffle (interviews without a job description get recall@5 of 0.506 today)
@@ -431,7 +452,7 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
 - [ ] U5: Improve the current RAG (targeted; scope changed 2026-12-02)
   - [x] U5a: Measure (notes vs no notes, eval gaps, real query path, new baseline row) - implemented 2026-12-03, notes verdict "not shown" (follow-up U5n before U5c), new retrieval baseline in `docs/evals/baselines.md`, review pending
   - [ ] U5b: See and keep honest (note guide, ingest warnings, report shares, test log fix)
-  - [ ] U5n: Make the notes help (prompt use of the notes, judged by a blind ranking; added 2026-12-03)
+  - [x] U5n: Make the notes help (prompt use of the notes, judged by a blind ranking; added 2026-12-03) - implemented 2026-12-04: the maintainer's blind ranking decided notes off with a job description and/or a résumé, on with neither (`RETRIEVAL_TOP_K_BY_INPUT`); change runs skipped; U5n baseline rows in `docs/evals/baselines.md`; next proposed: notes judge answers (follow-ups, feedback); review pending
   - [ ] U5c: Eval-gated changes (each kept only if the numbers say so)
 - [ ] U6: Langfuse evaluators (LLM-as-judge, online evals, regression gate)
 - [ ] U7: LangGraph turn graph + tool use
