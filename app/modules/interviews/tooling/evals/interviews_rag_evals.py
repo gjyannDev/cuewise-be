@@ -23,6 +23,9 @@ seeded random order, the key in a separate file, for you to rank. With Langfuse 
 one trace (environment "eval", tagged `arm:A|B|C`, one session per run) holding the retrieval step, each question's
 full prompt and reply, and its keyword scores. Rank the sheet before opening those traces: they name the arm.
 
+U5n: `--arms A,P` (or A with J, F, N) runs the 19 setups grouped by input case (with a job description, both, résumé
+only, neither) and writes a fourth file, `<sheet>.groups.json`, so ranking prints a verdict per input case.
+
 **Ranking** reads that sheet back once filled in and reports how often each arm ranked first: the main quality signal,
 because the rule metrics are gameable.
 
@@ -31,12 +34,14 @@ These cost real calls (embeddings and LLM) and need the pgvector database with t
 """
 
 import argparse
+import functools
 import itertools
 import json
 import random
 import re
 import time
 import uuid
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from statistics import mean
@@ -60,11 +65,13 @@ from app.ai.evals.evals_runs import (
 )
 from app.ai.llm.llm_chat import ChatModel, complete_chat
 from app.ai.llm.llm_contract import LLMError
+from app.ai.prompts.prompts_context import ContextManager
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.tracing.tracing_tracer import ExperimentRun, Tracer
 from app.modules.interviews.ai.context.interviews_context import (
     CONTEXT_MANAGER,
     InterviewerInputs,
+    build_context_manager,
 )
 from app.modules.interviews.ai.reply.interviews_reply import (
     InvalidReplyError,
@@ -79,6 +86,8 @@ from app.modules.interviews.constants.interviews_constants import (
     MODULE_DIR,
     RETRIEVAL_MIN_SIMILARITY,
     RETRIEVAL_PROFILE_SLOTS,
+    RETRIEVAL_TOP_K,
+    InputCase,
     InterviewType,
     JobRole,
     Level,
@@ -100,9 +109,14 @@ from app.modules.interviews.tooling.evals.interviews_profile_eval_metrics import
 )
 from app.modules.interviews.utils.interviews_knowledge_utils import (
     ReferenceNote,
+    input_case,
     pick_filter_notes,
+    query_text,
 )
-from app.modules.interviews.utils.interviews_profile_utils import profile_query_text
+from app.modules.interviews.utils.interviews_profile_utils import (
+    profile_items,
+    profile_query_text,
+)
 from app.modules.interviews.utils.interviews_utils import QuestionTurn
 from app.modules.profile.schemas.profile_schema import CandidateProfile
 
@@ -118,9 +132,25 @@ RAG_TASKS = ("retrieval", "generation", "ranking")
 # A no notes (v5), B filter notes (v7), C vector notes (v7): the 8a arms. D: v8 with the setup's synthetic profile and
 # the same job-description notes as C (the prompt change only). E: v8, profile, and quota-merged notes (prompt and
 # query). 8d runs `--arms C,D,E`; without --arms the run is today's A, B, C.
-ALL_ARMS = ("A", "B", "C", "D", "E")
+# U5n adds P (notes on: 6 for every case, the app before U5n shipped), J (P's notes, "JD leads" prompts), F (3 notes) and
+# N (P with no notes when a job description is given). They run on the grouped setups (load_grouped_setups), only with A, whose
+# meaning there is "no notes, the résumé when the setup has one".
+ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N")
 DEFAULT_ARMS = ("A", "B", "C")
 PROFILE_ARMS = frozenset({"D", "E"})
+U5N_ARMS = frozenset({"P", "J", "F", "N"})
+# The arms whose retrieval gets the résumé's query, as the app does for an interview that opted in.
+PROFILE_QUERY_ARMS = frozenset({"E"}) | U5N_ARMS
+# Arm J pins these on the stream route: the notes variant, then the profile variant (U5n Step 5).
+JD_LEADS_PROMPTS = ("interviewer_v9", "interviewer_v10")
+# The notes count per input case of the notes arms. NOTES_ON is 6 for every case, the app before U5n shipped notes off
+# with a job description or a résumé: B-E, P and J keep measuring "notes on", so a re-run reproduces the fresh sheet.
+# F and N change it; each is what would ship if kept, so a kept arm becomes a constant change.
+NOTES_ON: dict[InputCase, int] = {case: RETRIEVAL_TOP_K for case in InputCase}
+U5N_COUNTS: dict[str, dict[InputCase, int]] = {
+    "F": {case: 3 for case in InputCase},
+    "N": NOTES_ON | {InputCase.jd: 0, InputCase.jd_resume: 0},
+}
 # What each arm sends, from the stream route (the generation eval runs the streamed turn).
 _REGISTRY = prompt_registry()
 _ARM_VARIANTS = {"A": "plain", "B": "notes", "C": "notes", "D": "profile", "E": "profile"}
@@ -129,6 +159,24 @@ ARM_PROMPTS = {arm: _REGISTRY.route("interviews/interviewer_stream", variant) fo
 BLOCKING_ARM_PROMPTS = {
     arm: _REGISTRY.route("interviews/interviewer_turn", variant) for arm, variant in _ARM_VARIANTS.items()
 }
+
+
+def u5n_arm_prompts(arm: str) -> dict[str, str]:
+    """What a U5n arm sends on the stream route, chosen per write as the app does: the plain version without notes or a
+    résumé, the notes version with notes only, the profile version with a résumé (notes or not). `interviewer` is the
+    version the arm's run is named after."""
+    stream = "interviews/interviewer_stream"
+    plain = _REGISTRY.route(stream, "plain")
+    notes, profile = (
+        JD_LEADS_PROMPTS
+        if arm == "J"
+        else (_REGISTRY.route(stream, "notes"), _REGISTRY.route(stream, "profile"))
+    )
+    return {
+        "interviewer": plain if arm == "A" else notes,
+        "interviewer_plain": plain,
+        "interviewer_profile": profile,
+    }
 # Neutral sheet labels, one per arm in the run, in a seeded random order per setup.
 LABELS = ("X", "Y", "Z", "V", "W")
 _COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five"}
@@ -274,6 +322,137 @@ def ranking_verdict(report: RankingReport) -> Verdict:
     if report.first["C"] > report.first["A"]:
         return Verdict("shown", f"shown: {counts}")
     return Verdict("not shown", f"not shown: {counts}")
+
+
+# U5n: the fewest ranked setups each input case needs for its own verdict (EC7, EC14).
+MIN_GROUP_RANKED = {
+    InputCase.jd: 6,
+    InputCase.jd_resume: 2,
+    InputCase.resume: 3,
+    InputCase.neither: 3,
+}
+
+
+class GroupVariety(NamedTuple):
+    """A group's topic variety: per arm, the mean over its setups of the distinct competencies the main questions hit
+    across all repeats; and A's noise margin, the mean spread between A's repeats (None with a single repeat)."""
+
+    mean: dict[str, float]
+    margin: float | None
+
+
+class GroupVerdict(NamedTuple):
+    outcome: Literal[
+        "shown",
+        "not shown",
+        "notes stay",
+        "notes off",
+        "check passes",
+        "check fails",
+        "no verdict",
+    ]
+    message: str
+
+
+def variety_summary(
+    groups: Mapping[str, str],
+    competencies: Mapping[str, Mapping[str, Sequence[Sequence[str]]]],
+) -> dict[str, GroupVariety]:
+    """`groups`: setup -> input case; `competencies`: arm -> setup -> each repeat's competencies (the sidecar).
+    Topic variety rewards an arm whose questions reach more competencies; A's margin is how much A alone moves between
+    repeats, so a difference smaller than it is noise, not a real gain."""
+    members: dict[str, list[str]] = {}
+    for setup, group in groups.items():
+        members.setdefault(group, []).append(setup)
+    summary: dict[str, GroupVariety] = {}
+    for group, setups in members.items():
+        means = {
+            arm: mean(len(set().union(*map(set, per_setup[s]))) for s in present)
+            for arm, per_setup in competencies.items()
+            if (present := [s for s in setups if s in per_setup])
+        }
+        a_runs = [competencies.get("A", {}).get(s, []) for s in setups]
+        margin = (
+            mean(max(map(len, runs)) - min(map(len, runs)) for runs in a_runs)
+            if all(len(runs) >= 2 for runs in a_runs)
+            else None
+        )
+        summary[group] = GroupVariety(means, margin)
+    return summary
+
+
+def group_verdicts(
+    firsts: Mapping[str, str],
+    groups: Mapping[str, str],
+    variety: Mapping[str, GroupVariety],
+    *,
+    arm: str,
+) -> dict[str, GroupVerdict]:
+    """One verdict per input case for a sheet of A against one notes arm; `firsts` maps each ranked setup to the arm
+    ranked first. With a job description the notes arm must be first in strictly more setups (a tie is not shown).
+    Résumé only and neither keep the notes unless A is first in strictly more setups and the notes don't beat A's
+    variety by more than A's margin. Job description + résumé only checks that the with-JD decision's arm is first
+    there at least as often as the other; otherwise those interviews keep today's 4 + 2 notes."""
+    verdicts = {case.value: _group_verdict(case, firsts, groups, variety, arm) for case in InputCase if case != InputCase.jd_resume}
+    verdicts[InputCase.jd_resume.value] = _check_verdict(firsts, groups, arm, verdicts[InputCase.jd.value])
+    return {case.value: verdicts[case.value] for case in InputCase}
+
+
+def _tally(firsts: Mapping[str, str], groups: Mapping[str, str], group: str, arm: str) -> tuple[int, int, int, str]:
+    ranked = [first for setup, first in firsts.items() if groups.get(setup) == group]
+    notes, a = ranked.count(arm), ranked.count("A")
+    return len(ranked), notes, a, f"{arm} first in {notes}, A first in {a}, of {len(ranked)} ranked setups"
+
+
+def _too_few(group: InputCase, ranked: int) -> GroupVerdict | None:
+    if ranked >= MIN_GROUP_RANKED[group]:
+        return None
+    return GroupVerdict(
+        "no verdict",
+        f"no verdict: {ranked} ranked setups; at least {MIN_GROUP_RANKED[group]} are needed (re-run the left-out setups)",
+    )
+
+
+def _group_verdict(
+    group: InputCase,
+    firsts: Mapping[str, str],
+    groups: Mapping[str, str],
+    variety: Mapping[str, GroupVariety],
+    arm: str,
+) -> GroupVerdict:
+    ranked, notes, a, counts = _tally(firsts, groups, group, arm)
+    if too_few := _too_few(group, ranked):
+        return too_few
+    if group == InputCase.jd:
+        return GroupVerdict("shown", f"shown: {counts}") if notes > a else GroupVerdict("not shown", f"not shown: {counts}")
+    found = variety.get(group)
+    gain = None if found is None else found.mean.get(arm, 0.0) - found.mean.get("A", 0.0)
+    margin = None if found is None else found.margin
+    detail = f"{counts}; variety {arm} minus A {'-' if gain is None else f'{gain:+.2f}'}, A's margin {'-' if margin is None else f'{margin:.2f}'}"
+    if a <= notes:
+        return GroupVerdict("notes stay", f"notes stay: {detail}")
+    if gain is None or margin is None:
+        return GroupVerdict("no verdict", f"no verdict: A wins, and the variety rule needs A's margin from 2 repeats; {detail}")
+    if gain > margin:
+        return GroupVerdict("notes stay", f"notes stay (A first more often, but the notes add variety): {detail}")
+    return GroupVerdict("notes off", f"notes off: {detail}")
+
+
+def _check_verdict(
+    firsts: Mapping[str, str], groups: Mapping[str, str], arm: str, with_jd: GroupVerdict
+) -> GroupVerdict:
+    ranked, notes, a, counts = _tally(firsts, groups, InputCase.jd_resume, arm)
+    if too_few := _too_few(InputCase.jd_resume, ranked):
+        return too_few
+    if with_jd.outcome not in ("shown", "not shown"):
+        return GroupVerdict("no verdict", f"no verdict: no with-JD decision to check; {counts}")
+    decided, other = (notes, a) if with_jd.outcome == "shown" else (a, notes)
+    decided_arm = arm if with_jd.outcome == "shown" else "A"
+    if decided >= other:
+        return GroupVerdict(
+            "check passes", f"check passes: the with-JD decision (arm {decided_arm}) applies here too; {counts}"
+        )
+    return GroupVerdict("check fails", f"check fails: interviews with both keep today's 4 + 2 notes (EC13); {counts}")
 
 
 class WrittenQuestion(NamedTuple):
@@ -501,12 +680,15 @@ def simulate_main_questions(
     max_tokens: int,
     profile: CandidateProfile | None = None,
     blocking: bool = False,
+    pinned: tuple[str, str] | None = None,
 ) -> list[WrittenQuestion]:
     """One interview's main questions through the streamed writer's text format (the arm's prompt: v5, v7, or v8 with
     a profile), with a canned neutral answer between them and no decide call or follow-ups. `blocking` writes them
-    with the JSON writer instead (v4, v7_json, v8_json), parsed as the blocking answer route parses them. Each call
+    with the JSON writer instead (v4, v7_json, v8_json), parsed as the blocking answer route parses them. `pinned`
+    (notes version, profile version) replaces the stream route's notes and profile variants (U5n arm J). Each call
     goes through the app's chat model and call helper (U3b1), one blocking call per question in both modes."""
     task = INTERVIEWER_TASK if blocking else INTERVIEWER_STREAM_TASK
+    manager = CONTEXT_MANAGER if pinned is None else _pinned_context(*pinned)
     turns: list[QuestionTurn] = []
     written: list[WrittenQuestion] = []
     for _ in range(question_count):
@@ -520,7 +702,7 @@ def simulate_main_questions(
             reference_notes=notes,
             candidate_profile=profile,
         )
-        built = CONTEXT_MANAGER.build(task, inputs)
+        built = manager.build(task, inputs)
         try:
             result = complete_chat(
                 chat_model,
@@ -556,6 +738,14 @@ def simulate_main_questions(
         written.append(WrittenQuestion(reply.question, result.prompt_tokens))
         turns.append(QuestionTurn(reply.question, reply.category, CANNED_ANSWER))
     return written
+
+
+@functools.cache
+def _pinned_context(notes_version: str, profile_version: str) -> ContextManager:
+    # Built once per pair: prompt files are read when a context manager is built.
+    return build_context_manager(
+        stream_notes_version=notes_version, stream_profile_version=profile_version
+    )
 
 
 def run_scores(
@@ -626,6 +816,10 @@ def parse_arms(text: str) -> tuple[str, ...]:
         raise argparse.ArgumentTypeError("an arm is listed twice")
     if len(parts) < 2:
         raise argparse.ArgumentTypeError("pick at least two arms to compare")
+    if U5N_ARMS & set(parts) and set(parts) - U5N_ARMS - {"A"}:
+        raise argparse.ArgumentTypeError(
+            "the U5n arms P, J, F, N run only with A and each other (on the grouped setups)"
+        )
     return tuple(arm for arm in ALL_ARMS if arm in parts)
 
 
@@ -675,6 +869,86 @@ def load_profile_eval_data(path: Path = GENERATION_PROFILES_PATH) -> ProfileEval
         TypeAdapter(list[ExtraSetup]).validate_python(data.get("extra_setups", [])),
         list(data.get("presumption_phrases", [])),
     )
+
+
+# --- U5n: the setups grouped by input case ---
+
+
+class SetupError(ValueError):
+    """A U5n setup that can't be built; the message starts with the setup id."""
+
+
+class ResumeSetup(BaseModel):
+    """A base setup run with its synthetic profile: with its job description (the both group) or without (résumé
+    only). `skills` None keeps the base's list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    base: str
+    job_description: bool = True
+    skills: list[str] | None = None
+
+
+class GroupedSetup(NamedTuple):
+    # The shared eval case or ExtraSetup the arms write for: id, setup and job description.
+    case: Any
+    group: InputCase
+    # The résumé (with `use_profile` on); None in the jd and neither groups.
+    profile: CandidateProfile | None
+    skills: list[str]
+
+
+def load_grouped_setups(
+    keywords_path: Path | None = None, profiles_path: Path = GENERATION_PROFILES_PATH
+) -> list[GroupedSetup]:
+    """The U5n set, sorted by id: the shared and U5a setups (with a job description, or neither), the `u5n` neither
+    setups, and the résumé variants of base setups. Each setup's group is `input_case` on what retrieval would get,
+    so the eval groups exactly as the app does. Raises SetupError naming the setup for bad data."""
+    from app.modules.interviews.tooling.evals.interviews_evals import (
+        EVAL_CASES_PATH,
+        load_cases,
+    )
+
+    data = json.loads((keywords_path or GENERATION_KEYWORDS_PATH).read_text(encoding="utf-8"))
+    u5n = data["u5n"]
+    added = TypeAdapter(list[ExtraSetup]).validate_python(
+        [*data.get("notes_setups", []), *u5n["neither_setups"]]
+    )
+    bases: dict[str, Any] = {c.id: c for c in load_cases(EVAL_CASES_PATH) if c.id in data["setups"]}
+    skills_of: dict[str, list[str]] = dict(data["setups"])
+    for extra in added:
+        bases[extra.id] = extra
+        skills_of[extra.id] = extra.skills
+    profiles = load_generation_profiles(profiles_path)
+    grouped = [_grouped(case, None, skills_of[case.id]) for case in bases.values()]
+    for variant in TypeAdapter(list[ResumeSetup]).validate_python(u5n["resume_setups"]):
+        base = bases.get(variant.base)
+        if base is None:
+            raise SetupError(f"{variant.id}: base setup {variant.base!r} not found")
+        if variant.base not in profiles:
+            raise SetupError(f"{variant.id}: no synthetic profile for {variant.base!r}")
+        case = base.model_copy(
+            update={
+                "id": variant.id,
+                "job_description": base.job_description if variant.job_description else None,
+            }
+        )
+        skills = skills_of[variant.base] if variant.skills is None else variant.skills
+        setup = _grouped(case, profiles[variant.base], skills)
+        if setup.group not in (InputCase.resume, InputCase.jd_resume):
+            raise SetupError(f"{variant.id}: its profile gives no query, so it is not a résumé setup")
+        grouped.append(setup)
+    ids = Counter(s.case.id for s in grouped)
+    if twice := sorted(i for i, n in ids.items() if n > 1):
+        raise SetupError(f"{', '.join(twice)}: id used twice")
+    return sorted(grouped, key=lambda s: s.case.id)
+
+
+def _grouped(case: Any, profile: CandidateProfile | None, skills: list[str]) -> GroupedSetup:
+    query = query_text(None, case.job_description)
+    profile_query = profile_query_text(profile) if profile is not None else None
+    return GroupedSetup(case, input_case(query, profile_query), profile, skills)
 
 
 def build_sheet(
@@ -1193,6 +1467,9 @@ class ArmInterview(NamedTuple):
     note_ids: tuple[str, ...] = ()
     profile_notes: int = 0
     profile_scores: tuple[tuple[str, float], ...] = ()
+    # The retrieval mode when it worked, else the degrade or skip reason ("-" for arm A); printed per setup in U5n runs
+    # (EC8).
+    retrieval: str = "-"
 
 
 def run_generation(
@@ -1215,6 +1492,10 @@ def run_generation(
     )
 
     arms: tuple[str, ...] = getattr(args, "arms", None) or DEFAULT_ARMS
+    blocking = bool(getattr(args, "blocking", False))
+    if blocking and U5N_ARMS & set(arms):
+        print("The U5n arms (P, J, F, N) run the stream route only; drop --blocking.")
+        return 1
     data = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
     by_id = {c.id: c for c in load_cases(EVAL_CASES_PATH) if c.id in data["setups"]}
     setups: list[Any] = [by_id[setup_id] for setup_id in sorted(by_id)]
@@ -1236,6 +1517,11 @@ def run_generation(
                 f"No synthetic profile for setup(s) {', '.join(missing)} in {GENERATION_PROFILES_PATH.name}."
             )
             return 1
+    # U5n: the grouped setups replace the others (parse_arms keeps these arms to A and P / J / F / N).
+    grouped = {g.case.id: g for g in load_grouped_setups()} if U5N_ARMS & set(arms) else {}
+    if grouped:
+        setups = [g.case for g in grouped.values()]
+        skills_of = {setup_id: g.skills for setup_id, g in grouped.items()}
     facts = _setup_facts(setups, profile_data)
     phrases = profile_data.presumption_phrases if profile_data is not None else []
     active = _ready_notes(repo, embedder)
@@ -1251,16 +1537,22 @@ def run_generation(
     sets: dict[str, dict[str, Sequence[str] | None]] = {}
     traces: dict[str, dict[str, str]] = {}
     records: list[ExperimentRun | None] = []
-    blocking = bool(getattr(args, "blocking", False))
+    modes: dict[str, dict[str, str]] = {}
+    # arm -> setup -> each repeat's competencies: the topic variety the U5n group verdicts read.
+    variety_runs: dict[str, dict[str, list[list[str]]]] = {}
     prompts = BLOCKING_ARM_PROMPTS if blocking else ARM_PROMPTS
     for repeat in range(1, args.repeat + 1):
         for arm in arms:
-            prompt = prompts[arm]
+            arm_prompts = u5n_arm_prompts(arm) if grouped else {"interviewer": prompts[arm]}
+            prompt = arm_prompts["interviewer"]
 
             def run_one(case, arm: str = arm, repeat: int = repeat) -> ArmInterview:
                 session_id = uuid.uuid5(uuid.NAMESPACE_URL, f"{case.id}/{repeat}")
-                profile = facts[case.id].profile if arm in PROFILE_ARMS else None
-                notes, start_ms, profile_notes = _arm_notes(
+                if grouped:
+                    profile = grouped[case.id].profile
+                else:
+                    profile = facts[case.id].profile if arm in PROFILE_ARMS else None
+                notes, start_ms, profile_notes, mode = _arm_notes(
                     arm, case, repo, embedder, session_id, tracer, profile
                 )
                 questions = simulate_main_questions(
@@ -1274,6 +1566,7 @@ def run_generation(
                     max_tokens=max_tokens,
                     profile=profile,
                     blocking=blocking,
+                    pinned=JD_LEADS_PROMPTS if arm == "J" else None,
                 )
                 time.sleep(args.pause_seconds)
                 return ArmInterview(
@@ -1286,6 +1579,7 @@ def run_generation(
                     _profile_scores(
                         questions, facts.get(case.id), phrases, profile_notes
                     ),
+                    mode,
                 )
 
             rows, record = run_cases(
@@ -1315,7 +1609,7 @@ def run_generation(
                     task="generation",
                     commit=commit,
                     model=model,
-                    prompts={"interviewer": prompt},
+                    prompts=arm_prompts,
                     repeat=repeat,
                     flags={
                         "max_tokens": max_tokens,
@@ -1350,7 +1644,10 @@ def run_generation(
                         skill_coverage(valid, row.skills),
                     )
                 )
+                hit = set().union(*(competencies_of(q, data["competencies"]) for q in valid))
+                variety_runs.setdefault(arm, {}).setdefault(case.id, []).append(sorted(hit))
                 if repeat == 1:
+                    modes.setdefault(case.id, {})[arm] = row.retrieval
                     questions = [w.question for w in row.questions]
                     sets.setdefault(case.id, {})[arm] = (
                         None if None in questions else [q for q in questions if q]
@@ -1374,16 +1671,19 @@ def run_generation(
               f"{s.prompt_tokens:>13.0f}  {s.prompt_tokens - baseline:>12.0f}  {s.start_ms:>8.0f}")  # fmt: skip
     if profile_data is not None:
         _print_profile_summary(profile_summary(profile_rows, facts, phrases))
+    if grouped:
+        _print_retrieval_modes(grouped, modes, arms)
     sheet = build_sheet(
         sets,
         seed=args.seed,
-        contexts={c.id: sheet_context(c) for c in setups},
+        contexts={c.id: sheet_context(c, grouped[c.id].profile if grouped else None) for c in setups},
         arms=arms,
     )
     Path(args.sheet).write_text(sheet.text, encoding="utf-8")
     key_path = Path(args.sheet).with_suffix(".key.json")
     key_path.write_text(json.dumps(sheet.key, indent=2), encoding="utf-8")
     _write_traces(Path(args.sheet), traces)
+    _write_groups(Path(args.sheet), grouped, variety_runs)
     print(
         f"\nblind sheet: {args.sheet} ({len(sheet.key)} setups); key kept apart in {key_path}"
     )
@@ -1394,6 +1694,19 @@ def run_generation(
         line += " Rank the sheet before opening these runs: they name the arm."
     print(f"\n{line}")
     return 0
+
+
+def _print_retrieval_modes(
+    grouped: Mapping[str, GroupedSetup],
+    modes: Mapping[str, Mapping[str, str]],
+    arms: Sequence[str],
+) -> None:
+    """Repeat 1's retrieval per setup and arm (vector, filter or the skip reason), so a résumé-only setup that fell back
+    to filter mode, or a group an arm switched off, shows in the console (EC8)."""
+    print("\nretrieval (repeat 1)")
+    print("setup  group  " + "  ".join(arms))
+    for setup_id, setup in grouped.items():
+        print(f"{setup_id}  {setup.group}  " + "  ".join(modes[setup_id][arm] for arm in arms))
 
 
 def generation_item(case, skills: list[str]) -> dict[str, Any]:
@@ -1479,8 +1792,25 @@ def _write_traces(sheet: Path, traces: dict[str, dict[str, str]]) -> None:
         path.unlink(missing_ok=True)
 
 
-def sheet_context(case) -> list[str]:
-    """What a ranker judges the questions against: the interview's setup and the full job description (never the arm)."""
+def _write_groups(
+    sheet: Path,
+    grouped: Mapping[str, GroupedSetup],
+    variety_runs: Mapping[str, Mapping[str, Sequence[Sequence[str]]]],
+) -> None:
+    """A U5n sheet's fourth file: each setup's input case and, per arm, each repeat's competencies, written at run time
+    so the ranking needs no data files (which may change before you rank). Any other run removes a stale one, so an
+    A/B/C sheet never gets group verdicts."""
+    path = sheet.with_suffix(".groups.json")
+    if not grouped:
+        path.unlink(missing_ok=True)
+        return
+    sidecar = {"groups": {setup_id: str(g.group) for setup_id, g in grouped.items()}, "competencies": variety_runs}
+    path.write_text(json.dumps(sidecar, indent=2), encoding="utf-8")
+
+
+def sheet_context(case, profile: CandidateProfile | None = None) -> list[str]:
+    """What a ranker judges the questions against: the interview's setup, the full job description and, on a U5n
+    résumé setup, the résumé's short items every arm was given (never the arm)."""
     setup = case.setup
     lines = [
         f"**Role:** {setup.role} | **Level:** {setup.level} | **Type:** {setup.interview_type} | "
@@ -1488,8 +1818,12 @@ def sheet_context(case) -> list[str]:
     ]
     if case.job_description:
         lines += ["**Job description:**", *case.job_description.strip().splitlines()]
-    else:
+    elif profile is None:
         lines.append("**Job description:** none given (judge on role and level only)")
+    else:
+        lines.append("**Job description:** none given (judge on role, level and the résumé)")
+    if profile is not None:
+        lines.append(f"**Résumé:** {', '.join(profile_items(profile))}")
     return lines
 
 
@@ -1503,10 +1837,13 @@ def _arm_notes(
     profile: CandidateProfile | None = None,
 ):
     """A: no notes. B: filter mode (no job description given to retrieval). C and D: vector mode on the job
-    description. E: the quota merge of the job description's and the profile's rankings, as the app does."""
+    description. E: the quota merge of the job description's and the profile's rankings, as the app does. All of them,
+    P and J: the app's retrieval with notes on for every case (NOTES_ON); F and N: with their own counts (U5N_COUNTS).
+    The last value is the retrieval mode when it worked, else the degrade or skip reason, for the console (EC8)."""
     if arm == "A":
-        return (), 0.0, 0
-    service = RetrievalService(repo, embedder, tracer=tracer)
+        return (), 0.0, 0, "-"
+    counts = U5N_COUNTS.get(arm, NOTES_ON)
+    service = RetrievalService(repo, embedder, tracer=tracer, top_k_by_input=counts)
     start = time.monotonic()
     found = service.retrieve(
         session_id,
@@ -1515,10 +1852,12 @@ def _arm_notes(
         summary=None,
         job_description=None if arm == "B" else case.job_description,
         profile_query=profile_query_text(profile)
-        if arm == "E" and profile is not None
+        if arm in PROFILE_QUERY_ARMS and profile is not None
         else None,
     )
-    return tuple(found.notes), (time.monotonic() - start) * 1000, found.profile_notes
+    ok_mode = found.mode if found.outcome == "ok" else None
+    mode = ok_mode if ok_mode is not None else found.outcome.removeprefix("retrieval_")
+    return tuple(found.notes), (time.monotonic() - start) * 1000, found.profile_notes, mode
 
 
 def _setup_facts(
@@ -1584,6 +1923,22 @@ def _print_profile_summary(summary: Mapping[str, ArmProfileSummary]) -> None:
         )
 
 
+def _print_group_verdicts(
+    report: RankingReport, key: Mapping[str, Mapping[str, str]], sidecar: Mapping[str, Any]
+) -> None:
+    """A U5n sheet: the verdict and topic variety of each input case, from the run's groups sidecar."""
+    arms = {arm for mapping in key.values() for arm in mapping.values()}
+    others = sorted(arms - {"A"})
+    if "A" not in arms or len(others) != 1:
+        print("group verdicts: none (a group verdict compares arm A and one other arm)")
+        return
+    firsts = {setup: key[setup][labels[0]] for setup, labels in report.rankings.items()}
+    variety = variety_summary(sidecar["groups"], sidecar["competencies"])
+    print("\nper input case:")
+    for group, verdict in group_verdicts(firsts, sidecar["groups"], variety, arm=others[0]).items():
+        print(f"{group}: {verdict.message}")
+
+
 def run_ranking(sheet_path: Path, *, tracer: Tracer) -> int:
     """Read your filled-in sheet, print how often each arm ranked first, then post your judgement to each arm's
     result in Langfuse: `human_rank` (1 = best), and for a rated set the four rubric scores and their mean
@@ -1600,7 +1955,11 @@ def run_ranking(sheet_path: Path, *, tracer: Tracer) -> int:
         print(f"arm {arm} ranked first: {report.first[arm]}")
     for setup_id, labels in report.rankings.items():
         print(f"{setup_id}: {' > '.join(key[setup_id][label] for label in labels)}")
-    print(f"verdict: {ranking_verdict(report).message}")
+    sidecar = sheet_path.with_suffix(".groups.json")
+    if sidecar.exists():
+        _print_group_verdicts(report, key, json.loads(sidecar.read_text(encoding="utf-8")))
+    else:
+        print(f"verdict: {ranking_verdict(report).message}")
     print(
         f"\n{_post_judgements(report, key, sheet_path.with_suffix('.traces.json'), tracer)}"
     )

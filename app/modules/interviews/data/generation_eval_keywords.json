@@ -52,5 +52,33 @@
       "job_description": "React Native developer for a field-inspection app used on construction sites with patchy signal. Inspectors fill forms and take photos offline; the app syncs when they are back online. You will improve start-up time and battery use, roll out releases in stages and track crashes after each release. 3+ years building iOS and Android apps.",
       "skills": ["react native", "offline", "sync", "battery", "crash", "release", "photo"]
     }
-  ]
+  ],
+  "u5n": {
+    "_comment": "U5n setups, run only by the A/P/J/F/N arms. neither_setups: role and level only, a role not yet in the neither group. resume_setups: a base setup (shared or added) with its synthetic profile from generation_eval_profiles.json; job_description false drops the base's job description (résumé only); skills null keeps the base's list. The group of each setup comes from input_case, as in the app.",
+    "neither_setups": [
+      {
+        "id": "neither-backend-junior",
+        "setup": {"role": "backend", "level": "junior", "interview_type": "technical", "question_count": 3},
+        "skills": []
+      },
+      {
+        "id": "neither-frontend-senior",
+        "setup": {"role": "frontend", "level": "senior", "interview_type": "technical", "question_count": 3},
+        "skills": []
+      },
+      {
+        "id": "neither-devops-mid",
+        "setup": {"role": "devops", "level": "mid", "interview_type": "technical", "question_count": 3},
+        "skills": []
+      }
+    ],
+    "resume_setups": [
+      {"id": "strong-backend-mid+resume", "base": "strong-backend-mid", "job_description": true, "skills": null},
+      {"id": "long-history-backend-senior+resume", "base": "long-history-backend-senior", "job_description": true, "skills": null},
+      {"id": "long-job-description-frontend-junior+resume", "base": "long-job-description-frontend-junior", "job_description": true, "skills": null},
+      {"id": "near-empty-data-intern+resume", "base": "near-empty-data-intern", "job_description": false, "skills": ["sql", "python", "pandas", "dbt", "duckdb", "bike"]},
+      {"id": "complete-behavioral-junior+resume", "base": "complete-behavioral-junior", "job_description": false, "skills": ["kotlin", "swift", "flutter", "sqlite", "gym"]},
+      {"id": "strong-backend-mid-no-jd+resume", "base": "strong-backend-mid", "job_description": false, "skills": ["python", "postgresql", "redis", "celery", "docker", "ledger"]}
+    ]
+  }
 }

@@ -19,11 +19,13 @@ from pydantic import TypeAdapter
 from app.ai.llm.llm_contract import LLMResult
 from app.modules.interviews.constants.interviews_constants import (
     RETRIEVAL_PROFILE_SLOTS,
+    InputCase,
     JobRole,
 )
 from app.modules.interviews.repositories.interviews_knowledge_repository import (
     KnowledgeRepository,
 )
+from app.modules.interviews.services.interviews_knowledge_service import ingest_corpus
 from app.modules.interviews.tooling.evals import interviews_rag_evals as rag_module
 from app.modules.interviews.tooling.evals.interviews_evals import (
     EVAL_CASES_PATH,
@@ -39,6 +41,7 @@ from app.modules.interviews.tooling.evals.interviews_rag_evals import (
     SheetError,
     build_sheet,
     load_generation_profiles,
+    load_grouped_setups,
     parse_arms,
     read_rankings,
     run_generation,
@@ -53,6 +56,7 @@ from tests.modules.interviews.tooling.evals.test_generation_eval import (
     lf,  # noqa: F401 (a fixture)
     quiet,
 )
+from tests.note_parsing import parse_note
 
 
 def test_the_arms_send_the_stream_routes_versions():  # prompt-registry AC5
@@ -84,28 +88,39 @@ class RecordingWriter:
 
 
 def test_the_arms_and_the_default_run():
-    assert ALL_ARMS == ("A", "B", "C", "D", "E")
+    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N")  # U5n added P, J, F, N
     assert DEFAULT_ARMS == ("A", "B", "C")  # today's run, unchanged unless D or E is asked for
 
 
 @pytest.mark.parametrize(
     ("text", "arms"),
-    [("C,D,E", ("C", "D", "E")), ("e, c", ("C", "E")), ("A,B,C,D,E", ALL_ARMS)],
+    [
+        ("C,D,E", ("C", "D", "E")),
+        ("e, c", ("C", "E")),
+        ("A,B,C,D,E", ("A", "B", "C", "D", "E")),
+        ("n,a,j,p,f", ("A", "P", "J", "F", "N")),
+    ],
 )
 def test_arms_are_parsed_case_insensitively_in_a_fixed_order(text, arms):
     assert parse_arms(text) == arms
 
 
-@pytest.mark.parametrize("text", ["C,F", "C,C", "C", "", "C,,D"])
+@pytest.mark.parametrize("text", ["C,X", "C,F", "C,C", "C", "", "C,,D"])
 def test_unknown_repeated_or_single_arms_are_refused(text):
     with pytest.raises(argparse.ArgumentTypeError):
+        parse_arms(text)
+
+
+@pytest.mark.parametrize("text", ["C,P", "B,F", "A,D,N", "E,J"])
+def test_the_u5n_arms_run_only_with_a_and_each_other(text):  # U5n Step 4: old arms keep their own setups
+    with pytest.raises(argparse.ArgumentTypeError, match="only with A"):
         parse_arms(text)
 
 
 # --- the sheet for any number of arms ---
 
 
-@pytest.mark.parametrize("arms", [("C", "D", "E"), ALL_ARMS, ("C", "D")])
+@pytest.mark.parametrize("arms", [("C", "D", "E"), ("A", "B", "C", "D", "E"), ("C", "D")])
 def test_the_sheet_labels_every_selected_arm_once_and_keeps_the_key_apart(arms):
     sets = {"s1": {arm: [f"{arm} question?"] for arm in arms}}
 
@@ -271,3 +286,181 @@ def test_the_notes_check_runs_at_least_ten_setups_covering_every_role():  # AC1
 
     assert len(setups) >= 10
     assert {JobRole(s.setup.role) for s in setups} == set(JobRole)
+
+
+# --- U5n Step 4: arms A / P / J / F / N on the grouped setups (seam: run_generation, confirmed 2026-12-03) ---
+
+GROUPED = {s.case.id: s for s in load_grouped_setups()}
+
+
+class AlignedEmbedder(FakeEmbedder):
+    """Every text gets the same vector, so every eligible note clears the similarity floor (vector mode)."""
+
+    def _seeded(self, text: str) -> list[float]:
+        return [1.0, *[0.0] * (self.dimensions - 1)]
+
+
+@pytest.fixture
+def backend_notes(db):
+    """Five backend notes for every level, so a count of 3 (arm F) and the 4 + 2 quota both show."""
+    sections = "".join(f"## Topic {n}\nProbe topic {n}.\n" for n in range(1, 6))
+    text = f"---\nroles: backend\nlevels: junior, mid, senior\nsource: user\n---\n{sections}"
+    ingest_corpus(parse_note("backend.md", text).chunks, AlignedEmbedder(), KnowledgeRepository(db))
+
+
+def notes_of(lf, arm: str, setup: str) -> list[str]:
+    [record] = [r for r in lf.experiments if r["metadata"]["arm"] == arm]
+    return lf.outputs[f"trace-{record['run_name']}-generation:{setup}"]["notes"]
+
+
+def test_a_u5n_run_writes_the_19_grouped_setups(db, backend_notes, lf, tmp_path):
+    assert run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), FakeEmbedder(), ("A", "P")) == 0
+
+    assert [r["metadata"]["arm"] for r in lf.experiments] == ["A", "P"]
+    assert all(r["item_ids"] == [f"generation:{i}" for i in sorted(GROUPED)] for r in lf.experiments)
+    key = json.loads((tmp_path / "blind.key.json").read_text(encoding="utf-8"))
+    assert set(key) == set(GROUPED)
+    p = lf.experiments[1]["metadata"]
+    assert (p["prompt.interviewer"], p["prompt.interviewer_profile"]) == ("interviewer_v7", "interviewer_v8")
+    assert lf.experiments[0]["metadata"]["prompt.interviewer"] == "interviewer_v5"
+
+
+def test_arm_a_sends_no_notes_and_the_resume_only_on_resume_setups(db, backend_notes, lf, tmp_path):
+    writer = RecordingWriter()
+
+    run(db, quiet(lf), tmp_path / "blind.md", writer, FakeEmbedder(), ("A", "P"))
+
+    # Arm A runs first, setup by setup in id order, one call per main question.
+    position = 0
+    for setup_id in sorted(GROUPED):
+        setup = GROUPED[setup_id]
+        for messages in writer.prompts[position : position + setup.case.setup.question_count]:
+            assert "<reference_notes>" not in messages[1].content
+            assert ("<candidate_profile>" in messages[1].content) == (setup.profile is not None), setup_id
+        position += setup.case.setup.question_count
+
+
+@pytest.mark.parametrize(
+    ("setup", "counts"),
+    [
+        ("strong-backend-mid", {"A": 0, "P": 5, "F": 3, "N": 0}),  # with a job description
+        ("strong-backend-mid+resume", {"A": 0, "P": 5, "F": 3, "N": 0}),  # both: F is 1 JD + 2 profile notes
+        ("strong-backend-mid-no-jd+resume", {"A": 0, "P": 5, "F": 3, "N": 5}),  # résumé only
+        ("neither-backend-junior", {"A": 0, "P": 5, "F": 3, "N": 5}),  # neither: filter mode
+    ],
+)
+def test_each_arm_gets_the_notes_the_app_would_with_its_count(db, backend_notes, lf, tmp_path, setup, counts):
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), AlignedEmbedder(), ("A", "P", "F", "N"))
+
+    assert {arm: len(notes_of(lf, arm, setup)) for arm in counts} == counts
+
+
+def test_the_resume_query_reaches_retrieval_only_for_resume_setups(db, backend_notes, lf, tmp_path):
+    embedder = AlignedEmbedder()
+
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), embedder, ("A", "P"))
+
+    # P embeds once per setup with a query and eligible notes: the JD alone (1 text), both (2) or the résumé alone (1).
+    # Only backend setups have notes in this corpus.
+    both = [s for s in GROUPED.values() if s.group == InputCase.jd_resume and s.case.setup.role == "backend"]
+    assert sum(len(call.texts) == 2 for call in embedder.calls) == len(both) == 2
+
+
+def test_the_retrieval_mode_of_each_setup_and_arm_is_printed(db, backend_notes, lf, tmp_path, capsys):  # EC8
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), AlignedEmbedder(), ("A", "P", "N"))
+
+    lines = {line.split()[0]: line for line in capsys.readouterr().out.splitlines() if line.strip()}
+    assert lines["strong-backend-mid"].split()[1:] == ["jd", "-", "vector", "skipped:notes_off"]
+    assert lines["strong-backend-mid-no-jd+resume"].split()[1:] == ["resume", "-", "vector", "vector"]
+    assert lines["neither-backend-junior"].split()[1:] == ["neither", "-", "filter", "filter"]
+    assert lines["near-empty-data-intern+resume"].split()[1:] == ["resume", "-", "skipped:no_match", "skipped:no_match"]
+
+
+def test_a_resume_setup_that_falls_back_to_filter_mode_stays_in_its_group_and_shows_why(
+    db, backend_notes, lf, tmp_path, capsys
+):  # EC8: random vectors clear no note above the floor
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), FakeEmbedder(), ("A", "P"))
+
+    lines = {line.split()[0]: line for line in capsys.readouterr().out.splitlines() if line.strip()}
+    assert lines["strong-backend-mid-no-jd+resume"].split()[1:] == ["resume", "-", "degraded:below_threshold"]
+    assert len(notes_of(lf, "P", "strong-backend-mid-no-jd+resume")) == 5
+
+
+def test_arm_j_sends_p_notes_with_the_jd_leads_prompts(db, backend_notes, lf, tmp_path):
+    writer = RecordingWriter()
+
+    run(db, quiet(lf), tmp_path / "blind.md", writer, AlignedEmbedder(), ("A", "P", "J"))
+
+    j = lf.experiments[2]["metadata"]
+    assert (j["prompt.interviewer"], j["prompt.interviewer_profile"]) == ("interviewer_v9", "interviewer_v10")
+    assert all(notes_of(lf, "J", s) == notes_of(lf, "P", s) for s in GROUPED)
+    # Arms run in order A, P, J; each sends one prompt per main question of every setup.
+    per_arm = sum(s.case.setup.question_count for s in GROUPED.values())
+    p_prompts, j_prompts = writer.prompts[per_arm : 2 * per_arm], writer.prompts[2 * per_arm :]
+    with_notes = [m for m in j_prompts if "<reference_notes>" in m[1].content]
+    assert with_notes and all("never a source of topics" in m[0].content for m in with_notes)
+    assert not any("never a source of topics" in m[0].content for m in p_prompts)
+
+
+def test_u5n_arms_refuse_the_blocking_route(db, backend_notes, lf, tmp_path, capsys):
+    args = argparse.Namespace(
+        repeat=1, pause_seconds=0, sheet=str(tmp_path / "b.md"), seed=8, note=None, arms=("A", "P"), blocking=True
+    )
+
+    code = run_generation(
+        args, ProviderChatModel(cast(FakeProvider, RecordingWriter())), FakeEmbedder(), KnowledgeRepository(db), 400,
+        tracer=quiet(lf),
+    )
+
+    assert code == 1 and lf.experiments == [] and "stream route" in capsys.readouterr().out
+
+
+# --- U5n Step 6: the groups sidecar the ranking reads ---
+
+
+def test_a_u5n_run_writes_each_setups_group_and_each_repeats_competencies(db, backend_notes, lf, tmp_path):
+    args = argparse.Namespace(
+        repeat=2, pause_seconds=0, sheet=str(tmp_path / "blind.md"), seed=8, note=None, arms=("A", "P")
+    )
+
+    run_generation(
+        args, ProviderChatModel(cast(FakeProvider, RecordingWriter())), AlignedEmbedder(), KnowledgeRepository(db), 400,
+        tracer=quiet(lf),
+    )
+
+    sidecar = json.loads((tmp_path / "blind.groups.json").read_text(encoding="utf-8"))
+    assert sidecar["groups"] == {setup_id: str(s.group) for setup_id, s in GROUPED.items()}
+    assert set(sidecar["competencies"]) == {"A", "P"}
+    assert all(len(sidecar["competencies"][arm][s]) == 2 for arm in ("A", "P") for s in GROUPED)
+
+
+# --- U5n Step 7 (maintainer's review): the sheet shows the résumé the interviewer was given ---
+
+
+def test_a_u5n_sheet_shows_each_resume_setups_resume_items_and_no_resume_elsewhere(db, backend_notes, lf, tmp_path):
+    args = argparse.Namespace(
+        repeat=1, pause_seconds=0, sheet=str(tmp_path / "blind.md"), seed=8, note=None, arms=("A", "P")
+    )
+
+    run_generation(
+        args, ProviderChatModel(cast(FakeProvider, RecordingWriter())), AlignedEmbedder(), KnowledgeRepository(db), 400,
+        tracer=quiet(lf),
+    )
+
+    sheet = (tmp_path / "blind.md").read_text(encoding="utf-8")
+    section = {part.split("\n", 1)[0].strip(): part for part in sheet.split("## Setup ")[1:]}
+    resume_only = section["strong-backend-mid-no-jd+resume"]
+    assert "**Résumé:** Python, PostgreSQL, Redis, Celery, Docker, Backend Engineer, ledger-sync" in resume_only
+    assert "judge on role, level and the résumé" in resume_only
+    assert "**Résumé:**" in section["strong-backend-mid+resume"]
+    assert "**Résumé:**" not in section["neither-backend-junior"]
+    assert "**Résumé:**" not in section["strong-backend-mid"]
+
+
+def test_a_run_of_the_old_arms_writes_no_sidecar_and_removes_a_stale_one(db, corpus, lf, tmp_path):
+    stale = tmp_path / "blind.groups.json"
+    stale.write_text("{}", encoding="utf-8")
+
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), FakeEmbedder(), ("A", "C"))
+
+    assert not stale.exists()

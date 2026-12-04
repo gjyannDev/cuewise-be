@@ -253,6 +253,38 @@
       "status": "live",
       "route": "interviews/interviewer_turn/profile"
     },
+    "interviewer_v9": {
+      "file": "interviewer_v9.md",
+      "sha256": "379877d544a2efcb0a48d5d18f871fab3d862b5e1232699c50fa283e50bbdf11",
+      "date": "2026-12-03",
+      "note": "U5n 'JD leads': v7 where the job description decides every topic and is named in the question; the notes only check depth and what a strong answer covers, and never add a topic the job description lacks (without one, a note may still suggest it).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/interviewer_stream/notes"
+    },
+    "interviewer_v10": {
+      "file": "interviewer_v10.md",
+      "sha256": "28517c5985daeea3e54b686678cc562e97fca04a995451364230f0fa2f8b2329",
+      "date": "2026-12-03",
+      "note": "U5n 'JD leads': v8 with v9's change (the job description decides and is named; the notes only check depth and coverage).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/interviewer_stream/profile"
+    },
     "job_description_summary_v1": {
       "file": "job_description_summary_v1.md",
       "sha256": "bb69fc2d6741359f173ac936fb70cab9a01ee3db0b4651590101f270cb0e79b4",

@@ -170,7 +170,7 @@ def test_the_real_registry_is_consistent():  # AC1, AC5
     registry = load_registry(PROMPTS_DIR)
 
     assert registry.validate() == []
-    assert len(list(PROMPTS_DIR.glob("*.md"))) == 18
+    assert len(list(PROMPTS_DIR.glob("*.md"))) == 20  # U5n added interviewer_v9 and v10 (experiment)
 
 
 # --- helpers that patch the fixture's files ---

@@ -831,7 +831,9 @@ def _parser() -> argparse.ArgumentParser:
         default=DEFAULT_ARMS,
         help=(
             "generation: comma-separated arms to run, e.g. C,D,E for the résumé-aware comparison (A no notes, B filter "
-            "notes, C vector notes, D v8 + profile, E v8 + profile + profile query); default A,B,C"
+            "notes, C vector notes, D v8 + profile, E v8 + profile + profile query); default A,B,C. U5n: A with any of "
+            "P (production notes), J (P's notes, JD-leads prompts v9/v10), F (3 notes), N (no notes with a job "
+            "description) runs the 19 setups grouped by input case, stream route only"
         ),
     )
     parser.add_argument(
