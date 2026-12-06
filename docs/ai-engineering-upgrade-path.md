@@ -17,30 +17,31 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U0 | Baselines | Every later slice compares against these numbers |
 | U1 | structlog | Every later slice logs through it |
 | U2 | tenacity | Replaces the custom retry code before new vendors arrive |
-| U3 | Migrate to LangChain + fallback chain | The base that U4 and U7 build on; also delivers the old Slice 10. Runs as four sub-slices: |
+| U3 | Migrate to LangChain + fallback chain | The base that U4 and U8 build on; also delivers the old Slice 10. Runs as four sub-slices: |
 | U3a | ↳ Foundation + first chains | Model factory, error mapping, deadline, callbacks, fake model; JD summary and profile extraction |
 | U3b1 | ↳ Interview calls | Write, write-stream (async), decide, feedback; the eval tooling moves with each task |
 | U3b2 | ↳ Retrieval | Embeddings, the retriever, the splitter if chunks stay identical |
 | U3c | ↳ Fallback chain + remove the old layer | `.with_fallbacks()`, question bank removed, old LLM layer deleted |
 | U4 | Prompt templates + Langfuse Prompt Management | Uses LangChain templates; prompts linked to traces |
-| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as four sub-slices, in this order: |
+| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as three sub-slices (U5c moved after the MVP), in this order: |
 | U5a | ↳ Measure | Notes vs no notes, the retrieval eval gaps, cases from messy real postings; the new retrieval baseline row |
 | U5n | ↳ Make the notes help | Done 2026-12-04: notes off with a job description and/or a résumé, on with neither, from the maintainer's blind ranking |
 | U5d | ↳ Focus the questions | Added 2026-12-04 after U5n, trimmed for the MVP on 2026-12-06: notes made ready to judge with, and a topic order per input case. Notes judging answers moved to the post-MVP slice PM1 |
-| U5c | ↳ Eval-gated changes | Retrieval outcome shares and the test-log fix first; round-robin filter mode and unused notes only; vector-mode changes and new notes only if PM1 brings them back |
-| U6 | Langfuse evaluators: LLM-as-judge and online evals | The old skipped Slice 7, done with Langfuse |
-| U7 | LangGraph turn graph + tool use | Gives LiveKit one clean, streamable turn to call; covers the old Slice 9 |
-| U8 | LiveKit real-time interview + ElevenLabs | The biggest change; needs everything above |
+| U8 | LiveKit real-time interview (Deepgram) | The biggest change; needs U3c (U7 was dropped on 2026-12-06). Runs as three sub-slices: |
+| U8a | ↳ Spike | A minimal agent measures latency, what decide adds and where a retracted draft could follow speech; no product code |
+| U8b | ↳ A live interview end to end | Voice turn in the service, agent worker, token route, saved turns, per-turn latency and cost |
+| U8c | ↳ Real-time behaviour | Turn-taking, barge-in with a partial save, the old voice flow kept as the fallback |
 
 **What depends on what:**
 - U0 comes before everything: every slice compares against it.
 - U1 and U2 are small and standalone; you can swap them.
-- U4 and U7 need U3 (LangChain templates and models). U8 needs U7.
-- Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U7 waits for U3c (fallbacks in place, old layer gone).
-- **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool reuses the current retriever.
+- U4 and U8 need U3 (U4: LangChain templates and models; U8: the fallback chain in U3c). U7 (LangGraph) was dropped on 2026-12-06.
+- Inside U8, in order: U8a (spike, no product code) → U8b (a live interview end to end) → U8c (barge-in, turn-taking, fallback). **Changed 2026-12-06:** U7 is dropped, since the maintainer will not learn LangGraph in this project and the service already has a streamable turn, and ElevenLabs is out of this project (Deepgram only).
+- Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U8 waits for U3c (fallbacks in place, old layer gone).
+- **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool would have reused the current retriever (U7 was dropped on 2026-12-06). U5c and U6 moved after the MVP on 2026-12-06.
 - **U5 is mostly eval and content work, plus a few small eval-gated code changes.** Its eval cases and notes can be drafted while you do U1 to U4.
-- Inside U5, in order: U5a (measure) → U5n (make the notes help; needs U5a, whose blind ranking is its baseline) → U5d (focus the questions; needs U5n's decision and U5a's eval tooling) → U5c (eval-gated changes; needs U5d). **Changed 2026-12-06 (later):** to keep the MVP small, U5d's third step (one note per question for the follow-up decision and the feedback) moved to the post-MVP slice PM1, which now decides whether vector retrieval and new notes are worth it. **Changed 2026-12-06:** U5b (see and keep honest) is no longer a slice of its own. Its note checks became U5d's first step, since judging answers needs every note's Strong and Weak text; its report shares, test-log fix and "add notes" step moved into U5c.
-- U6 only needs U0. It comes after U5 in the list, but you can move it earlier if you want a judge to compare U3/U4 changes.
+- Inside U5, in order: U5a (measure) → U5n (make the notes help; needs U5a, whose blind ranking is its baseline) → U5d (focus the questions; needs U5n's decision and U5a's eval tooling) (U5c, eval-gated changes, moved after the MVP on 2026-12-06). **Changed 2026-12-06 (later):** to keep the MVP small, U5d's third step (one note per question for the follow-up decision and the feedback) moved to the post-MVP slice PM1, which now decides whether vector retrieval and new notes are worth it. **Changed 2026-12-06:** U5b (see and keep honest) is no longer a slice of its own. Its note checks became U5d's first step, since judging answers needs every note's Strong and Weak text; its report shares, test-log fix and "add notes" step moved into U5c (now after the MVP).
+- U6 (evaluators) and U5c (eval-gated changes) moved after the MVP on 2026-12-06; see "After the MVP". U6 only needs U0, so it can start as soon as the maintainer's blind ranking becomes the bottleneck.
 
 ## Slices in detail
 
@@ -150,12 +151,12 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 
 **How LangChain covers the harder parts** (and the small piece of each that stays yours):
 - **Errors: handled inside the chain.** `.with_retry(retry_if_exception_type=..., wait_exponential_jitter=True, stop_after_attempt=n)` (built on tenacity, so U2 carries over) and `.with_fallbacks(exceptions_to_handle=...)` deal with transient vendor errors, and the model's own `timeout` / `max_retries` cover the request itself. **Stays yours:** a thin `to_llm_error()` at the edge of `core/ai/` for errors that escape every retry and fallback, because SSE `error` events, HTTP 503s, retrieval degrade reasons and logs need one vendor-neutral category. Expect the five `LLMError` classes to shrink to the ones callers actually branch on.
-- **The turn `Deadline`: model timeouts now, graph state in U7.** U3 uses the per-model `timeout` plus `asyncio.timeout(deadline.remaining())` around each call, since LangChain has no "rest of this turn's budget". In U7 the deadline moves into the LangGraph state and conditional edges decide what to skip when time runs short (for example skip decide and write the next main question), so the time rules become visible in the graph instead of hidden in helpers.
+- **The turn `Deadline`: model timeouts (U7's graph state was dropped on 2026-12-06).** U3 uses the per-model `timeout` plus `asyncio.timeout(deadline.remaining())` around each call, since LangChain has no "rest of this turn's budget". The deadline stays in these helpers; U8a's spike measures whether the voice turn needs to skip decide when time runs short.
 - **`reasoning_effort`: declarative config instead of code.** LangChain doesn't unify it (`ChatOpenAI(reasoning_effort=...)`, the thinking settings on `ChatGoogleGenerativeAI`, ...). Build the model with `init_chat_model(..., configurable_fields=(...))` and set it per call with `.with_config(configurable={...})`; a small vendor → parameter table in config replaces the mapping code. (Alternative: Gemini through `ChatOpenAI` on Google's OpenAI-compatible endpoint, where `reasoning_effort` works as today, at the cost of skipping the native Gemini integration.)
 - **Streaming rules: mostly built in.** On a stream, `.with_fallbacks()` only moves to the next model if the error comes before the first chunk; after that it raises. `.with_retry()` doesn't retry streams, and the SDK's `max_retries` retries the request before any token arrives. So "no retry or fallback after the first chunk" comes from LangChain, and the done-when tests prove it instead of trusting it. **Stays yours:** the "reset" on a rejected draft, because that's an interview rule (your check of the text), not plumbing.
 - **Knowledge base: LangChain retrievers over your own tables.** LangChain is strong at *composing* retrieval (fusion, multi-query, reranking), weak at *owning* your schema. So the tables stay Alembic-made with UUIDv7 keys, and SQL stays in `KnowledgeRepository`. On top of it, `interviews/ai/` defines LangChain `BaseRetriever`s that return `Document`s; the service hands them the repository's search functions, so `ai/` never imports the repository. Not used: LangChain vector stores (`PGVector` / `PGVectorStore`); they bring their own engine and connections next to your session and transactions, and your role/level filters already fit the repository.
 - **Ingestion: LangChain splitters where they fit.** `Document` and `MarkdownHeaderTextSplitter` can replace the section splitter in `interviews_knowledge_utils.py`. **Stays yours:** the note header (roles, levels, source), hash-based change detection and the corpus checks.
-- **Speech: LiveKit, not LangChain.** LangChain has no STT/TTS pipeline. In U8, LiveKit Agents' STT/TTS plugins (Deepgram, ElevenLabs) and its fallback adapters take over the real-time path, and LiveKit's LangChain plugin can run the U7 graph as the agent's LLM. Until then, the current speech code stays; after U8 it's only needed for the pause-and-continue fallback flow.
+- **Speech: LiveKit, not LangChain.** LangChain has no STT/TTS pipeline. In U8, LiveKit Agents' Deepgram STT and TTS plugins and its fallback adapters take over the real-time path, and a thin LLM node calls the interview service's voice turn (U7 was dropped). Until then, the current speech code stays; after U8 it's only needed for the pause-and-continue fallback flow.
 
 **Split into four sub-slices.** U3 is too big for one spec, so it runs as U3a, U3b1, U3b2 and U3c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder. Old and new layers live side by side until U3c, but never inside the same task (rule: one owner per concern). Each migration step is checked against the U0 evals before the next one starts.
 
@@ -207,7 +208,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 - the strangler pattern: migrating a live system one piece at a time behind evals
 - the same prompt behaving differently across vendors
 
-**Not included:** LangChain agents (U7 uses LangGraph), LangChain vector stores, circuit breakers, routing by difficulty.
+**Not included:** LangChain agents (U7, LangGraph, was dropped), LangChain vector stores, circuit breakers, routing by difficulty.
 
 **Check first:** LangChain moves fast (in 1.x several retrievers and chains moved to `langchain-classic`). Confirm import paths and the streaming fallback/retry behavior above in the U3a step 1 spike, with tests.
 
@@ -230,7 +231,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 - **Langfuse Prompt Management**: prompts stored with versions and labels (`production`, `staging`), fetched with a cache and a local-file fallback when Langfuse is down. Each generation is linked to the prompt version that produced it.
 - **Migration**: the current `.md` files become the seed versions; `interviews_prompt_registry.py` points to Langfuse names and labels, and its `live` / `archived` statuses map to Langfuse labels.
 - **One source of truth**: decide in the spec whether the repo files or Langfuse own the text. Recommended: the repo files are the source (reviewed in git); a sync script pushes them to Langfuse, the app reads Langfuse with the files as fallback, and a test fails if the two differ.
-- **Guard the `production` label**: changing it changes what every interview sends, with no deploy. Until U6's regression gate exists, promote a version only after running its evals by hand; after U6, the gate decides.
+- **Guard the `production` label**: changing it changes what every interview sends, with no deploy. Until U6's regression gate exists (U6 is after the MVP), promote a version only after running its evals by hand and reading the result; after U6, the gate decides.
 
 **You learn:**
 - templates as contracts (inputs validated before the call)
@@ -253,7 +254,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 
 **What the user sees:** Interviews that are at least as well grounded as today, with evidence that the notes help.
 
-**Split into sub-slices.** U5 mixes several kinds of work: measuring (eval data, no app code), deciding where the notes help (prompt and retrieval-count changes judged by a blind ranking), giving the notes a new job (judging answers, measured by the decide and feedback evals) and watching and tuning retrieval (each change judged by a number). They run as U5a, U5n, U5d and U5c, in that order, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. U5n was added on 2026-12-03, when U5a's blind ranking found the notes did not help; U5d was added on 2026-12-04, when U5n turned the notes off for every interview with a job description or a résumé; U5b was folded into U5d and U5c on 2026-12-06.
+**Split into sub-slices.** U5 mixes several kinds of work: measuring (eval data, no app code), deciding where the notes help (prompt and retrieval-count changes judged by a blind ranking), giving the notes a new job (judging answers, measured by the decide and feedback evals) and watching and tuning retrieval (each change judged by a number). They run as U5a, U5n and U5d, in that order (U5c moved after the MVP on 2026-12-06), each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. U5n was added on 2026-12-03, when U5a's blind ranking found the notes did not help; U5d was added on 2026-12-04, when U5n turned the notes off for every interview with a job description or a résumé; U5b was folded into U5d and U5c on 2026-12-06.
 
 **U5a: Measure** (steps 1-3; needs U0, U3b2)
 1. **A notes-vs-no-notes check.** Fill in a blind ranking sheet (`--task generation`, arm A against a notes arm, then `--task ranking`). The skill-coverage scores are noisy (0.18 to 0.28 between repeats of the same code) and can't answer this. If the notes don't win, fix the note content or how the prompt uses them before anything else in this slice.
@@ -265,7 +266,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
    - cases with more than one expected chunk
 3. **Test the real query path.** Production embeds the LLM-written job-description summary (or the raw job description when there is no summary), but the cases are hand-written, clean texts. Add cases built from messy real postings (benefits, boilerplate) and from their summaries.
 
-Run the retrieval eval on the new set and keep its threshold sweep output: U5c reads it.
+Run the retrieval eval on the new set and keep its threshold sweep output: U5c (after the MVP) reads it.
 
 Done when (U5a):
 - the notes-vs-no-notes result is recorded in the slice's learnings, with the decision it led to (settle first whether the notes arm is today's six-note prompt or something new)
@@ -296,7 +297,7 @@ interview has a job description and/or a résumé, on (6) with neither**, becaus
 interview and the notes pulled it away. Shipped as `RETRIEVAL_TOP_K_BY_INPUT` (jd 0, jd_resume 0, resume 0, neither 6);
 those interviews skip retrieval entirely (`retrieval_skipped:notes_off`). The change runs (JD-leads prompts, 3 notes,
 no notes with a JD) were skipped, since none could change the decision. New generation baseline rows: the U5n rows in
-`docs/evals/baselines.md`. What this means for U5c: production notes now come only from filter mode (neither has no
+`docs/evals/baselines.md`. What this means for U5c (after the MVP): production notes now come only from filter mode (neither has no
 query), so the filter-mode item below matters most, and vector-mode changes only pay off if notes return (PM1, after the MVP).
 
 **U5d: Focus the questions** (steps 5-6; needs U5n; added 2026-12-04, trimmed for the MVP on 2026-12-06)
@@ -331,20 +332,6 @@ Result (`docs/features/u5d-focus-and-judge/`; comparison `docs/evals/u5d-topic-o
 - Part 1 done: ingest warns about sections without a Strong or a Weak answer (30 of 75 shipped sections do; fixing them is PM1 note work).
 - Part 2: arms S (U5n as shipped) and O (topic order) on 14 setups, 2 repeats, blind ranking by the maintainer. JD only: S 5, O 3, so v11 is not kept. JD + résumé and résumé only share v12 and were decided together: O 3, S 2, not behind in either, so v12 ships (`PROFILE_TOKEN_ALLOWANCE` went to 1,300 for v12's longer prompt). The résumé verdict is thin and a larger setup set would settle it.
 
-**U5c: Eval-gated changes** (steps 8-9; needs U5a and U5d)
-8. **See what production does** (plain code, from the former U5b; do it first, it shows which change below is worth trying):
-   - retrieval mode and outcome shares (vector, filter, degraded, skipped, `notes_off`) and the score distribution in the interview report
-   - stop tests writing fake-embedding retrieval lines into the real `logs/app.log`
-   - optional: notes and chunks per role and level in the ingest output
-9. **Small changes, one per eval run.** Compare each against the latest baseline (U5n's, or U5d's if it kept a change), keep one only if the numbers say so, and write down the result either way. A change that alters which notes reach the prompt is also judged by a blind ranking, not only by recall. Ending with none kept is a valid result. Since U5n, production notes come only from filter mode (interviews with neither input), so the first two items matter now; the others moved with PM1 (see "After the MVP"), since they only pay off if it brings vector retrieval back or shows the notes are worth growing:
-   - filter mode takes one chunk per note file first (round-robin), then fills the rest, instead of a plain seeded shuffle (interviews without a job description get recall@5 of 0.506 today)
-   - pass each main question only the notes not yet used, instead of all six every time (judge by distinct competencies and prompt tokens)
-
-Done when (U5c):
-- the interview report shows how often interviews ran in each mode, with the score distribution, and tests no longer write into the real log
-- every change that was tried has its result written down, and the ones that didn't help are not kept
-- a change that stays is compared with the latest baseline (same model, at least 2 repeats) and recorded as a new baseline row
-
 **Feedback grounded in the notes** (once a candidate follow-up slice outside U5) was part of U5d's step 7 and is now in PM1.
 
 **You learn:**
@@ -355,77 +342,73 @@ Done when (U5c):
 
 **Not included:** hybrid search, reranking and query rewriting, and growing the corpus for its own sake.
 
-**Done when:** U5a, U5n, U5d and U5c are each done (their lists above).
+**Done when:** U5a, U5n and U5d are each done (their lists above). U5c moved after the MVP on 2026-12-06.
 
-### U6: Langfuse evaluators
+### U7: LangGraph turn graph + tool use (dropped on 2026-12-06)
 
-**Goal:** Automated quality scores you can trust, offline on datasets and online on live traces.
+Dropped for this project: the maintainer will not learn LangGraph here, and U8 doesn't need it. The service already has a streamable turn (`InterviewsAnswerService.stream_answer` yields typed events and saves once at the end), so the LiveKit agent calls a voice turn in the service instead of a graph. Lost with it: the deadline routing inside a graph, tool use (`search_notes`, `get_rubric`) and the tools-vs-pipeline comparison. Pick U7 up again only if one of those is wanted.
 
-**What you build:**
-- **LLM-as-judge evaluators** for the interviewer and feedback (relevance, level fit, follow-up quality, rubric adherence), with the judge prompt as data and structured scores validated with Pydantic.
-- **Calibration**: grade a sample by hand (Langfuse annotation queues), compare with the judge, and only rely on the judge once agreement is measured and acceptable.
-- **Offline**: judge evaluators added to the existing `run_experiment` datasets, so a prompt or model change shows a score diff.
-- **Online**: evaluators scoring a sample of live traces. Decide what is sent to the judge model (sampling, redaction), since interview answers are personal data.
-- **A regression gate**: a script that fails when a run scores below the baseline by more than the noise margin.
-
-**You learn:**
-- judge bias (position, length, self-preference) and how calibration exposes it
-- offline vs. online evaluation
-- evaluation as a deploy gate
-
-**Done when:**
-- you can state the judge's agreement with your grades as a number
-- a deliberately worse prompt fails the regression gate
-- live traces in Langfuse carry judge scores, without raw answers going anywhere they shouldn't
-
-### U7: LangGraph turn graph + tool use
-
-**Goal:** The interview turn as an explicit state graph, then a bounded tool loop inside it, with the code still deciding what's allowed.
-
-**What you build:**
-- **Turn graph**: nodes for decide → write → settle (retrieval stays at interview start, and its notes are part of the state), with conditional edges (follow-up vs. next main question, the follow-up cap, last question). State is a typed object rebuilt from Postgres on each request. **Postgres stays the source of truth**; no LangGraph checkpointer for the session unless the spec gives a reason.
-- **Streaming**: the graph streams tokens and progress events, and the existing SSE route and the U8 agent both consume it.
-- **The deadline in the graph**: the turn's `Deadline` lives in the graph state, and conditional edges route around slow steps when time runs short (for example skip decide and write the next main question), replacing the U3 `asyncio.timeout` helpers.
-- **Same rules**: one atomic save, and a client that disconnects saves nothing.
-- **Tool use (old Slice 9)**: read-only tools such as `search_notes(role, level, topic)` (the first time retrieval can happen per turn, reusing the current retriever from U3b2) and `get_rubric(criterion)` with Pydantic argument schemas, an allowlist, a cap on calls per turn, a timeout per tool, everything scoped to the session and user, and tool results treated as untrusted.
-- **A comparison**: the tool-using graph vs. the fixed pipeline, on cost, latency and quality.
-
-**You learn:**
-- state machines vs. agents, and when to use which
-- conditional edges, reducers, streaming modes
-- indirect prompt injection through tool results
-
-**Not included:** write tools, multi-agent setups, long-running autonomy.
-
-**Done when:**
-- the U0 interviewer evals match on the graph version (no behavior change before tools)
-- a fake model that asks for tools forever still ends the turn at the limit
-- a tool result containing an instruction doesn't change behavior
-- you can say with numbers whether tools beat the fixed pipeline
-
-### U8: LiveKit real-time interview + ElevenLabs
+### U8: LiveKit real-time interview (Deepgram)
 
 **Goal:** A real conversation instead of record → upload → wait → listen. The candidate speaks, the interviewer answers within about a second, and either side can interrupt.
 
 **What the user sees:** A live voice interview that feels like a call.
 
+**Split into sub-slices (added on 2026-12-06).** U8 is the biggest change, so it runs as U8a, U8b and U8c, in that order, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder. U8a is a spike with no product code: its numbers decide the design of the other two. U8 needs U3c only; U7 (LangGraph) was dropped.
+
 **Decide in the spec first:**
 - **LiveKit Cloud or self-hosted** LiveKit server (Cloud is simpler to start; self-hosting is more DevOps to learn), with its URL and keys from config.
 - **Where the agent lives**: an entry point in this repo (it reuses the services and models), or its own service.
-- **The client side**: the Next.js app needs the LiveKit client SDK, a room UI and microphone handling. That's its own frontend plan.
-- **Privacy**: live audio now streams to the STT vendor and text to the TTS vendor for the whole call. Check what each vendor keeps.
+- **The client side**: the Next.js app needs the LiveKit client SDK, a room UI and microphone handling. That's its own frontend plan, and U8b can't run live without it.
+- **Privacy**: live audio now streams to Deepgram for the whole call, and the interviewer's text goes to Deepgram for speech. Check what it keeps.
+- **Speech vendor**: Deepgram only, for both STT and TTS (Aura). ElevenLabs is out of this project; the maintainer will explore it elsewhere.
 
-**What you build:**
-- **A spike first**: a minimal LiveKit agent with streaming Deepgram STT, your LLM and ElevenLabs TTS, measuring end-to-end latency before touching the real pipeline.
-- **An agent worker** (a separate process, e.g. `agent/` or its own service) that joins the interview's room and runs the U7 turn graph as its LLM (through LiveKit's LangChain plugin, or a thin custom LLM node if the plugin doesn't fit the graph's events). It keeps to the layer rules: the agent is a new entry point like a route, and it talks to services.
-- **Speech through LiveKit plugins**: Deepgram STT and ElevenLabs TTS as LiveKit plugins, with LiveKit's fallback adapters for vendor outages. These replace the REST speech adapters on the real-time path.
+**The turn, without U7.** `InterviewsAnswerService.stream_answer` already yields typed events (`PhaseChanged`, `ActionKnown`, `ReactionChosen`, `Delta`, `Reset`, `Settled`) and ends with exactly one `TurnSaved` or `TurnFailed`, with one save at the end. The agent calls a voice turn built on it, in the service; the agent file stays a thin adapter. Voice needs three things the text path doesn't have:
+- **No speech before the write is accepted.** A rejected draft is retracted with `Reset` in the text UI; audio already played can't be retracted.
+- **A partial save on barge-in.** Today a cancelled stream saves nothing; on the voice path an interrupted interviewer turn is saved as partial.
+- **A turn context outside an HTTP request**: the agent has no request, so no `Depends` wiring and no per-request database session. The `TurnContext` is built by `AnswerService.prepare_answer(user, session_id, AnswerIn)`, which needs the `User` row and a database session (`SessionLocal()` works outside a request, as the eval and ingest tools show; the session is synchronous).
+
+**U8a: Spike** (no product code; needs U3c)
+- **A minimal LiveKit agent** with streaming Deepgram STT, your LLM and Deepgram Aura TTS, measuring end-to-end latency before touching the real pipeline.
+- **Can the agent call the turn?** Iterate `stream_answer` from the agent, and find out how it builds the `AnswerService` and its `TurnContext` outside a request (who owns the database session, and keeping its blocking calls off the agent's event loop).
+- **What decide costs.** Measure what the decide call adds before the first audio, and how long the text must be held back so that a `Reset` can never follow speech. Today `Reset` fires only after the whole draft is parsed and checked (or on a model error mid-stream), so the hold-back is the full write time: measure that. Checking the first sentence early so speech can start sooner is an idea for U8b, not a spike step. Decide from the numbers whether the voice turn skips decide or runs it in parallel.
+
+Decided for U8a (2026-12-06):
+- **LiveKit Cloud** (free tier; URL and keys from config), for the spike and U8b. Self-hosting is not part of the MVP.
+- **Spike code in `spikes/u8a/`**, outside `app/`: not tested, not layer-checked, kept as a reference for U8b and deleted when U8b lands. It is the only place outside `app/ai` allowed to import LiveKit or LangChain, and only until then.
+- **Latency target: p50 ≤ 1.5 s** from the end of the candidate's speech to the first interviewer audio.
+- **New dependency:** `livekit-agents[deepgram]` (1.9.1 supports Python 3.10 to 3.15, so 3.14 is fine); the spec says what it brings in and its weight.
+- **Still to check in the spec:** what Deepgram keeps from live audio and from text sent for speech (privacy); no raw transcripts in logs.
+
+Done when (U8a):
+- over at least 20 turns, written to `docs/features/u8a-livekit-spike/learnings.md`: p50 and p90 for end-to-end latency, the decide cost and the full-write (hold-back) time, each against the 1.5 s target
+- the agent has run one real `stream_answer` turn with an `AnswerService` built outside a request, and the learnings say how
+- the voice-turn design for U8b (skip decide, or run it in parallel, and the hold-back rule) is decided from those numbers and written in the learnings
+
+Not included (U8a): product code in `app/`, the client screen, the token route, saving turns from the agent, barge-in and turn-taking tuning, LiveKit's fallback adapters, cost per minute (U8b).
+
+**U8b: A live interview end to end** (needs U8a, and the client slice: a live call screen in the Next.js project, planned after U8a, built in parallel with U8b; added to the tracker then)
+- **A voice-turn function in the service**, built on `stream_answer`: no speech of model-written text before the write is accepted (`TurnSaved`), every other rule unchanged. **U8a decided (2026-12-06):** decide stays in sequence; the turn starts with a short ready-made acknowledgement that needs no LLM (first audio near 1.1 s, an estimate), then the saved question is spoken (about 1.8 s after the turn starts). U8b settles which acknowledgements can be chosen before decide runs. The SSE route keeps its current turn.
+- **An agent worker** (a separate process, e.g. `agent/` or its own service) that joins the interview's room. It is a new entry point like a route and talks to services; its LLM node only calls the voice turn.
+- **Speech through LiveKit plugins**: Deepgram STT and TTS as LiveKit plugins, with LiveKit's fallback adapters for vendor outages. These replace the REST speech adapters on the real-time path.
 - **Token issuing in FastAPI**: an authenticated route that checks session ownership and returns a short-lived LiveKit access token for that room only.
-- **Turn-taking**: voice activity detection plus LiveKit's end-of-turn model, tuned for interviews (candidates pause to think, so don't cut them off).
-- **Interruptions (barge-in)**: the candidate speaks over the interviewer → TTS stops, and the partial interviewer text is recorded as such.
-- **ElevenLabs** as the TTS plugin (key, voice and model from config), compared with Deepgram Aura on latency, cost per character and voice quality.
 - **Persistence**: transcripts and turns saved through the same services as today, so feedback and reports keep working.
 - **Observability**: per-turn latency broken down (STT final → first LLM token → first audio byte), plus cost per minute.
-- **Fallback**: the current pause-and-continue voice flow stays available when LiveKit or a vendor is down.
+
+Done when (U8b):
+- a live interview runs start to finish in real time and is saved like a normal one
+- p50 time from the end of the candidate's speech to the first interviewer audio is measured and written down
+- a user can't join another user's room (token tests)
+
+**U8c: Real-time behaviour** (needs U8b)
+- **Turn-taking**: voice activity detection plus LiveKit's end-of-turn model, tuned for interviews (candidates pause to think, so don't cut them off).
+- **Interruptions (barge-in)**: the candidate speaks over the interviewer → TTS stops, and the partial interviewer text is saved as partial. This is the only place the "a cancelled turn saves nothing" rule changes, and only on the voice path.
+- **Fallback**: the current pause-and-continue voice flow stays available when LiveKit or Deepgram is down.
+
+Done when (U8c):
+- interrupting the interviewer stops its speech and saves the partial text
+- a candidate who pauses to think is not cut off in a hands-on test
+- the old voice flow still works as the fallback
 
 **You learn:**
 - real-time voice architecture: WebRTC, rooms, agent workers
@@ -433,14 +416,9 @@ Done when (U5c):
 - turn detection and interruption handling
 - cost per conversation minute across STT, LLM and TTS
 
-**Not included:** phone calls (SIP), video, multiple candidates in a room.
+**Not included:** phone calls (SIP), video, multiple candidates in a room, a second speech vendor (ElevenLabs).
 
-**Done when:**
-- a live interview runs start to finish in real time and is saved like a normal one
-- p50 time from the end of the candidate's speech to the first interviewer audio is measured and written down
-- interrupting the interviewer stops its speech
-- a user can't join another user's room (token tests)
-- the old voice flow still works as the fallback
+**Done when:** U8a, U8b and U8c are each done (their lists above).
 
 ## After the MVP
 
@@ -493,6 +471,46 @@ neither input (as U5n shipped), or remove the knowledge base.
 **Done when:** each call's keep/drop decision (or the stop rule) is written down with its comparison file, and the
 follow-ups above are either done, or recorded as not needed.
 
+### U5c: Eval-gated changes (moved out of U5 on 2026-12-06)
+
+Cut from the MVP: since U5n, notes reach a prompt only in interviews with neither a job description nor a résumé, so tuning retrieval has a small payoff for the MVP. It needs U5a and U5d (both done) and, for its vector-mode and notes items, PM1's outcome. Its test-log fix is a small bug and can be done as a chore at any time. It starts after PM1, together with the evaluation work in U6.
+
+8. **See what production does** (plain code, from the former U5b; do it first, it shows which change below is worth trying):
+   - retrieval mode and outcome shares (vector, filter, degraded, skipped, `notes_off`) and the score distribution in the interview report
+   - stop tests writing fake-embedding retrieval lines into the real `logs/app.log`
+   - optional: notes and chunks per role and level in the ingest output
+9. **Small changes, one per eval run.** Compare each against the latest baseline (U5n's, or U5d's if it kept a change), keep one only if the numbers say so, and write down the result either way. A change that alters which notes reach the prompt is also judged by a blind ranking, not only by recall. Ending with none kept is a valid result. Since U5n, production notes come only from filter mode (interviews with neither input), so the first two items matter now; the others moved with PM1 (see "After the MVP"), since they only pay off if it brings vector retrieval back or shows the notes are worth growing:
+   - filter mode takes one chunk per note file first (round-robin), then fills the rest, instead of a plain seeded shuffle (interviews without a job description get recall@5 of 0.506 today)
+   - pass each main question only the notes not yet used, instead of all six every time (judge by distinct competencies and prompt tokens)
+
+Done when (U5c):
+- the interview report shows how often interviews ran in each mode, with the score distribution, and tests no longer write into the real log
+- every change that was tried has its result written down, and the ones that didn't help are not kept
+- a change that stays is compared with the latest baseline (same model, at least 2 repeats) and recorded as a new baseline row
+
+### U6: Langfuse evaluators (moved after the MVP on 2026-12-06)
+
+Skipped for the MVP: the maintainer's blind ranking stays the judge, and the `production` prompt label stays guarded by hand (promote a version only after running its evals and reading the result). U6 only needs U0, so it can start as soon as the manual ranking becomes the bottleneck, for example when a judge is needed to compare prompt or model changes.
+
+**Goal:** Automated quality scores you can trust, offline on datasets and online on live traces.
+
+**What you build:**
+- **LLM-as-judge evaluators** for the interviewer and feedback (relevance, level fit, follow-up quality, rubric adherence), with the judge prompt as data and structured scores validated with Pydantic.
+- **Calibration**: grade a sample by hand (Langfuse annotation queues), compare with the judge, and only rely on the judge once agreement is measured and acceptable.
+- **Offline**: judge evaluators added to the existing `run_experiment` datasets, so a prompt or model change shows a score diff.
+- **Online**: evaluators scoring a sample of live traces. Decide what is sent to the judge model (sampling, redaction), since interview answers are personal data.
+- **A regression gate**: a script that fails when a run scores below the baseline by more than the noise margin.
+
+**You learn:**
+- judge bias (position, length, self-preference) and how calibration exposes it
+- offline vs. online evaluation
+- evaluation as a deploy gate
+
+**Done when:**
+- you can state the judge's agreement with your grades as a number
+- a deliberately worse prompt fails the regression gate
+- live traces in Langfuse carry judge scores, without raw answers going anywhere they shouldn't
+
 ## How to make it stick
 
 Same habit as the first path: each slice gets `docs/features/<slice>/` with `spec.md`, `plan.md`, `task.md` and `learnings.md`, and its learnings record the before/after numbers, not just what was built.
@@ -508,14 +526,17 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
   - [x] U3b2: Retrieval (embeddings, retriever, splitter) - implemented 2026-11-27, reviewed (low)
   - [x] U3c: Fallback chain + remove the old layer - implemented 2026-11-28, evals unchanged (`docs/evals/u3c-chain-vs-baseline.md`), review pending
 - [ ] U4: Prompt templates + Langfuse Prompt Management
-- [ ] U5: Improve the current RAG (targeted; scope changed 2026-12-02)
+- [x] U5: Improve the current RAG (targeted; scope changed 2026-12-02) - done 2026-12-06 (U5a, U5n and U5d; U5c moved after the MVP)
   - [x] U5a: Measure (notes vs no notes, eval gaps, real query path, new baseline row) - implemented 2026-12-03, notes verdict "not shown" (follow-up U5n before U5c), new retrieval baseline in `docs/evals/baselines.md`, review pending
   - [x] U5n: Make the notes help (prompt use of the notes, judged by a blind ranking; added 2026-12-03) - implemented 2026-12-04: the maintainer's blind ranking decided notes off with a job description and/or a résumé, on with neither (`RETRIEVAL_TOP_K_BY_INPUT`); change runs skipped; U5n baseline rows in `docs/evals/baselines.md`; reviewed (low)
-  - [x] U5d: Focus the questions (notes ready to judge with; topic order per input case; added 2026-12-04, trimmed for the MVP on 2026-12-06: notes judging answers moved to PM1) - done 2026-12-06: ingest rubric warnings and note guide fixed; the maintainer's blind ranking kept the topic order (v12) for interviews with a résumé (thin: 3 against 2), kept v5 for job-description-only (v11 lost 3 to 5), neither unchanged; `docs/evals/u5d-topic-order-vs-baseline.md`, `docs/features/u5d-focus-and-judge/learnings.md`. **Next: U5c**
-  - [ ] U5c: Eval-gated changes (production shares and the test-log fix first; then each change kept only if the numbers say so)
+  - [x] U5d: Focus the questions (notes ready to judge with; topic order per input case; added 2026-12-04, trimmed for the MVP on 2026-12-06: notes judging answers moved to PM1) - done 2026-12-06: ingest rubric warnings and note guide fixed; the maintainer's blind ranking kept the topic order (v12) for interviews with a résumé (thin: 3 against 2), kept v5 for job-description-only (v11 lost 3 to 5), neither unchanged; `docs/evals/u5d-topic-order-vs-baseline.md`, `docs/features/u5d-focus-and-judge/learnings.md`. **Next: U8a**
   - U5b (see and keep honest) was folded into U5d and U5c on 2026-12-06; it is no longer a separate slice
-- [ ] U6: Langfuse evaluators (LLM-as-judge, online evals, regression gate)
-- [ ] U7: LangGraph turn graph + tool use
-- [ ] U8: LiveKit real-time interview + ElevenLabs
+- U7: LangGraph turn graph + tool use - dropped on 2026-12-06 (not learning LangGraph in this project; U8 calls a voice turn in the service)
+- [ ] U8: LiveKit real-time interview (Deepgram only; ElevenLabs is out of this project)
+  - [x] U8a: Spike (latency, what decide adds, can the agent call `stream_answer`; no product code) - done 2026-12-06: Run A (floor) end to end p50 1711 ms / p90 2543 ms over 23 measured turns, Run B (real turn, full hold-back) p50 3410 ms / p90 5301 ms over 20; the agent runs `stream_answer` outside a request; U8b design decided: instant acknowledgement, then the question held back until `TurnSaved`; `docs/features/u8a-livekit-spike/learnings.md`. **Next: U8b**
+  - [ ] U8b: A live interview end to end (voice turn in the service, agent worker, token route, saved turns)
+  - [ ] U8c: Real-time behaviour (turn-taking, barge-in with a partial save, the old voice flow as the fallback)
 - After the MVP:
   - [ ] PM1: Notes judge the answers (one note per main question for the follow-up decision and feedback; moved out of U5d on 2026-12-06), with its follow-ups (vector-mode tuning, new notes, sharper per-level criteria)
+  - [ ] U5c: Eval-gated changes (retrieval outcome shares and the test-log fix first; round-robin filter mode and unused notes only if the shares justify them; moved out of U5 on 2026-12-06)
+  - [ ] U6: Langfuse evaluators (LLM-as-judge, online evals, regression gate; moved after the MVP on 2026-12-06)
