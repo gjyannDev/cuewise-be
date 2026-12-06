@@ -16,7 +16,8 @@ heading keeps each piece about one competency, so a match brings back one focuse
 
 Notes may hold third-party text (skills from real job postings), so before anything is embedded every file is checked:
 hidden characters fail it (they can carry instructions a reviewer can't see), and instruction-like phrases are listed
-as warnings for a human to look at.
+as warnings for a human to look at. Each section is also checked as a rubric (one Strong and one Weak answer), because
+judging an answer needs both; a missing or doubled one is a warning too.
 """
 
 import hashlib
@@ -51,6 +52,10 @@ _INSTRUCTION_LIKE = re.compile(
     r"|\byou are now\b|\bsystem prompt\b|\bact as\b|\bnew instructions\b",
     re.IGNORECASE,
 )
+# The labels a section uses for its rubric: "Strong: ..." or "Strong answers ...", same for Weak. Capitalised on purpose:
+# the lowercase words also appear in ordinary sentences.
+_STRONG = re.compile(r"\bStrong\b(?=:| answers?\b)")
+_WEAK = re.compile(r"\bWeak\b(?=:| answers?\b)")
 
 
 # Cuts a note body into {`##` heading: text}; the real one is `ai/retrieval/interviews_split.py` (LangChain, so not imported here).
@@ -149,6 +154,7 @@ def parse_note(file_name: str, text: str, split: SectionSplitter) -> ParsedNote:
         chunks.append(NoteChunk(key, heading, section, source, roles, levels, _hash(roles, levels, source, heading, section), index))
         if _INSTRUCTION_LIKE.search(section):
             warnings.append(f"{key}: instruction-like phrase; review it (third-party text must stay data)")
+        warnings.extend(f"{key}: {problem}" for problem in _rubric_problems(section))
     return ParsedNote(file_name, source, chunks, warnings)
 
 
@@ -210,6 +216,24 @@ def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     fine. A zero vector has no direction: 0."""
     norms = math.hypot(*a) * math.hypot(*b)
     return math.sumprod(a, b) / norms if norms else 0.0
+
+
+def _rubric_problems(section: str) -> list[str]:
+    """Why a section can't serve as a rubric. Judging an answer needs one Strong and one Weak example; a second one of
+    either usually means the section holds two ideas. Reasons only, never note text."""
+    strong, weak = len(_STRONG.findall(section)), len(_WEAK.findall(section))
+    problems = []
+    if not strong and not weak:
+        problems.append("no Strong and no Weak answer; judging an answer needs both")
+    elif not strong:
+        problems.append("no Strong answer; judging an answer needs both a Strong and a Weak one")
+    elif not weak:
+        problems.append("no Weak answer; judging an answer needs both a Strong and a Weak one")
+    if strong > 1:
+        problems.append(f"more than one Strong answer ({strong}); it may be two ideas, consider splitting the section")
+    if weak > 1:
+        problems.append(f"more than one Weak answer ({weak}); it may be two ideas, consider splitting the section")
+    return problems
 
 
 def _check_hidden(file_name: str, text: str) -> None:

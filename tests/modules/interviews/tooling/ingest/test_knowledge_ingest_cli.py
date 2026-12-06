@@ -53,6 +53,17 @@ def test_warnings_are_printed_without_note_text(tmp_path, db, capsys):  # AC4 ex
     assert "Python" not in out
 
 
+def test_a_section_without_a_weak_answer_is_a_warning_and_still_ingests(tmp_path, db, capsys):  # U5d AC1, EC1
+    write(tmp_path, "sql.md", body="## SQL\nProbe joins. Strong: explains one-to-many.\n")
+
+    assert ingest(tmp_path, db) == 0
+
+    out = capsys.readouterr().out
+    assert "warning: sql.md#SQL: no Weak answer" in out
+    assert "joins" not in out and "one-to-many" not in out
+    assert "new=1 " in out
+
+
 def test_a_failure_partway_names_the_chunk_and_exits_1(tmp_path, db, capsys):  # EC13
     write(tmp_path, "cache.md")
 

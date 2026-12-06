@@ -1,0 +1,392 @@
+{
+  "groups": {
+    "complete-behavioral-junior+resume": "resume",
+    "long-history-backend-senior": "jd",
+    "long-history-backend-senior+resume": "jd_resume",
+    "long-job-description-frontend-junior": "jd",
+    "long-job-description-frontend-junior+resume": "jd_resume",
+    "near-empty-data-intern+resume": "resume",
+    "notes-designer-mid": "jd",
+    "notes-devops-senior": "jd",
+    "notes-fullstack-mid": "jd",
+    "notes-mobile-mid": "jd",
+    "notes-qa-junior": "jd",
+    "strong-backend-mid": "jd",
+    "strong-backend-mid+resume": "jd_resume",
+    "strong-backend-mid-no-jd+resume": "resume"
+  },
+  "competencies": {
+    "S": {
+      "complete-behavioral-junior+resume": [
+        [
+          "Collaboration and communication",
+          "Mobile and offline",
+          "Observability and incidents"
+        ],
+        [
+          "Collaboration and communication",
+          "Mobile and offline",
+          "Observability and incidents"
+        ]
+      ],
+      "long-history-backend-senior": [
+        [
+          "API design",
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Observability and incidents",
+          "Ownership and prioritisation",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Observability and incidents",
+          "Ownership and prioritisation",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "long-history-backend-senior+resume": [
+        [
+          "Collaboration and communication",
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Observability and incidents",
+          "Performance and scaling"
+        ],
+        [
+          "Collaboration and communication",
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Performance and scaling"
+        ]
+      ],
+      "long-job-description-frontend-junior": [
+        [
+          "Accessibility",
+          "Collaboration and communication",
+          "Data and transactions",
+          "Frontend UI and state",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "API design",
+          "Frontend UI and state",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "long-job-description-frontend-junior+resume": [
+        [
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Frontend UI and state",
+          "Observability and incidents",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "near-empty-data-intern+resume": [
+        [
+          "Data and transactions"
+        ],
+        [
+          "Data and transactions"
+        ]
+      ],
+      "notes-designer-mid": [
+        [
+          "Ownership and prioritisation",
+          "Testing and quality"
+        ],
+        []
+      ],
+      "notes-devops-senior": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Frontend UI and state",
+          "Observability and incidents"
+        ],
+        [
+          "API design",
+          "Delivery and CI/CD",
+          "Observability and incidents"
+        ]
+      ],
+      "notes-fullstack-mid": [
+        [
+          "API design",
+          "Collaboration and communication",
+          "Data and transactions",
+          "Mobile and offline",
+          "Ownership and prioritisation"
+        ],
+        [
+          "Data and transactions",
+          "Frontend UI and state"
+        ]
+      ],
+      "notes-mobile-mid": [
+        [
+          "Delivery and CI/CD",
+          "Frontend UI and state",
+          "Mobile and offline"
+        ],
+        [
+          "Delivery and CI/CD",
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Security"
+        ]
+      ],
+      "notes-qa-junior": [
+        [
+          "Data and transactions",
+          "Testing and quality"
+        ],
+        [
+          "API design",
+          "Testing and quality"
+        ]
+      ],
+      "strong-backend-mid": [
+        [
+          "API design",
+          "Data and transactions",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Data and transactions",
+          "Mobile and offline",
+          "Observability and incidents",
+          "Testing and quality"
+        ]
+      ],
+      "strong-backend-mid+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Ownership and prioritisation",
+          "Performance and scaling"
+        ]
+      ],
+      "strong-backend-mid-no-jd+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Ownership and prioritisation",
+          "Performance and scaling",
+          "Security"
+        ],
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Performance and scaling",
+          "Security"
+        ]
+      ]
+    },
+    "O": {
+      "complete-behavioral-junior+resume": [
+        [
+          "Collaboration and communication"
+        ],
+        [
+          "Collaboration and communication",
+          "Mobile and offline"
+        ]
+      ],
+      "long-history-backend-senior": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "API design",
+          "Collaboration and communication",
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Observability and incidents",
+          "Ownership and prioritisation",
+          "Performance and scaling"
+        ]
+      ],
+      "long-history-backend-senior+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Observability and incidents",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Frontend UI and state",
+          "Performance and scaling"
+        ]
+      ],
+      "long-job-description-frontend-junior": [
+        [
+          "Accessibility",
+          "Collaboration and communication",
+          "Data and transactions",
+          "Frontend UI and state",
+          "Performance and scaling"
+        ],
+        [
+          "Accessibility",
+          "Data and transactions",
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "long-job-description-frontend-junior+resume": [
+        [
+          "Accessibility",
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Testing and quality"
+        ],
+        [
+          "Accessibility",
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Testing and quality"
+        ]
+      ],
+      "near-empty-data-intern+resume": [
+        [
+          "Data and transactions"
+        ],
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Performance and scaling"
+        ]
+      ],
+      "notes-designer-mid": [
+        [
+          "Testing and quality"
+        ],
+        [
+          "Testing and quality"
+        ]
+      ],
+      "notes-devops-senior": [
+        [
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Frontend UI and state",
+          "Observability and incidents"
+        ],
+        [
+          "Delivery and CI/CD",
+          "Observability and incidents"
+        ]
+      ],
+      "notes-fullstack-mid": [
+        [
+          "Data and transactions",
+          "Testing and quality"
+        ],
+        [
+          "Data and transactions",
+          "Frontend UI and state"
+        ]
+      ],
+      "notes-mobile-mid": [
+        [
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Observability and incidents",
+          "Ownership and prioritisation"
+        ],
+        [
+          "Delivery and CI/CD",
+          "Frontend UI and state",
+          "Mobile and offline"
+        ]
+      ],
+      "notes-qa-junior": [
+        [
+          "Data and transactions",
+          "Testing and quality"
+        ],
+        [
+          "Data and transactions",
+          "Testing and quality"
+        ]
+      ],
+      "strong-backend-mid": [
+        [
+          "API design",
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Observability and incidents"
+        ],
+        [
+          "API design",
+          "Data and transactions",
+          "Mobile and offline"
+        ]
+      ],
+      "strong-backend-mid+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ],
+        [
+          "Collaboration and communication",
+          "Data and transactions",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "strong-backend-mid-no-jd+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Mobile and offline",
+          "Ownership and prioritisation",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ]
+    }
+  }
+}

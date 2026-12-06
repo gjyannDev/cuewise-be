@@ -116,7 +116,7 @@ def test_a_main_write_with_the_profile_is_redacted_but_keeps_its_metadata():  # 
     written, generation = run_write(inputs(candidate_profile=PROFILE))
 
     assert written.reply is not None and written.reply.question == QUESTION
-    assert_redacted(generation, "interviewer_v8_json")
+    assert_redacted(generation, "interviewer_v12_json")
     assert generation.get("usage_details") or generation.get("usage")  # tokens still recorded
 
 
@@ -140,7 +140,7 @@ async def test_a_streamed_main_write_with_the_profile_is_redacted():  # AC10
     written, generation = await run_stream_write(inputs(candidate_profile=PROFILE))
 
     assert written.reply is not None
-    assert_redacted(generation, "interviewer_v8")
+    assert_redacted(generation, "interviewer_v12")
 
 
 @pytest.mark.anyio

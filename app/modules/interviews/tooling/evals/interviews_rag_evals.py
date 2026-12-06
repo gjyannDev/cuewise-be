@@ -26,6 +26,10 @@ full prompt and reply, and its keyword scores. Rank the sheet before opening tho
 U5n: `--arms A,P` (or A with J, F, N) runs the 19 setups grouped by input case (with a job description, both, résumé
 only, neither) and writes a fourth file, `<sheet>.groups.json`, so ranking prints a verdict per input case.
 
+U5d: `--arms S,O` runs the 14 setups that have a job description and/or a résumé (the neither case keeps its prompt, so
+it is not ranked): S is what the app ships after U5n, O is the same with the topic-order prompts (interviewer_v11 for a
+job description alone, interviewer_v12 for a résumé). Ranking prints which prompt each input case keeps.
+
 **Ranking** reads that sheet back once filled in and reports how often each arm ranked first: the main quality signal,
 because the rule metrics are gameable.
 
@@ -87,6 +91,7 @@ from app.modules.interviews.constants.interviews_constants import (
     RETRIEVAL_MIN_SIMILARITY,
     RETRIEVAL_PROFILE_SLOTS,
     RETRIEVAL_TOP_K,
+    RETRIEVAL_TOP_K_BY_INPUT,
     InputCase,
     InterviewType,
     JobRole,
@@ -135,21 +140,44 @@ RAG_TASKS = ("retrieval", "generation", "ranking")
 # U5n adds P (notes on: 6 for every case, the app before U5n shipped), J (P's notes, "JD leads" prompts), F (3 notes) and
 # N (P with no notes when a job description is given). They run on the grouped setups (load_grouped_setups), only with A, whose
 # meaning there is "no notes, the résumé when the setup has one".
-ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N")
+ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O")
 DEFAULT_ARMS = ("A", "B", "C")
 PROFILE_ARMS = frozenset({"D", "E"})
 U5N_ARMS = frozenset({"P", "J", "F", "N"})
+# U5d: S is the app after U5n (its retrieval counts and routed prompts), O is S with the topic-order prompts pinned. They
+# run only with each other, on the setups that have a job description and/or a résumé.
+U5D_ARMS = frozenset({"S", "O"})
+GROUPED_ARMS = U5N_ARMS | U5D_ARMS
 # The arms whose retrieval gets the résumé's query, as the app does for an interview that opted in.
-PROFILE_QUERY_ARMS = frozenset({"E"}) | U5N_ARMS
+PROFILE_QUERY_ARMS = frozenset({"E"}) | GROUPED_ARMS
+
+
+class PinnedPrompts(NamedTuple):
+    """Versions an arm pins on the stream route's variants; None leaves a variant on its registry route."""
+
+    plain: str | None = None
+    notes: str | None = None
+    profile: str | None = None
+
+
 # Arm J pins these on the stream route: the notes variant, then the profile variant (U5n Step 5).
 JD_LEADS_PROMPTS = ("interviewer_v9", "interviewer_v10")
+# Arm S: what the app sent after U5n and before U5d shipped v12 (2026-12-06). Pinned, so S stays the baseline of the topic-order
+# comparison after the routes move; the older arms follow the routes, so their profile variant now sends v12.
+SHIPPED_BEFORE_U5D = PinnedPrompts(plain="interviewer_v5", notes="interviewer_v7", profile="interviewer_v8")
+# Arm O: v11 for a job description alone (the plain variant), v12 for a résumé (the profile variant); neither is unchanged.
+TOPIC_ORDER_PROMPTS = PinnedPrompts(plain="interviewer_v11", profile="interviewer_v12")
+_U5D_PINS = {"S": SHIPPED_BEFORE_U5D, "O": TOPIC_ORDER_PROMPTS}
 # The notes count per input case of the notes arms. NOTES_ON is 6 for every case, the app before U5n shipped notes off
 # with a job description or a résumé: B-E, P and J keep measuring "notes on", so a re-run reproduces the fresh sheet.
 # F and N change it; each is what would ship if kept, so a kept arm becomes a constant change.
 NOTES_ON: dict[InputCase, int] = {case: RETRIEVAL_TOP_K for case in InputCase}
-U5N_COUNTS: dict[str, dict[InputCase, int]] = {
+U5N_COUNTS: dict[str, dict[InputCase, int]] = {  # holds the U5d arms S and O too: the name predates them
     "F": {case: 3 for case in InputCase},
     "N": NOTES_ON | {InputCase.jd: 0, InputCase.jd_resume: 0},
+    # U5d: S and O use the counts the app ships (no notes with a job description or a résumé), so only the prompt differs.
+    "S": dict(RETRIEVAL_TOP_K_BY_INPUT),
+    "O": dict(RETRIEVAL_TOP_K_BY_INPUT),
 }
 # What each arm sends, from the stream route (the generation eval runs the streamed turn).
 _REGISTRY = prompt_registry()
@@ -162,10 +190,14 @@ BLOCKING_ARM_PROMPTS = {
 
 
 def u5n_arm_prompts(arm: str) -> dict[str, str]:
-    """What a U5n arm sends on the stream route, chosen per write as the app does: the plain version without notes or a
-    résumé, the notes version with notes only, the profile version with a résumé (notes or not). `interviewer` is the
-    version the arm's run is named after."""
+    """What a grouped arm sends on the stream route, chosen per write as the app does: the plain version without notes or
+    a résumé, the notes version with notes only, the profile version with a résumé (notes or not). `interviewer` is the
+    version the arm's run is named after. S and O send fixed versions (before U5d, and the topic order); the rest the
+    routed ones."""
     stream = "interviews/interviewer_stream"
+    if pins := _U5D_PINS.get(arm):
+        assert pins.plain and pins.profile
+        return {"interviewer": pins.plain, "interviewer_plain": pins.plain, "interviewer_profile": pins.profile}
     plain = _REGISTRY.route(stream, "plain")
     notes, profile = (
         JD_LEADS_PROMPTS
@@ -177,6 +209,24 @@ def u5n_arm_prompts(arm: str) -> dict[str, str]:
         "interviewer_plain": plain,
         "interviewer_profile": profile,
     }
+
+
+def _arm_pins(arm: str) -> PinnedPrompts | None:
+    """The versions an arm pins; None sends what the registry routes."""
+    if arm == "J":
+        return PinnedPrompts(notes=JD_LEADS_PROMPTS[0], profile=JD_LEADS_PROMPTS[1])
+    return _U5D_PINS.get(arm)
+
+
+def _grouped_for(arms: Sequence[str]) -> dict[str, GroupedSetup]:
+    """The grouped setups an arm set runs on; empty for the older arms (they keep their own setups). The U5d arms leave
+    out the neither case: its prompt is unchanged, so there is nothing to rank."""
+    if not GROUPED_ARMS & set(arms):
+        return {}
+    setups = load_grouped_setups()
+    if U5D_ARMS & set(arms):
+        setups = [s for s in setups if s.group != InputCase.neither]
+    return {s.case.id: s for s in setups}
 # Neutral sheet labels, one per arm in the run, in a seeded random order per setup.
 LABELS = ("X", "Y", "Z", "V", "W")
 _COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five"}
@@ -396,6 +446,58 @@ def group_verdicts(
     verdicts = {case.value: _group_verdict(case, firsts, groups, variety, arm) for case in InputCase if case != InputCase.jd_resume}
     verdicts[InputCase.jd_resume.value] = _check_verdict(firsts, groups, arm, verdicts[InputCase.jd.value])
     return {case.value: verdicts[case.value] for case in InputCase}
+
+
+class TopicOrderVerdict(NamedTuple):
+    outcome: Literal["ship", "keep", "no verdict"]
+    message: str
+
+
+def topic_order_verdicts(
+    firsts: Mapping[str, str], groups: Mapping[str, str], *, arm: str = "O", baseline: str = "S"
+) -> dict[str, TopicOrderVerdict]:
+    """U5d: which input cases keep the topic-order prompt, from the blind ranking of `arm` (the topic order) against
+    `baseline` (what U5n ships); `firsts` maps each ranked setup to the arm ranked first. A job description alone
+    (prompt v11) is decided on its own: the topic order must be first in strictly more setups (a tie keeps the
+    baseline). A résumé, with or without a job description, shares one prompt (v12), so those two cases are decided
+    together: the topic order must be first in strictly more of the pooled setups and not behind in either case.
+    The neither case is not ranked: its prompt is unchanged."""
+
+    def tally(group: InputCase) -> tuple[int, int, int]:
+        ranked = [first for setup, first in firsts.items() if groups.get(setup) == group]
+        return len(ranked), ranked.count(arm), ranked.count(baseline)
+
+    def counts(ranked: int, won: int, lost: int) -> str:
+        return f"{arm} first in {won}, {baseline} first in {lost}, of {ranked} ranked setups"
+
+    def too_few(group: InputCase, ranked: int) -> str:
+        return f"{ranked} ranked {group.value} setups; at least {MIN_GROUP_RANKED[group]} are needed (re-run the left-out setups)"
+
+    ranked, won, lost = tally(InputCase.jd)
+    if ranked < MIN_GROUP_RANKED[InputCase.jd]:
+        verdicts = {InputCase.jd.value: TopicOrderVerdict("no verdict", f"no verdict: {too_few(InputCase.jd, ranked)}")}
+    elif won > lost:
+        verdicts = {InputCase.jd.value: TopicOrderVerdict("ship", f"ship v11: {counts(ranked, won, lost)}")}
+    else:
+        verdicts = {InputCase.jd.value: TopicOrderVerdict("keep", f"keep v5: {counts(ranked, won, lost)}")}
+
+    cases = (InputCase.jd_resume, InputCase.resume)
+    tallies = {case: tally(case) for case in cases}
+    short = [case for case in cases if tallies[case][0] < MIN_GROUP_RANKED[case]]
+    if short:
+        message = "no verdict: " + "; ".join(too_few(case, tallies[case][0]) for case in short)
+        outcome = TopicOrderVerdict("no verdict", message)
+    else:
+        pool = tuple(sum(t[i] for t in tallies.values()) for i in range(3))
+        behind = [case.value for case in cases if tallies[case][1] < tallies[case][2]]
+        detail = f"{counts(*pool)}; " + ", ".join(f"{case.value}: {tallies[case][1]} v {tallies[case][2]}" for case in cases)
+        if pool[1] > pool[2] and not behind:
+            outcome = TopicOrderVerdict("ship", f"ship v12: {detail}")
+        elif behind:
+            outcome = TopicOrderVerdict("keep", f"keep v8: {', '.join(behind)} is behind; {detail}")
+        else:
+            outcome = TopicOrderVerdict("keep", f"keep v8: {detail}")
+    return {**verdicts, **{case.value: outcome for case in cases}}
 
 
 def _tally(firsts: Mapping[str, str], groups: Mapping[str, str], group: str, arm: str) -> tuple[int, int, int, str]:
@@ -680,15 +782,15 @@ def simulate_main_questions(
     max_tokens: int,
     profile: CandidateProfile | None = None,
     blocking: bool = False,
-    pinned: tuple[str, str] | None = None,
+    pinned: PinnedPrompts | None = None,
 ) -> list[WrittenQuestion]:
     """One interview's main questions through the streamed writer's text format (the arm's prompt: v5, v7, or v8 with
     a profile), with a canned neutral answer between them and no decide call or follow-ups. `blocking` writes them
     with the JSON writer instead (v4, v7_json, v8_json), parsed as the blocking answer route parses them. `pinned`
-    (notes version, profile version) replaces the stream route's notes and profile variants (U5n arm J). Each call
+    replaces the stream route's plain, notes and profile variants (U5n arm J, U5d arm O). Each call
     goes through the app's chat model and call helper (U3b1), one blocking call per question in both modes."""
     task = INTERVIEWER_TASK if blocking else INTERVIEWER_STREAM_TASK
-    manager = CONTEXT_MANAGER if pinned is None else _pinned_context(*pinned)
+    manager = CONTEXT_MANAGER if pinned is None else _pinned_context(pinned)
     turns: list[QuestionTurn] = []
     written: list[WrittenQuestion] = []
     for _ in range(question_count):
@@ -741,10 +843,12 @@ def simulate_main_questions(
 
 
 @functools.cache
-def _pinned_context(notes_version: str, profile_version: str) -> ContextManager:
-    # Built once per pair: prompt files are read when a context manager is built.
+def _pinned_context(pins: PinnedPrompts) -> ContextManager:
+    # Built once per set of pins: prompt files are read when a context manager is built.
     return build_context_manager(
-        stream_notes_version=notes_version, stream_profile_version=profile_version
+        stream_plain_version=pins.plain,
+        stream_notes_version=pins.notes,
+        stream_profile_version=pins.profile,
     )
 
 
@@ -819,6 +923,10 @@ def parse_arms(text: str) -> tuple[str, ...]:
     if U5N_ARMS & set(parts) and set(parts) - U5N_ARMS - {"A"}:
         raise argparse.ArgumentTypeError(
             "the U5n arms P, J, F, N run only with A and each other (on the grouped setups)"
+        )
+    if U5D_ARMS & set(parts) and set(parts) != U5D_ARMS:
+        raise argparse.ArgumentTypeError(
+            "the U5d arms S and O run only with each other (on the setups with a job description and/or a résumé)"
         )
     return tuple(arm for arm in ALL_ARMS if arm in parts)
 
@@ -1482,8 +1590,9 @@ def run_generation(
     tracer: Tracer,
     model: str | None = None,
 ) -> int:
-    """Every setup written once per selected arm (A no notes, B filter notes, C vector notes, D v8 + profile with C's
-    notes, E v8 + profile with quota-merged notes); per repeat, each arm is one Langfuse experiment run of the setups,
+    """Every setup written once per selected arm (A no notes, B filter notes, C vector notes, D and E the profile prompt
+    the routes send, v12 since U5d (v8 before), with C's and quota-merged notes; P, J, F, N the U5n arms and S, O the U5d
+    arms, which run on the grouped setups); per repeat, each arm is one Langfuse experiment run of the setups,
     so the arms sit side by side. The console table, the blind sheet and its key are unchanged; a third local file maps
     each setup and arm to its result, so ranking can post your rank."""
     from app.modules.interviews.tooling.evals.interviews_evals import (
@@ -1493,8 +1602,8 @@ def run_generation(
 
     arms: tuple[str, ...] = getattr(args, "arms", None) or DEFAULT_ARMS
     blocking = bool(getattr(args, "blocking", False))
-    if blocking and U5N_ARMS & set(arms):
-        print("The U5n arms (P, J, F, N) run the stream route only; drop --blocking.")
+    if blocking and GROUPED_ARMS & set(arms):
+        print("The grouped arms (P, J, F, N, S, O) run the stream route only; drop --blocking.")
         return 1
     data = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
     by_id = {c.id: c for c in load_cases(EVAL_CASES_PATH) if c.id in data["setups"]}
@@ -1517,8 +1626,8 @@ def run_generation(
                 f"No synthetic profile for setup(s) {', '.join(missing)} in {GENERATION_PROFILES_PATH.name}."
             )
             return 1
-    # U5n: the grouped setups replace the others (parse_arms keeps these arms to A and P / J / F / N).
-    grouped = {g.case.id: g for g in load_grouped_setups()} if U5N_ARMS & set(arms) else {}
+    # U5n / U5d: the grouped setups replace the others (parse_arms keeps these arms apart from the older ones).
+    grouped = _grouped_for(arms)
     if grouped:
         setups = [g.case for g in grouped.values()]
         skills_of = {setup_id: g.skills for setup_id, g in grouped.items()}
@@ -1566,7 +1675,7 @@ def run_generation(
                     max_tokens=max_tokens,
                     profile=profile,
                     blocking=blocking,
-                    pinned=JD_LEADS_PROMPTS if arm == "J" else None,
+                    pinned=_arm_pins(arm),
                 )
                 time.sleep(args.pause_seconds)
                 return ArmInterview(
@@ -1838,7 +1947,8 @@ def _arm_notes(
 ):
     """A: no notes. B: filter mode (no job description given to retrieval). C and D: vector mode on the job
     description. E: the quota merge of the job description's and the profile's rankings, as the app does. All of them,
-    P and J: the app's retrieval with notes on for every case (NOTES_ON); F and N: with their own counts (U5N_COUNTS).
+    P and J: the app's retrieval with notes on for every case (NOTES_ON); F, N, S and O: with their own counts
+    (U5N_COUNTS; S and O use the counts the app ships, so their notes are off for every case they run).
     The last value is the retrieval mode when it worked, else the degrade or skip reason, for the console (EC8)."""
     if arm == "A":
         return (), 0.0, 0, "-"
@@ -1928,6 +2038,12 @@ def _print_group_verdicts(
 ) -> None:
     """A U5n sheet: the verdict and topic variety of each input case, from the run's groups sidecar."""
     arms = {arm for mapping in key.values() for arm in mapping.values()}
+    if arms == U5D_ARMS:
+        firsts = {setup: key[setup][labels[0]] for setup, labels in report.rankings.items()}
+        print("\nper input case (which interviewer prompt each case keeps):")
+        for group, verdict in topic_order_verdicts(firsts, sidecar["groups"]).items():
+            print(f"{group}: {verdict.message}")
+        return
     others = sorted(arms - {"A"})
     if "A" not in arms or len(others) != 1:
         print("group verdicts: none (a group verdict compares arm A and one other arm)")

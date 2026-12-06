@@ -23,11 +23,11 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U3b2 | ↳ Retrieval | Embeddings, the retriever, the splitter if chunks stay identical |
 | U3c | ↳ Fallback chain + remove the old layer | `.with_fallbacks()`, question bank removed, old LLM layer deleted |
 | U4 | Prompt templates + Langfuse Prompt Management | Uses LangChain templates; prompts linked to traces |
-| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as four sub-slices: |
+| U5 | Improve the current RAG (targeted) | Ship the MVP on the current retrieval: test what production really queries, fill the eval gaps, check that notes help (scope changed 2026-12-02). Runs as four sub-slices, in this order: |
 | U5a | ↳ Measure | Notes vs no notes, the retrieval eval gaps, cases from messy real postings; the new retrieval baseline row |
-| U5b | ↳ See and keep honest | Note guide fixes, ingest warnings, retrieval mode and score shares in the interview report, test log fix |
-| U5n | ↳ Make the notes help | Added 2026-12-03 after U5a's "not shown" verdict: change how the interviewer prompt uses the notes, judged by a blind ranking |
-| U5c | ↳ Eval-gated changes | Round-robin filter mode, per-file cap, unused notes only, the floor; each kept only if the numbers say so |
+| U5n | ↳ Make the notes help | Done 2026-12-04: notes off with a job description and/or a résumé, on with neither, from the maintainer's blind ranking |
+| U5d | ↳ Focus the questions | Added 2026-12-04 after U5n, trimmed for the MVP on 2026-12-06: notes made ready to judge with, and a topic order per input case. Notes judging answers moved to the post-MVP slice PM1 |
+| U5c | ↳ Eval-gated changes | Retrieval outcome shares and the test-log fix first; round-robin filter mode and unused notes only; vector-mode changes and new notes only if PM1 brings them back |
 | U6 | Langfuse evaluators: LLM-as-judge and online evals | The old skipped Slice 7, done with Langfuse |
 | U7 | LangGraph turn graph + tool use | Gives LiveKit one clean, streamable turn to call; covers the old Slice 9 |
 | U8 | LiveKit real-time interview + ElevenLabs | The biggest change; needs everything above |
@@ -39,7 +39,7 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 - Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U7 waits for U3c (fallbacks in place, old layer gone).
 - **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool reuses the current retriever.
 - **U5 is mostly eval and content work, plus a few small eval-gated code changes.** Its eval cases and notes can be drafted while you do U1 to U4.
-- Inside U5: U5a (measure) and U5b (see and keep honest) are independent and can run in either order. U5n (make the notes help) needs U5a, whose blind ranking is its baseline. U5c (eval-gated changes) needs U5a, U5b and U5n: U5a gives it the better eval and the baseline, U5b's production shares show which change is worth trying, and U5n makes sure the notes help before retrieval is tuned to feed them.
+- Inside U5, in order: U5a (measure) → U5n (make the notes help; needs U5a, whose blind ranking is its baseline) → U5d (focus the questions; needs U5n's decision and U5a's eval tooling) → U5c (eval-gated changes; needs U5d). **Changed 2026-12-06 (later):** to keep the MVP small, U5d's third step (one note per question for the follow-up decision and the feedback) moved to the post-MVP slice PM1, which now decides whether vector retrieval and new notes are worth it. **Changed 2026-12-06:** U5b (see and keep honest) is no longer a slice of its own. Its note checks became U5d's first step, since judging answers needs every note's Strong and Weak text; its report shares, test-log fix and "add notes" step moved into U5c.
 - U6 only needs U0. It comes after U5 in the list, but you can move it earlier if you want a judge to compare U3/U4 changes.
 
 ## Slices in detail
@@ -253,7 +253,7 @@ Result (built 2026-11-28, `docs/features/u3c-fallback-chain/`; write, stream, de
 
 **What the user sees:** Interviews that are at least as well grounded as today, with evidence that the notes help.
 
-**Split into four sub-slices.** U5 mixes four kinds of work: measuring (eval data, no app code), seeing and cleaning (plain code and docs, no AI behaviour change), making the notes help the questions (a prompt change judged by a blind ranking) and changing retrieval (each change judged by a number). They run as U5a, U5b, U5n and U5c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. Order: U5a and U5b in either order, then U5n, then U5c. U5n was added on 2026-12-03, when U5a's blind ranking found the notes did not help.
+**Split into sub-slices.** U5 mixes several kinds of work: measuring (eval data, no app code), deciding where the notes help (prompt and retrieval-count changes judged by a blind ranking), giving the notes a new job (judging answers, measured by the decide and feedback evals) and watching and tuning retrieval (each change judged by a number). They run as U5a, U5n, U5d and U5c, in that order, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder, so every eval comparison has one cause. U5n was added on 2026-12-03, when U5a's blind ranking found the notes did not help; U5d was added on 2026-12-04, when U5n turned the notes off for every interview with a job description or a résumé; U5b was folded into U5d and U5c on 2026-12-06.
 
 **U5a: Measure** (steps 1-3; needs U0, U3b2)
 1. **A notes-vs-no-notes check.** Fill in a blind ranking sheet (`--task generation`, arm A against a notes arm, then `--task ranking`). The skill-coverage scores are noisy (0.18 to 0.28 between repeats of the same code) and can't answer this. If the notes don't win, fix the note content or how the prompt uses them before anything else in this slice.
@@ -272,27 +272,11 @@ Done when (U5a):
 - the eval covers every role at junior, mid and senior, plus intern, hard negatives and cases from messy postings and their summaries
 - recall@k and MRR on the new set are recorded as the new retrieval baseline row in `docs/evals/baselines.md`, with the corpus fingerprint, and the threshold sweep is written down
 
-**U5b: See and keep honest** (steps 4-6; needs U3b2)
-4. **Keep the notes honest.**
-   - Fix the stale commands in `docs/features/knowledge-base-rag/note-guide.md` (the ingest module moved to `tooling.ingest`, and `parse_note` now takes the splitter).
-   - Warn at ingest when a section lacks Strong or Weak, or looks like two ideas.
-   - Add notes only where a real interview had no good match. Keep the source mix in mind: 7 of 21 notes are non-drafted, exactly the one-third floor, so every 2 new drafted notes need 1 new `posting` or `user` note.
-   - If notes are LLM-drafted, keep a review checklist (facts checked, level-appropriate, no copied text).
-5. **See what production does.** Add retrieval mode and outcome shares (vector, filter, degraded, skipped) and the score distribution to the interview report. Stop tests writing fake-embedding retrieval lines into the real `logs/app.log`.
-6. **Optional:** a light coverage map (role × level × topic) and notes and chunks per role and level in the ingest output.
-
-Done when (U5b):
-- the note guide's commands run as written
-- ingest warns when a section lacks Strong or Weak, or looks like two ideas
-- the interview report shows how often interviews ran in vector, filter, degraded and skipped mode, with the score distribution
-- tests no longer write fake-embedding retrieval lines into the real `logs/app.log`
-- if notes were added, the source mix still holds and the new corpus fingerprint has its own baseline row (this is plain code and docs otherwise, so no baseline comparison is needed)
-
-**U5n: Make the notes help** (step 7; needs U5a)
+**U5n: Make the notes help** (step 4; needs U5a)
 
 U5a's blind ranking (2026-12-03, `docs/features/u5a-measure/learnings.md`) put the no-notes arm A first in 6 of 8 setups and the production notes arm C first in 1. Without notes, the model built questions from the job description and named its details. With notes, the questions drifted to the notes' general topics and lost the posting's specifics. The notes helped only where the job was broad (C won the senior DevOps setup by covering all four duties). They cost about 610 prompt tokens and 350 ms per call.
 
-7. **Change how the interviewer prompt uses the notes, one change per run.** Ideas to try, each judged on its own:
+4. **Change how the interviewer prompt uses the notes, one change per run.** Ideas to try, each judged on its own:
    - the job description leads: the notes are framed as a check on level and coverage, not as topics to ask about
    - fewer notes: pass only the top few, or only notes above a higher similarity
    - no notes when the job description is long and specific; notes only when it is missing or vague (the near-empty and behavioural setups)
@@ -313,31 +297,55 @@ interview and the notes pulled it away. Shipped as `RETRIEVAL_TOP_K_BY_INPUT` (j
 those interviews skip retrieval entirely (`retrieval_skipped:notes_off`). The change runs (JD-leads prompts, 3 notes,
 no notes with a JD) were skipped, since none could change the decision. New generation baseline rows: the U5n rows in
 `docs/evals/baselines.md`. What this means for U5c: production notes now come only from filter mode (neither has no
-query), so the filter-mode item below matters most, and vector-mode changes only pay off if notes return.
+query), so the filter-mode item below matters most, and vector-mode changes only pay off if notes return (PM1, after the MVP).
 
-**Proposed next notes slice (after U5n): the notes judge answers, not questions.** Each note is a rubric (what to
-probe, strong and weak answers, a follow-up), and neither the follow-up decision nor the feedback scoring uses notes
-today. Two parts, each measured on its own:
-- a topic order per input case for the interviewer prompt (e.g. JD + résumé: skills both name, then JD gaps, then
-  standout résumé experience), judged by a blind ranking;
-- one note per question (the chosen topic's competency and level) given to the follow-up decision and the feedback
-  scoring, judged by `--task decide` and `--task feedback` with and without notes.
+**U5d: Focus the questions** (steps 5-6; needs U5n; added 2026-12-04, trimmed for the MVP on 2026-12-06)
 
-Stop rule: if the notes don't help judge answers either, keep them only for interviews with neither input, or remove
-the knowledge base. The full per-case table is in U5n's learnings, section 9.
+U5n showed that, when writing questions, the notes compete with the job description and the résumé, which are there to
+focus the interview. U5d makes the question topics follow the candidate's inputs more deliberately, and gets the notes
+ready to serve as rubrics later. The principle for every input case: what the candidate gave decides what to ask; the
+notes only suggest topics with neither input (unchanged from U5n). Giving the notes to the parts that judge answers was
+step 7; it moved to the post-MVP slice PM1 (see "After the MVP"), because it needs a migration, a background lookup and
+new eval sets, too much for the MVP. Until PM1, notes stay as U5n shipped them. Spec and plan:
+`docs/features/u5d-focus-and-judge/`.
 
-**U5c: Eval-gated changes** (step 8; needs U5a, U5b and U5n)
-8. **Small changes, one per eval run.** Compare each against the U5a baseline (or U5n's, if U5n kept a change), keep one only if the numbers say so, and write down the result either way. A change that alters which notes reach the prompt is also judged by a blind ranking, not only by recall. Ending with none kept is a valid result:
+5. **Notes ready to judge with** (plain code and docs, from the former U5b; no eval needed):
+   - warn at ingest when a section has no Strong answer, no Weak answer, or more than one of either (looks like two
+     ideas): judging an answer later needs both
+   - fix the stale commands in `docs/features/knowledge-base-rag/note-guide.md` (the ingest module moved to
+     `tooling.ingest`, and `parse_note` now takes the splitter)
+6. **A topic order per input case** (an interviewer prompt change, judged by a blind ranking against U5n's rows):
+   - JD + résumé: skills both name first (verify the claim at the job's level), then skills the JD needs that the résumé
+     doesn't show (probe the gap), then standout résumé experience relevant to the role
+   - JD only: the JD's must-haves, one per question, then its nice-to-haves, then the role's core competencies
+   - résumé only: skills used in real roles or projects (verify depth), then listed skills with no project behind them,
+     then the role's core competencies the résumé doesn't show
+   - neither: unchanged (role and level; the notes suggest topics)
+
+Done when (U5d), all met on 2026-12-06:
+- ingest warns about sections that can't serve as a rubric, and the note guide's commands run as written
+- the topic order is kept only if the blind ranking puts it first in strictly more setups than U5n's shipped behaviour,
+  per input case; the result has its comparison file and, for each kept case, a baseline row
+
+Result (`docs/features/u5d-focus-and-judge/`; comparison `docs/evals/u5d-topic-order-vs-baseline.md`):
+- Part 1 done: ingest warns about sections without a Strong or a Weak answer (30 of 75 shipped sections do; fixing them is PM1 note work).
+- Part 2: arms S (U5n as shipped) and O (topic order) on 14 setups, 2 repeats, blind ranking by the maintainer. JD only: S 5, O 3, so v11 is not kept. JD + résumé and résumé only share v12 and were decided together: O 3, S 2, not behind in either, so v12 ships (`PROFILE_TOKEN_ALLOWANCE` went to 1,300 for v12's longer prompt). The résumé verdict is thin and a larger setup set would settle it.
+
+**U5c: Eval-gated changes** (steps 8-9; needs U5a and U5d)
+8. **See what production does** (plain code, from the former U5b; do it first, it shows which change below is worth trying):
+   - retrieval mode and outcome shares (vector, filter, degraded, skipped, `notes_off`) and the score distribution in the interview report
+   - stop tests writing fake-embedding retrieval lines into the real `logs/app.log`
+   - optional: notes and chunks per role and level in the ingest output
+9. **Small changes, one per eval run.** Compare each against the latest baseline (U5n's, or U5d's if it kept a change), keep one only if the numbers say so, and write down the result either way. A change that alters which notes reach the prompt is also judged by a blind ranking, not only by recall. Ending with none kept is a valid result. Since U5n, production notes come only from filter mode (interviews with neither input), so the first two items matter now; the others moved with PM1 (see "After the MVP"), since they only pay off if it brings vector retrieval back or shows the notes are worth growing:
    - filter mode takes one chunk per note file first (round-robin), then fills the rest, instead of a plain seeded shuffle (interviews without a job description get recall@5 of 0.506 today)
-   - a cap of chunks per note file in vector mode, only if the eval shows the top 6 clustering in one file
    - pass each main question only the notes not yet used, instead of all six every time (judge by distinct competencies and prompt tokens)
-   - move the 0.55 floor, only if the U5a sweep on the new eval set says so
 
 Done when (U5c):
+- the interview report shows how often interviews ran in each mode, with the score distribution, and tests no longer write into the real log
 - every change that was tried has its result written down, and the ones that didn't help are not kept
-- a change that stays is compared with the U5a baseline (same model, at least 2 repeats) and recorded as a new baseline row
+- a change that stays is compared with the latest baseline (same model, at least 2 repeats) and recorded as a new baseline row
 
-**A candidate follow-up slice, not part of U5:** ground feedback scoring in the Strong and Weak text of the notes behind each question. The feedback code doesn't use the notes today. It needs its own spec and a feedback eval run.
+**Feedback grounded in the notes** (once a candidate follow-up slice outside U5) was part of U5d's step 7 and is now in PM1.
 
 **You learn:**
 - that an eval has to measure the path production takes, and what a too-easy eval hides
@@ -347,7 +355,7 @@ Done when (U5c):
 
 **Not included:** hybrid search, reranking and query rewriting, and growing the corpus for its own sake.
 
-**Done when:** U5a, U5b, U5n and U5c are each done (their lists above).
+**Done when:** U5a, U5n, U5d and U5c are each done (their lists above).
 
 ### U6: Langfuse evaluators
 
@@ -434,6 +442,57 @@ Done when (U5c):
 - a user can't join another user's room (token tests)
 - the old voice flow still works as the fallback
 
+## After the MVP
+
+Slices that were specced or planned, then moved past the MVP to keep it small. They start once the MVP ships, in this
+order, and each keeps the same rules (eval against a baseline, a comparison file, a baseline row for each kept change).
+
+### PM1: Notes judge the answers (moved out of U5d on 2026-12-06)
+
+**Why:** each note is written as a rubric (what to probe, a strong and a weak answer, a follow-up), but the two calls
+that judge answers, the follow-up decision and the feedback scoring, never see a note. U5n took the notes out of
+question writing for interviews with a job description and/or a résumé; PM1 tests whether they help in a different job:
+judging. The note is found after the question is written, so it can't change what gets asked.
+
+**Design already settled** (during U5d's planning, 2026-12-06; the step-by-step outline is kept in
+`docs/features/u5d-focus-and-judge/plan.md`, section "Moved to PM1"):
+- one note per main question, for all four input cases; follow-ups use their main question's note
+- the note is found by meaning: embed only the main question's text, take the closest note for the role and level above
+  a similarity floor (vector retrieval comes back). For neither interviews, search all eligible notes, not only the 6
+  the question writer got
+- the lookup runs as a background task after the response (start, answer, or the stream's last frame) with its own DB
+  session, filling every main question of the session that has no note yet; nothing the candidate sees waits
+- the note and its outcome (`ok`, `no_match`, `degraded:<reason>`) are saved on the question row (a migration); an answer
+  that arrives before the lookup finishes is judged without a note and logged `not_ready`
+- the decide and feedback calls get the note in its own tagged block (new prompt versions `follow_up_decision_v2`,
+  `feedback_score_v3`), each behind its own switch; without a note they behave exactly as today
+- only the question text goes to the embedder; logs and reports carry note keys, scores and outcomes, never text
+
+**How it's judged:**
+- the current decide (0.933, margin 0.067) and feedback (0.90-1.00, margin 0.10) evals are at their ceiling and can't
+  show a gain, so PM1 adds note-sensitive sets: about 12 decide cases and about 8 feedback cases, each with a
+  hand-picked note so the eval tests only "does a note help judging"; the old sets run with notes to check for drops
+- a separate lookup check: about 20 labelled main questions, top-1 accuracy per similarity floor
+- each call (decide, feedback) is kept on its own, only if its eval improves beyond the noise margin with no drop
+  elsewhere, **and** the lookup finds an acceptable note first in at least 70% of labelled questions
+
+**Stop rule:** if notes help neither call, the decision is written down: keep the notes only for interviews with
+neither input (as U5n shipped), or remove the knowledge base.
+
+**Follow-ups that depend on PM1** (moved from U5c; only if PM1 keeps the notes or brings vector retrieval back):
+- a cap of chunks per note file in vector mode, only if the eval shows the top 6 clustering in one file
+- move the 0.55 floor, only if the lookup check's floor sweep (or the U5a sweep on the new eval set) says so
+- add notes only where a real interview had no good match. Keep the source mix: 7 of 21 notes are non-drafted, exactly
+  the one-third floor, so every 2 new drafted notes need 1 new `posting` or `user` note, and LLM-drafted notes get a
+  review checklist (facts checked, level-appropriate, no copied text); the new corpus fingerprint gets its own baseline
+  row
+- sharper per-level criteria in the notes (junior: names the tool; senior: explains the trade-off), using U5a's gap
+  list of role and level pairs with few or no notes
+- query rewriting for multi-skill postings, only if notes return to question writing for job-description interviews
+
+**Done when:** each call's keep/drop decision (or the stop rule) is written down with its comparison file, and the
+follow-ups above are either done, or recorded as not needed.
+
 ## How to make it stick
 
 Same habit as the first path: each slice gets `docs/features/<slice>/` with `spec.md`, `plan.md`, `task.md` and `learnings.md`, and its learnings record the before/after numbers, not just what was built.
@@ -451,9 +510,12 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
 - [ ] U4: Prompt templates + Langfuse Prompt Management
 - [ ] U5: Improve the current RAG (targeted; scope changed 2026-12-02)
   - [x] U5a: Measure (notes vs no notes, eval gaps, real query path, new baseline row) - implemented 2026-12-03, notes verdict "not shown" (follow-up U5n before U5c), new retrieval baseline in `docs/evals/baselines.md`, review pending
-  - [ ] U5b: See and keep honest (note guide, ingest warnings, report shares, test log fix)
-  - [x] U5n: Make the notes help (prompt use of the notes, judged by a blind ranking; added 2026-12-03) - implemented 2026-12-04: the maintainer's blind ranking decided notes off with a job description and/or a résumé, on with neither (`RETRIEVAL_TOP_K_BY_INPUT`); change runs skipped; U5n baseline rows in `docs/evals/baselines.md`; next proposed: notes judge answers (follow-ups, feedback); review pending
-  - [ ] U5c: Eval-gated changes (each kept only if the numbers say so)
+  - [x] U5n: Make the notes help (prompt use of the notes, judged by a blind ranking; added 2026-12-03) - implemented 2026-12-04: the maintainer's blind ranking decided notes off with a job description and/or a résumé, on with neither (`RETRIEVAL_TOP_K_BY_INPUT`); change runs skipped; U5n baseline rows in `docs/evals/baselines.md`; reviewed (low)
+  - [x] U5d: Focus the questions (notes ready to judge with; topic order per input case; added 2026-12-04, trimmed for the MVP on 2026-12-06: notes judging answers moved to PM1) - done 2026-12-06: ingest rubric warnings and note guide fixed; the maintainer's blind ranking kept the topic order (v12) for interviews with a résumé (thin: 3 against 2), kept v5 for job-description-only (v11 lost 3 to 5), neither unchanged; `docs/evals/u5d-topic-order-vs-baseline.md`, `docs/features/u5d-focus-and-judge/learnings.md`. **Next: U5c**
+  - [ ] U5c: Eval-gated changes (production shares and the test-log fix first; then each change kept only if the numbers say so)
+  - U5b (see and keep honest) was folded into U5d and U5c on 2026-12-06; it is no longer a separate slice
 - [ ] U6: Langfuse evaluators (LLM-as-judge, online evals, regression gate)
 - [ ] U7: LangGraph turn graph + tool use
 - [ ] U8: LiveKit real-time interview + ElevenLabs
+- After the MVP:
+  - [ ] PM1: Notes judge the answers (one note per main question for the follow-up decision and feedback; moved out of U5d on 2026-12-06), with its follow-ups (vector-mode tuning, new notes, sharper per-level criteria)

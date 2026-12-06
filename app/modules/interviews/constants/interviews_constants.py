@@ -452,9 +452,10 @@ WINDOW_INPUT_LIMIT = 5000
 # tokens and the v6 prompts about 100 more than v4/v5. Older history is still trimmed first; the notes go last.
 REFERENCE_NOTES_TOKEN_ALLOWANCE = 1500
 # Added on top for a main-question write that carries the candidate profile: a profile at every field cap renders to
-# about 3,400 characters (~850 tokens) without organization and period, and v8's profile rules add ~200 more. Older
-# history is trimmed first, then the profile block, then the notes (resume-aware-interview).
-PROFILE_TOKEN_ALLOWANCE = 1200
+# about 3,400 characters (~850 tokens) without organization and period, and v12's profile rules and topic order add
+# roughly 360 more (the largest profile measured 1,210 over the notes-only prompt in U5d, so 1,200 no longer fit; v8's
+# rules added ~200). Older history is trimmed first, then the profile block, then the notes (resume-aware-interview).
+PROFILE_TOKEN_ALLOWANCE = 1300
 TRUNCATION_MARKER = " [answer shortened]"
 NOTE_MAX_LENGTH = 200
 # A job description longer than this is condensed once at interview start.

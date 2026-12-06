@@ -553,13 +553,15 @@ def build_context_manager(
     prompts: Mapping[str, str] | None = None,
     *,
     store: PromptStore | None = None,
+    stream_plain_version: str | None = None,
     stream_notes_version: str | None = None,
     stream_profile_version: str | None = None,
 ) -> ContextManager:
     """`prompts` maps a strategy name to a prompt version (the eval runner's --prompt, for ablations); it pins only the
-    plain version. `stream_notes_version` / `stream_profile_version` pin the streamed writer's notes and profile
-    variants (the U5n eval's arm J). Which version each call sends otherwise: the prompt registry routes, through
-    `store` (the app's, which may serve Langfuse's text; the default sends the repo files)."""
+    plain version. `stream_plain_version` / `stream_notes_version` / `stream_profile_version` pin the streamed writer's
+    plain, notes and profile variants (the U5n eval's arm J, the U5d eval's topic-order arm). Which version each call
+    sends otherwise: the prompt registry routes, through `store` (the app's, which may serve Langfuse's text; the
+    default sends the repo files)."""
     prompts = prompts or {}
     store = store or repo_prompt_store()
     return ContextManager(
@@ -581,7 +583,9 @@ def build_context_manager(
                 default=WINDOW_LEDGER,
                 strategies={
                     WINDOW_LEDGER: WithInterviewData(
-                        WindowLedger(text_replies=True, store=store, route=INTERVIEWER_STREAM_ROUTE),
+                        WindowLedger(
+                            stream_plain_version, text_replies=True, store=store, route=INTERVIEWER_STREAM_ROUTE
+                        ),
                         stream_notes_version,
                         stream_profile_version,
                     )

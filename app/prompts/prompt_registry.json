@@ -285,6 +285,70 @@
       "status": "experiment",
       "route": "interviews/interviewer_stream/profile"
     },
+    "interviewer_v11": {
+      "file": "interviewer_v11.md",
+      "sha256": "3d8e2b2d483e31a97e0687362e0b282d1f033e6ac9156d1b97e4c9c80c7ebc7a",
+      "date": "2026-12-06",
+      "note": "U5d topic order for a job description without a résumé: v5 where the topics come from the job description's must-haves first, then its nice-to-haves, then the role's core competencies.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/interviewer_stream/plain"
+    },
+    "interviewer_v11_json": {
+      "file": "interviewer_v11_json.md",
+      "sha256": "b31b604216b1ad0607d499027351fa2f69a18e1ab87032d2dce7d24a061fe295",
+      "date": "2026-12-06",
+      "note": "v11 in v4's JSON format.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/interviewer_turn/plain"
+    },
+    "interviewer_v12": {
+      "file": "interviewer_v12.md",
+      "sha256": "b85a389a9dfbf8c75d30f62bae66eb3d7e11c87005afaf9002272449ce5db2ca",
+      "date": "2026-12-06",
+      "note": "U5d topic order for a résumé: v8 where, with a job description, the topics are the skills both name, then the job description's gaps, then standout résumé experience; with a résumé only, proven skills, then listed-only skills, then the role's core competencies.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/profile"
+    },
+    "interviewer_v12_json": {
+      "file": "interviewer_v12_json.md",
+      "sha256": "1d5d155e8c28f1bc8bd530300feb9d527399cbffaebc1f1f56ee88c20aa6e7f3",
+      "date": "2026-12-06",
+      "note": "v12 in v4's JSON format.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/profile"
+    },
     "job_description_summary_v1": {
       "file": "job_description_summary_v1.md",
       "sha256": "bb69fc2d6741359f173ac936fb70cab9a01ee3db0b4651590101f270cb0e79b4",
@@ -322,12 +386,12 @@
     "interviews/interviewer_turn": {
       "plain": "interviewer_v4",
       "notes": "interviewer_v7_json",
-      "profile": "interviewer_v8_json"
+      "profile": "interviewer_v12_json"
     },
     "interviews/interviewer_stream": {
       "plain": "interviewer_v5",
       "notes": "interviewer_v7",
-      "profile": "interviewer_v8"
+      "profile": "interviewer_v12"
     },
     "interviews/full_history": "interviewer_v1",
     "interviews/follow_up_decision": "follow_up_decision_v1",

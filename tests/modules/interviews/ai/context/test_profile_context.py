@@ -145,8 +145,8 @@ PROFILE = CandidateProfile(
     projects=[Project(name="ZZPROJECT-ledger", description="Double-entry.", technologies=["PostgreSQL"])],
 )
 V8_BY_TASK = [
-    (INTERVIEWER_TASK, "interviewer_v8_json"),
-    (INTERVIEWER_STREAM_TASK, "interviewer_v8"),
+    (INTERVIEWER_TASK, "interviewer_v12_json"),
+    (INTERVIEWER_STREAM_TASK, "interviewer_v12"),
 ]
 
 
@@ -191,7 +191,7 @@ def test_a_follow_up_write_never_carries_the_profile(task, notes):  # AC6
     built = CONTEXT_MANAGER.build(task, data)
 
     assert "ZZ" not in everything(built)
-    assert built.prompt_version not in ("interviewer_v8", "interviewer_v8_json")
+    assert built.prompt_version not in ("interviewer_v8", "interviewer_v8_json", "interviewer_v12", "interviewer_v12_json")
     # Byte-identical to the same follow-up without a profile.
     without = CONTEXT_MANAGER.build(task, data._replace(candidate_profile=None))
     assert (built.messages, built.prompt_version) == (without.messages, without.prompt_version)
@@ -233,7 +233,7 @@ def manager_for(limit: int, *, allowance: int = 0, profile_allowance: int = 0) -
     strategy = WithInterviewData(
         plain,
         "interviewer_v7_json",
-        "interviewer_v8_json",
+        "interviewer_v12_json",
         allowance=allowance,
         profile_allowance=profile_allowance,
     )
@@ -242,11 +242,11 @@ def manager_for(limit: int, *, allowance: int = 0, profile_allowance: int = 0) -
 
 def default_strategy() -> WithInterviewData:
     return WithInterviewData(
-        WindowLedger("interviewer_v4"), "interviewer_v7_json", "interviewer_v8_json"
+        WindowLedger("interviewer_v4"), "interviewer_v7_json", "interviewer_v12_json"
     )
 
 
-def test_the_allowance_covers_the_largest_profile_block_and_v8s_extra_rules():
+def test_the_allowance_covers_the_largest_profile_block_and_v12s_extra_rules():
     v7 = CONTEXT_MANAGER.build(INTERVIEWER_TASK, inputs(0))
     v8 = CONTEXT_MANAGER.build(INTERVIEWER_TASK, inputs(0, candidate_profile=max_profile()))
 
@@ -278,7 +278,7 @@ def test_a_profile_interview_just_over_the_plain_limit_fits_with_the_profile_all
     built = manager_for(limit, profile_allowance=PROFILE_TOKEN_ALLOWANCE).build("w", data)
 
     assert built.report.dropped == 0 and built.report.counts["profile"] == 1
-    assert built.prompt_version == "interviewer_v8_json"
+    assert built.prompt_version == "interviewer_v12_json"
     assert manager_for(limit).build("w", data).report.counts["profile"] == 0  # without the allowance it would drop
 
 

@@ -18,13 +18,17 @@ a section is embedded as part of that section.
 - Section text: at most **600 characters** (about 90 words).
 - No invisible or zero-width characters (pasting from a web page can bring them). Phrases like "ignore the
   instructions" or "act as" only warn, because notes reach the model as data.
+- A section with no Strong answer, no Weak answer, or more than one of either also only warns (U5d): the file is still
+  ingested, and the warning names the section, never its text.
 - At least a third of all notes must have a source other than `drafted` (the shipped-corpus test enforces it).
 
 ## What makes a section good
 Four parts, inside the 600 characters:
 1. **Probe:** the situation or question an interviewer opens with.
 2. **Strong:** what a good answer contains, concrete and observable ("names a rollback signal", not "communicates well").
-3. **Weak:** what a poor answer sounds like. Lets later feedback grounding (Slice 8e) tell the two apart.
+3. **Weak:** what a poor answer sounds like. Judging an answer needs both a Strong and a Weak example, so ingest
+   warns when a section has no `Strong` or no `Weak` answer, or more than one of either (it may be two ideas).
+   Write them as `Strong: ...` and `Weak: ...` (or `Strong answers ...` and `Weak answers ...`), capitalised, once each.
 4. **Follow-up:** one or two questions that dig into the answer.
 
 One idea per section: a match returns a single section, so mixing two topics ranks badly for both.
@@ -38,7 +42,8 @@ Name the heading the way a job posting would ("Caching and scaling reads"); it i
 
 ## Check a note before ingesting (reads the file only; no database, no API call)
 ```sh
-uv run python -c "from pathlib import Path; from app.modules.interviews.utils.interviews_knowledge_utils import parse_note; p=Path('app/modules/interviews/data/knowledge/YOUR-NOTE.md'); n=parse_note(p.name,p.read_text(encoding='utf-8')); print(len(n.chunks),'chunks', n.warnings)"
+uv run python -c "from pathlib import Path; from app.modules.interviews.ai.retrieval.interviews_split import split_sections; from app.modules.interviews.utils.interviews_knowledge_utils import parse_note; p=Path('app/modules/interviews/data/knowledge/YOUR-NOTE.md'); n=parse_note(p.name,p.read_text(encoding='utf-8'),split_sections); print(len(n.chunks),'chunks', n.warnings)"
 ```
-Then, with the database up: `uv run python -m app.modules.interviews.tooling.interviews_knowledge_ingest`
-(embeds only new or changed sections).
+It prints the number of chunks and the warnings (empty list = clean). Then, with the database up:
+`uv run python -m app.modules.interviews.tooling.ingest.interviews_knowledge_ingest` (embeds only new or changed
+sections; `--corpus DIR` ingests another folder, `--pause-seconds S` waits between embedding calls).

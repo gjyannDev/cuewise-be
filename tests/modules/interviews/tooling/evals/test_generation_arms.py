@@ -64,8 +64,8 @@ def test_the_arms_send_the_stream_routes_versions():  # prompt-registry AC5
         "A": "interviewer_v5",
         "B": "interviewer_v7",
         "C": "interviewer_v7",
-        "D": "interviewer_v8",
-        "E": "interviewer_v8",
+        "D": "interviewer_v12",
+        "E": "interviewer_v12",
     }
 
 
@@ -88,7 +88,7 @@ class RecordingWriter:
 
 
 def test_the_arms_and_the_default_run():
-    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N")  # U5n added P, J, F, N
+    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O")  # U5n added P, J, F, N; U5d S, O
     assert DEFAULT_ARMS == ("A", "B", "C")  # today's run, unchanged unless D or E is asked for
 
 
@@ -99,6 +99,7 @@ def test_the_arms_and_the_default_run():
         ("e, c", ("C", "E")),
         ("A,B,C,D,E", ("A", "B", "C", "D", "E")),
         ("n,a,j,p,f", ("A", "P", "J", "F", "N")),
+        ("o,s", ("S", "O")),
     ],
 )
 def test_arms_are_parsed_case_insensitively_in_a_fixed_order(text, arms):
@@ -114,6 +115,12 @@ def test_unknown_repeated_or_single_arms_are_refused(text):
 @pytest.mark.parametrize("text", ["C,P", "B,F", "A,D,N", "E,J"])
 def test_the_u5n_arms_run_only_with_a_and_each_other(text):  # U5n Step 4: old arms keep their own setups
     with pytest.raises(argparse.ArgumentTypeError, match="only with A"):
+        parse_arms(text)
+
+
+@pytest.mark.parametrize("text", ["A,S", "S,O,A", "P,O", "C,S", "S,J"])
+def test_the_u5d_arms_run_only_with_each_other(text):  # U5d Step 4
+    with pytest.raises(argparse.ArgumentTypeError, match="run only with"):
         parse_arms(text)
 
 
@@ -167,7 +174,7 @@ def test_arms_c_d_e_are_one_run_each_with_their_prompt_and_profile(db, corpus, l
     runs = lf.experiments
     assert [r["metadata"]["arm"] for r in runs] == ["C", "D", "E"]
     versions = {r["metadata"]["arm"]: r["metadata"]["prompt.interviewer"] for r in runs}
-    assert versions == {"C": "interviewer_v7", "D": "interviewer_v8", "E": "interviewer_v8"}
+    assert versions == {"C": "interviewer_v7", "D": "interviewer_v12", "E": "interviewer_v12"}
     assert all(r["metadata"]["profile_slots"] == str(RETRIEVAL_PROFILE_SLOTS) for r in runs)
     with_profile = [p for p in writer.prompts if "<candidate_profile>" in p[1].content]
     without = [p for p in writer.prompts if "<candidate_profile>" not in p[1].content]
@@ -321,7 +328,7 @@ def test_a_u5n_run_writes_the_19_grouped_setups(db, backend_notes, lf, tmp_path)
     key = json.loads((tmp_path / "blind.key.json").read_text(encoding="utf-8"))
     assert set(key) == set(GROUPED)
     p = lf.experiments[1]["metadata"]
-    assert (p["prompt.interviewer"], p["prompt.interviewer_profile"]) == ("interviewer_v7", "interviewer_v8")
+    assert (p["prompt.interviewer"], p["prompt.interviewer_profile"]) == ("interviewer_v7", "interviewer_v12")
     assert lf.experiments[0]["metadata"]["prompt.interviewer"] == "interviewer_v5"
 
 
@@ -455,6 +462,69 @@ def test_a_u5n_sheet_shows_each_resume_setups_resume_items_and_no_resume_elsewhe
     assert "**Résumé:**" in section["strong-backend-mid+resume"]
     assert "**Résumé:**" not in section["neither-backend-junior"]
     assert "**Résumé:**" not in section["strong-backend-mid"]
+
+
+# --- U5d Step 4: arms S (shipped) and O (topic order) on the setups with a job description and/or a résumé ---
+
+RANKED = {s.case.id for s in GROUPED.values() if s.group != InputCase.neither}
+
+
+def test_the_u5d_run_writes_the_14_setups_without_the_neither_case(db, backend_notes, lf, tmp_path):
+    assert run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), AlignedEmbedder(), ("S", "O")) == 0
+
+    assert len(RANKED) == 14
+    assert [r["metadata"]["arm"] for r in lf.experiments] == ["S", "O"]
+    assert all(r["item_ids"] == [f"generation:{i}" for i in sorted(RANKED)] for r in lf.experiments)
+    assert set(json.loads((tmp_path / "blind.key.json").read_text(encoding="utf-8"))) == RANKED
+    sidecar = json.loads((tmp_path / "blind.groups.json").read_text(encoding="utf-8"))
+    assert set(sidecar["groups"]) == RANKED and "neither" not in sidecar["groups"].values()
+
+
+def test_the_u5d_arms_are_named_after_the_versions_they_send(db, backend_notes, lf, tmp_path):
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), AlignedEmbedder(), ("S", "O"))
+
+    s, o = (r["metadata"] for r in lf.experiments)
+    assert (s["prompt.interviewer"], s["prompt.interviewer_profile"]) == ("interviewer_v5", "interviewer_v8")
+    assert (o["prompt.interviewer"], o["prompt.interviewer_profile"]) == ("interviewer_v11", "interviewer_v12")
+
+
+def test_both_u5d_arms_send_no_notes_as_the_app_does_and_differ_only_in_the_topic_rules(db, backend_notes, lf, tmp_path):
+    writer = RecordingWriter()
+
+    run(db, quiet(lf), tmp_path / "blind.md", writer, AlignedEmbedder(), ("S", "O"))
+
+    assert all(not notes_of(lf, arm, setup) for arm in ("S", "O") for setup in RANKED)
+    per_arm = sum(GROUPED[i].case.setup.question_count for i in RANKED)
+    s_prompts, o_prompts = writer.prompts[:per_arm], writer.prompts[per_arm:]
+    assert len(s_prompts) == len(o_prompts) == per_arm
+    assert not any("must-haves" in m[0].content or "in this order" in m[0].content for m in s_prompts)
+    assert all("must-haves" in m[0].content or "in this order" in m[0].content for m in o_prompts)
+    assert [m[1].content for m in s_prompts] == [m[1].content for m in o_prompts]  # the same data to both
+
+
+def test_u5d_arms_refuse_the_blocking_route(db, backend_notes, lf, tmp_path, capsys):
+    args = argparse.Namespace(
+        repeat=1, pause_seconds=0, sheet=str(tmp_path / "b.md"), seed=8, note=None, arms=("S", "O"), blocking=True
+    )
+
+    code = run_generation(
+        args, ProviderChatModel(cast(FakeProvider, RecordingWriter())), FakeEmbedder(), KnowledgeRepository(db), 400,
+        tracer=quiet(lf),
+    )
+
+    assert code == 1 and lf.experiments == [] and "stream route" in capsys.readouterr().out
+
+
+def test_ranking_a_u5d_sheet_prints_which_prompt_each_case_keeps(capsys):
+    groups = {"a": "jd", "b": "jd", "c": "jd", "d": "jd", "e": "jd", "f": "jd"}
+    key = {setup: {"A": "O", "B": "S"} for setup in groups}
+    report = rag_module.RankingReport({"S": 0, "O": 6}, 6, {s: ["A", "B"] for s in groups}, {}, {})
+
+    rag_module._print_group_verdicts(report, key, {"groups": groups, "competencies": {}})
+
+    out = capsys.readouterr().out
+    assert "jd: ship v11: O first in 6, S first in 0, of 6 ranked setups" in out
+    assert "jd_resume: no verdict" in out and "resume: no verdict" in out
 
 
 def test_a_run_of_the_old_arms_writes_no_sidecar_and_removes_a_stale_one(db, corpus, lf, tmp_path):

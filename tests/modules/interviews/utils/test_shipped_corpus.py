@@ -20,10 +20,22 @@ from tests.note_parsing import load_corpus
 
 CORPUS = load_corpus(KNOWLEDGE_DIR)
 
+# U5d step 1: 30 of the 75 shipped sections lack a Strong or a Weak answer (found 2026-12-06). Fixing them is note
+# content work (PM1, after the MVP), so this is a ceiling: no new rubric problem may be added, and it only goes down.
+RUBRIC_WARNING_CEILING = 30
+
+
+def is_rubric_warning(warning: str) -> bool:
+    return "answer" in warning and ("Strong" in warning or "Weak" in warning)
+
 
 def test_every_shipped_note_is_valid_and_raises_no_warning():  # AC4, AC5
     assert CORPUS.chunks
-    assert CORPUS.warnings == []
+    assert [w for w in CORPUS.warnings if not is_rubric_warning(w)] == []
+
+
+def test_shipped_notes_do_not_add_rubric_problems():  # U5d AC1: the ingest warning, held at today's count
+    assert len([w for w in CORPUS.warnings if is_rubric_warning(w)]) <= RUBRIC_WARNING_CEILING
 
 
 @pytest.mark.parametrize("level", list(Level))

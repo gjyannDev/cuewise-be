@@ -105,6 +105,18 @@ generation runs showed, so judge the change runs on the wider U3b1 margins. Skil
 keywords the questions name, which favours no notes by design (the notes pull topics away from the keywords). The
 blind ranking, not skill coverage, decides.
 
+## U5d baselines (topic order for a résumé, v12)
+
+Filled from Langfuse on 2026-12-06 (experiments with the note "U5d topic order"). Same model `gemini-3.5-flash-lite`, 14 setups (every input case but neither), stream route, notes off. Comparison: `docs/evals/u5d-topic-order-vs-baseline.md`. From U5d on the interviewer prompt for a **résumé** (with or without a job description) is v12, so these rows replace the v8 rows for that case. The JD-only case keeps v5 (v11 lost its ranking), and neither keeps v7.
+
+| Eval | Prompt | Langfuse run (prefix) | Items | Score (r1 / r2) | Noise margin | Notes |
+|---|---|---|---|---|---|---|
+| generation arm O (v11 JD only, **v12 résumé**) | interviewer_v11 / interviewer_v12 | `generation/interviewer_v11/gemini-3.5-flash-lite/20261206-073830` (`r1`, `r2`, `arm-O`) | 14 | skill coverage 0.662 / 0.638 | 0.031 | distinct competencies 3.29 / 3.64; valid 0.986 / 1.000; ~1,243 prompt tokens; errored items 1 / 0. The mean mixes v11 (not shipped) and v12 setups |
+| generation arm S (U5n as shipped, now the previous baseline) | interviewer_v5 / interviewer_v8 | `generation/interviewer_v5/gemini-3.5-flash-lite/20261206-073830` (`r1`, `r2`, `arm-S`) | 14 | skill coverage 0.600 / 0.631 | 0.031 | distinct competencies 4.14 / 3.29; valid 0.964 / 0.964; ~1,154 prompt tokens; errored items 1 / 1 |
+| blind ranking S vs O | (maintainer ranked) | same runs, repeat 1; `human_rank` scores | 13 of 14 ranked | JD only: S 5, O 3 (v5 kept). JD + résumé: S 1, O 1. Résumé only: S 1, O 2. Résumés pooled: O 3, S 2 (v12 shipped) | n/a | `long-history-backend-senior+resume` is not on the sheet. The résumé verdict is thin: one setup ranked the other way would tie it |
+
+**Reading these rows:** later changes to the résumé interview prompt compare with arm O's résumé setups; changes to the JD-only prompt compare with the U5n row for arm A (v5) or arm S here. Skill coverage and distinct competencies don't separate S from O (inside the earlier 0.18–0.28 spread); the blind ranking decides.
+
 ## Prompts with no eval baseline (gaps)
 
 U3 can't prove these unchanged until they have one:

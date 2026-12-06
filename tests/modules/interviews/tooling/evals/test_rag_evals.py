@@ -198,7 +198,7 @@ def test_the_blocking_arms_use_the_json_prompts():  # U3b1 FR4
     )
 
     assert (BLOCKING_ARM_PROMPTS["A"], BLOCKING_ARM_PROMPTS["C"], BLOCKING_ARM_PROMPTS["D"]) == (
-        "interviewer_v4", "interviewer_v7_json", "interviewer_v8_json",
+        "interviewer_v4", "interviewer_v7_json", "interviewer_v12_json",
     )  # fmt: skip
     assert _parser().parse_args(["--task", "generation", "--blocking"]).blocking is True
     assert _parser().parse_args(["--task", "generation"]).blocking is False

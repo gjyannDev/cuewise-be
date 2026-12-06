@@ -32,10 +32,10 @@ source: posting
 # Backend API notes
 
 ## Error handling
-Probe how they map failures to status codes and what the client sees.
+Probe how they map failures to status codes and what the client sees. Strong: ties codes to what the client can do. Weak: returns 200 with an error inside.
 
 ## API design
-Ask how they version an API and keep old clients working.
+Ask how they version an API and keep old clients working. Strong: names a compatibility rule. Weak: breaks old clients silently.
 """
 
 
@@ -49,7 +49,10 @@ def test_a_valid_note_gives_one_chunk_per_section_with_scopes_and_a_stable_key()
     assert [c.competency for c in note.chunks] == ["Error handling", "API design"]
     first = note.chunks[0]
     assert first.note_key == "backend-api.md#Error handling"
-    assert first.text == "Probe how they map failures to status codes and what the client sees."
+    assert first.text == (
+        "Probe how they map failures to status codes and what the client sees. "
+        "Strong: ties codes to what the client can do. Weak: returns 200 with an error inside."
+    )
     assert first.roles == ("backend", "general")
     assert first.levels == (Level.junior, Level.mid)
     assert first.source == NoteSource.posting
@@ -116,7 +119,7 @@ def test_an_invalid_note_fails_with_its_file_name_and_the_reason(text, reason): 
     ],
 )
 def test_an_instruction_like_phrase_is_a_warning_not_a_failure(phrase):  # AC4 extended (LLM08)
-    note = parse_note("posting.md", header(source="posting") + f"## A\nSkills: Python. {phrase}\n")
+    note = parse_note("posting.md", header(source="posting") + f"## A\nSkills: Python. Strong: a. Weak: b. {phrase}\n")
 
     assert len(note.chunks) == 1
     [warning] = note.warnings

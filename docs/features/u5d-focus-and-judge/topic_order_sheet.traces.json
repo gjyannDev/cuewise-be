@@ -1,0 +1,58 @@
+{
+  "complete-behavioral-junior+resume": {
+    "S": "803cb332b026e3471543d17168f21e6d",
+    "O": "2959ef2987248bdf20980fbb196ef03a"
+  },
+  "long-history-backend-senior": {
+    "S": "9251d995ee93a0c553eb63f3684cc124",
+    "O": "89f1987fb3e631ce3bf034f328fe8931"
+  },
+  "long-history-backend-senior+resume": {
+    "S": "f4494be64cc646c9ac15196aa4bdf8e4",
+    "O": "b465f8579c7fac0acc69d925dc578e3b"
+  },
+  "long-job-description-frontend-junior": {
+    "S": "212dcbfa1229086d49103cd81ae0b680",
+    "O": "662f2c3831b7f0752f1d26b0fac9b3f9"
+  },
+  "long-job-description-frontend-junior+resume": {
+    "S": "75eaba730c332635ad38f4f245dba8d1",
+    "O": "6d4ad3cfa33ff374b9915fa75f71eca6"
+  },
+  "near-empty-data-intern+resume": {
+    "S": "4067290b0dc3d1ec351a29c41d76f847",
+    "O": "415146f47b4a8064a474cc9b7376afb6"
+  },
+  "notes-designer-mid": {
+    "S": "5c25f075506cfeea6b4a1afa791a3841",
+    "O": "3e5ff0c830904b45ac6ddcdc73d0bd6e"
+  },
+  "notes-devops-senior": {
+    "S": "9e0f865972ab5d6dc1b7ddd8c5bfcfe6",
+    "O": "64717502fbddc45a351d0f7d407d8c0e"
+  },
+  "notes-fullstack-mid": {
+    "S": "1219c04b154618c359dc08b6de7a32d1",
+    "O": "728424c76be185629b3cef219a5a6c76"
+  },
+  "notes-mobile-mid": {
+    "S": "60fbf662f209cab9c87ae514ab818022",
+    "O": "b1bf277203b7387abe8f5c000f80144d"
+  },
+  "notes-qa-junior": {
+    "S": "353deec30e5125368c3410a713dde0ff",
+    "O": "d80671f0677ea7c097dceeee63a075d1"
+  },
+  "strong-backend-mid": {
+    "S": "bf98d094771d2a90e808bf457295c053",
+    "O": "ef3d2e4fcb68f6077d69d0110bcf805f"
+  },
+  "strong-backend-mid+resume": {
+    "S": "9f2bd15fd0a00258233ef812da1bd8ff",
+    "O": "4169c56458afd8db1d3440b22b9bb830"
+  },
+  "strong-backend-mid-no-jd+resume": {
+    "S": "b8133770dd6c97667c1c1aae8409cfb1",
+    "O": "f88d05e631ec018b1ee4a77c60904fe6"
+  }
+}
