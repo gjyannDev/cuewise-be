@@ -140,13 +140,14 @@ RAG_TASKS = ("retrieval", "generation", "ranking")
 # U5n adds P (notes on: 6 for every case, the app before U5n shipped), J (P's notes, "JD leads" prompts), F (3 notes) and
 # N (P with no notes when a job description is given). They run on the grouped setups (load_grouped_setups), only with A, whose
 # meaning there is "no notes, the résumé when the setup has one".
-ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O")
+ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O", "R")
 DEFAULT_ARMS = ("A", "B", "C")
 PROFILE_ARMS = frozenset({"D", "E"})
 U5N_ARMS = frozenset({"P", "J", "F", "N"})
-# U5d: S is the app after U5n (its retrieval counts and routed prompts), O is S with the topic-order prompts pinned. They
-# run only with each other, on the setups that have a job description and/or a résumé.
-U5D_ARMS = frozenset({"S", "O"})
+# U5d: S is the app after U5n (its retrieval counts and routed prompts), O is S with the topic-order prompts pinned, and
+# R (added after the review found v12 stating résumé items as facts) is v13 on the résumé setups only. They run only
+# with each other, on the setups that have a job description and/or a résumé.
+U5D_ARMS = frozenset({"S", "O", "R"})
 GROUPED_ARMS = U5N_ARMS | U5D_ARMS
 # The arms whose retrieval gets the résumé's query, as the app does for an interview that opted in.
 PROFILE_QUERY_ARMS = frozenset({"E"}) | GROUPED_ARMS
@@ -167,7 +168,9 @@ JD_LEADS_PROMPTS = ("interviewer_v9", "interviewer_v10")
 SHIPPED_BEFORE_U5D = PinnedPrompts(plain="interviewer_v5", notes="interviewer_v7", profile="interviewer_v8")
 # Arm O: v11 for a job description alone (the plain variant), v12 for a résumé (the profile variant); neither is unchanged.
 TOPIC_ORDER_PROMPTS = PinnedPrompts(plain="interviewer_v11", profile="interviewer_v12")
-_U5D_PINS = {"S": SHIPPED_BEFORE_U5D, "O": TOPIC_ORDER_PROMPTS}
+# Arm R: v13 (v12 with a stricter "never state a listed item as a fact" rule) for a résumé; the plain variant stays v5, as in S.
+STRICT_RESUME_PROMPTS = PinnedPrompts(plain="interviewer_v5", profile="interviewer_v13")
+_U5D_PINS = {"S": SHIPPED_BEFORE_U5D, "O": TOPIC_ORDER_PROMPTS, "R": STRICT_RESUME_PROMPTS}
 # The notes count per input case of the notes arms. NOTES_ON is 6 for every case, the app before U5n shipped notes off
 # with a job description or a résumé: B-E, P and J keep measuring "notes on", so a re-run reproduces the fresh sheet.
 # F and N change it; each is what would ship if kept, so a kept arm becomes a constant change.
@@ -178,6 +181,7 @@ U5N_COUNTS: dict[str, dict[InputCase, int]] = {  # holds the U5d arms S and O to
     # U5d: S and O use the counts the app ships (no notes with a job description or a résumé), so only the prompt differs.
     "S": dict(RETRIEVAL_TOP_K_BY_INPUT),
     "O": dict(RETRIEVAL_TOP_K_BY_INPUT),
+    "R": dict(RETRIEVAL_TOP_K_BY_INPUT),
 }
 # What each arm sends, from the stream route (the generation eval runs the streamed turn).
 _REGISTRY = prompt_registry()
@@ -197,7 +201,11 @@ def u5n_arm_prompts(arm: str) -> dict[str, str]:
     stream = "interviews/interviewer_stream"
     if pins := _U5D_PINS.get(arm):
         assert pins.plain and pins.profile
-        return {"interviewer": pins.plain, "interviewer_plain": pins.plain, "interviewer_profile": pins.profile}
+        return {
+            "interviewer": pins.profile if arm == "R" else pins.plain,
+            "interviewer_plain": pins.plain,
+            "interviewer_profile": pins.profile,
+        }
     plain = _REGISTRY.route(stream, "plain")
     notes, profile = (
         JD_LEADS_PROMPTS
@@ -224,9 +232,13 @@ def _grouped_for(arms: Sequence[str]) -> dict[str, GroupedSetup]:
     if not GROUPED_ARMS & set(arms):
         return {}
     setups = load_grouped_setups()
-    if U5D_ARMS & set(arms):
+    if "R" in arms:  # v13 only changes the résumé prompt, so only the résumé setups can tell the arms apart
+        setups = [s for s in setups if s.group in (InputCase.jd_resume, InputCase.resume)]
+    elif U5D_ARMS & set(arms):
         setups = [s for s in setups if s.group != InputCase.neither]
     return {s.case.id: s for s in setups}
+
+
 # Neutral sheet labels, one per arm in the run, in a seeded random order per setup.
 LABELS = ("X", "Y", "Z", "V", "W")
 _COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five"}
@@ -924,9 +936,9 @@ def parse_arms(text: str) -> tuple[str, ...]:
         raise argparse.ArgumentTypeError(
             "the U5n arms P, J, F, N run only with A and each other (on the grouped setups)"
         )
-    if U5D_ARMS & set(parts) and set(parts) != U5D_ARMS:
+    if U5D_ARMS & set(parts) and not set(parts) <= U5D_ARMS:
         raise argparse.ArgumentTypeError(
-            "the U5d arms S and O run only with each other (on the setups with a job description and/or a résumé)"
+            "the U5d arms S, O and R run only with each other (on the setups with a job description and/or a résumé)"
         )
     return tuple(arm for arm in ALL_ARMS if arm in parts)
 
@@ -1782,6 +1794,8 @@ def run_generation(
         _print_profile_summary(profile_summary(profile_rows, facts, phrases))
     if grouped:
         _print_retrieval_modes(grouped, modes, arms)
+    if U5D_ARMS & set(arms):
+        _print_presumption_flags(profile_rows, grouped, arms)
     sheet = build_sheet(
         sets,
         seed=args.seed,
@@ -1803,6 +1817,19 @@ def run_generation(
         line += " Rank the sheet before opening these runs: they name the arm."
     print(f"\n{line}")
     return 0
+
+
+def _print_presumption_flags(
+    rows: Mapping[str, Sequence[ProfileRow]], grouped: Mapping[str, GroupedSetup], arms: Sequence[str]
+) -> None:
+    """The questions that state a listed résumé item as established fact ("the service you built"), per arm, over the
+    résumé setups of all repeats. The blind ranking can't see a phrasing rule, so read any hit in the traces by hand."""
+    phrases = load_profile_eval_data().presumption_phrases
+    print("\narm  resume_setups  presumption_flags")
+    for arm in arms:
+        resume_rows = [r for r in rows[arm] if grouped[r.setup_id].profile is not None]
+        flags = sum(len(presumption_hits(r.questions, phrases)) for r in resume_rows)
+        print(f"{arm:<4} {len(resume_rows):>13}  {flags:>17}")
 
 
 def _print_retrieval_modes(
@@ -2038,11 +2065,20 @@ def _print_group_verdicts(
 ) -> None:
     """A U5n sheet: the verdict and topic variety of each input case, from the run's groups sidecar."""
     arms = {arm for mapping in key.values() for arm in mapping.values()}
-    if arms == U5D_ARMS:
+    if arms == {"S", "O"}:
         firsts = {setup: key[setup][labels[0]] for setup, labels in report.rankings.items()}
         print("\nper input case (which interviewer prompt each case keeps):")
         for group, verdict in topic_order_verdicts(firsts, sidecar["groups"]).items():
             print(f"{group}: {verdict.message}")
+        return
+    if "R" in arms and arms <= U5D_ARMS:
+        # Three or two arms on the résumé setups: R (v13) against each other arm, pooled over both résumé cases, with the
+        # same rule as v12's (strictly more first places, not behind in either case). The job-description case isn't ranked.
+        firsts = {setup: key[setup][labels[0]] for setup, labels in report.rankings.items()}
+        print("\nper arm pair, résumé cases (R is interviewer_v13):")
+        for other in sorted(arms - {"R"}):
+            verdicts = topic_order_verdicts(firsts, sidecar["groups"], arm="R", baseline=other)
+            print(f"R against {other}: {verdicts['resume'].outcome}: {verdicts['resume'].message.split(': ', 1)[-1]}")
         return
     others = sorted(arms - {"A"})
     if "A" not in arms or len(others) != 1:

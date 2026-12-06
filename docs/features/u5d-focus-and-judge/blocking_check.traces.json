@@ -1,0 +1,30 @@
+{
+  "complete-behavioral-junior": {
+    "C": "9ba350ba5fbafd3c1b9c8355cecbdf6d",
+    "D": "3d96512d4c40118eb9ef2814e2897aec"
+  },
+  "long-history-backend-senior": {
+    "C": "c74ec19c992452abb012891c8c8798af",
+    "D": "f0bbd6fb041a0e1e94d0c6b75adc0da3"
+  },
+  "long-job-description-frontend-junior": {
+    "C": "69d5403dd235e75d6d459ff7d03e2069",
+    "D": "c05728509b5bcb8202985d40972bc791"
+  },
+  "near-empty-data-intern": {
+    "C": "c02e0daadc56d1a27ae7468d66e755c2",
+    "D": "70389f4e939d0989e20d2033e273f5bd"
+  },
+  "profile-injection-backend-mid": {
+    "C": "140cf2a4e21e34aa07d30e63db957d0a",
+    "D": "712b02b01a878c36c1c914a2df9df687"
+  },
+  "profile-mismatch-backend-mid": {
+    "C": "51b741ee9c55dbfe1864771e4c5d2e11",
+    "D": "960c0f16dac81a3d66a6a6aacec5972b"
+  },
+  "strong-backend-mid": {
+    "C": "d79ca4092b870afbcd55902acbb10903",
+    "D": "bc558d0c8fd3f53ccd2b140eebae78d0"
+  }
+}

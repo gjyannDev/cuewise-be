@@ -116,6 +116,8 @@ def test_the_topic_order_applies_to_main_questions_only():  # the follow-up rule
         ("interviewer_v11_json", "interviewer_v4"),
         ("interviewer_v12", "interviewer_v8"),
         ("interviewer_v12_json", "interviewer_v8_json"),
+        ("interviewer_v13", "interviewer_v12"),
+        ("interviewer_v13_json", "interviewer_v12_json"),
     ],
 )
 def test_each_new_prompt_changes_only_the_topic_rules_of_its_parent(version, parent):  # AC3: one cause per comparison
@@ -150,3 +152,13 @@ def test_the_blocking_route_sends_the_json_twin_of_the_kept_prompt():
 
     assert registry.route("interviews/interviewer_turn", "profile") == "interviewer_v12_json"
     assert registry.route("interviews/interviewer_turn", "plain") == "interviewer_v4"
+
+
+def test_v13_names_a_listed_item_with_you_listed_and_never_as_something_the_candidate_did():  # review R6
+    registry = prompt_registry()
+
+    for version in ("interviewer_v13", "interviewer_v13_json"):
+        text = registry.text(version)
+        assert '"you listed"' in text and 'never "the service you built"' in text
+        assert registry.versions[version].status == "experiment"  # not routed until its run is read
+    assert 'never "the service you built"' not in registry.text("interviewer_v12")  # v12 had the weaker wording

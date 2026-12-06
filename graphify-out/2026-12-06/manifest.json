@@ -876,9 +876,9 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/constants/interviews_constants.py": {
-    "mtime": 1796348464.1886978,
-    "seen": 1796349031.5954232,
-    "ast_hash": "79d688abf950b20c5580ad1f7afde8ab",
+    "mtime": 1796517035.2000632,
+    "seen": 1796517317.5084817,
+    "ast_hash": "d3577ed576f45fe4b02d7ad82b057719",
     "semantic_hash": ""
   },
   "app/modules/interviews/controllers/__init__.py": {
@@ -2076,15 +2076,15 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/routes/test_answer_with_profile.py": {
-    "mtime": 1795912409.31472,
-    "seen": 1795922822.9988806,
-    "ast_hash": "7d162341d38f3e8bf6b4b9f94a29745e",
+    "mtime": 1796516900.3001199,
+    "seen": 1796517317.5087533,
+    "ast_hash": "11ae930ed8efe100f2da8dc1f0986e66",
     "semantic_hash": ""
   },
   "tests/modules/interviews/routes/test_start_with_profile.py": {
-    "mtime": 1796184662.978865,
-    "seen": 1796204612.8206446,
-    "ast_hash": "4db89a598bb6c71c2e115bbc87ae49e5",
+    "mtime": 1796516905.402778,
+    "seen": 1796517317.5087698,
+    "ast_hash": "8cb8e587f6430e6800594f192cc16275",
     "semantic_hash": ""
   },
   "tests/modules/interviews/services/test_retrieval_profile.py": {
@@ -2250,15 +2250,15 @@
     "semantic_hash": ""
   },
   "docs/ai-engineering-upgrade-path.md": {
-    "mtime": 1796512220.51282,
-    "seen": 1796513527.4725635,
-    "ast_hash": "ca711a19d5628dc5686415c889afcdfc",
+    "mtime": 1796517264.4682393,
+    "seen": 1796517317.509082,
+    "ast_hash": "5b90de267f47f3123cee5f34d02b4b38",
     "semantic_hash": ""
   },
   "docs/evals/baselines.md": {
-    "mtime": 1796293334.1273875,
-    "seen": 1796349031.596127,
-    "ast_hash": "80cf0eeb8732268ce3784247f13da20d",
+    "mtime": 1796517199.490739,
+    "seen": 1796517317.5090847,
+    "ast_hash": "8d958b1379295d081061e4e73016ee46",
     "semantic_hash": ""
   },
   "docs/features/u1-structlog/plan.md": {
@@ -2526,9 +2526,9 @@
     "semantic_hash": ""
   },
   "app/prompts/prompt_registry.json": {
-    "mtime": 1796512976.7129257,
-    "seen": 1796513527.472239,
-    "ast_hash": "2f1f568ee4e63e1cab7d7a1c90145df8",
+    "mtime": 1796516766.5952053,
+    "seen": 1796517317.5086234,
+    "ast_hash": "9e1eb213846eb08f82a0591401f00847",
     "semantic_hash": ""
   },
   "tests/live/test_prompt_drift_live.py": {
@@ -3078,9 +3078,9 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/tooling/evals/interviews_rag_evals.py": {
-    "mtime": 1796513394.486912,
-    "seen": 1796513527.472165,
-    "ast_hash": "d30cf2dc11f491f6b88efbd51e6fd239",
+    "mtime": 1796516759.6208007,
+    "seen": 1796517317.5085464,
+    "ast_hash": "e8571724874d64748ed664c5bc408a81",
     "semantic_hash": ""
   },
   "app/modules/interviews/tooling/evals/interviews_summary_evals.py": {
@@ -3360,21 +3360,21 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/ai/context/test_profile_context.py": {
-    "mtime": 1796184662.9631643,
-    "seen": 1796204612.8206031,
-    "ast_hash": "d25d552889faa3052fe300042dc7c315",
+    "mtime": 1796517035.4092002,
+    "seen": 1796517317.5087216,
+    "ast_hash": "cae07830abf40831b76c1bd28d2bd536",
     "semantic_hash": ""
   },
   "tests/modules/interviews/ai/context/test_profile_prompts.py": {
-    "mtime": 1796184662.9631643,
-    "seen": 1796204612.820604,
-    "ast_hash": "2e141df9a8d38a40cd2c9d6c6987017d",
+    "mtime": 1796516905.430397,
+    "seen": 1796517317.5087228,
+    "ast_hash": "af426380ab9a1682b46ded8f0217bbd5",
     "semantic_hash": ""
   },
   "tests/modules/interviews/ai/context/test_profile_redaction.py": {
-    "mtime": 1796184662.9631643,
-    "seen": 1796204612.8206053,
-    "ast_hash": "1a666386e81344e3d5458f1cdd32bd6f",
+    "mtime": 1796516900.2700367,
+    "seen": 1796517317.508724,
+    "ast_hash": "5a0cac1dca61ea2a74c355f730e7524e",
     "semantic_hash": ""
   },
   "tests/modules/interviews/ai/context/test_prompt_store_context.py": {
@@ -3450,9 +3450,9 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/tooling/evals/test_generation_arms.py": {
-    "mtime": 1796513444.18577,
-    "seen": 1796513527.4723969,
-    "ast_hash": "d2281d8f3cc11ca46f27d503b79c9e1a",
+    "mtime": 1796516909.9686706,
+    "seen": 1796517317.5087855,
+    "ast_hash": "074061ac8f693f3096832eeb97499289",
     "semantic_hash": ""
   },
   "tests/modules/interviews/tooling/evals/test_generation_eval.py": {
@@ -3468,9 +3468,9 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/tooling/evals/test_rag_evals.py": {
-    "mtime": 1796184662.978865,
-    "seen": 1796204612.820661,
-    "ast_hash": "72fce00520dda064d8db0f19490d0247",
+    "mtime": 1796516909.9998584,
+    "seen": 1796517317.5087924,
+    "ast_hash": "ccada7aec0b26688925f075a20496c00",
     "semantic_hash": ""
   },
   "tests/modules/interviews/tooling/evals/test_retrieval_eval.py": {
@@ -3756,9 +3756,9 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/ai/context/test_topic_order_routing.py": {
-    "mtime": 1796513048.8696175,
-    "seen": 1796513527.47234,
-    "ast_hash": "3ef825391a5e1f4d04ea94feb2561ccd",
+    "mtime": 1796516776.3005025,
+    "seen": 1796517317.5087283,
+    "ast_hash": "42b61153166bba1a0c56bfc719a6ee24",
     "semantic_hash": ""
   },
   "tests/modules/interviews/tooling/evals/test_topic_order_verdict.py": {
@@ -3813,6 +3813,42 @@
     "mtime": 1796513502.2456012,
     "seen": 1796513527.4727564,
     "ast_hash": "a95196704b1bc3e727c70ca28907934e",
+    "semantic_hash": ""
+  },
+  "docs/features/u5d-focus-and-judge/topic_order_sheet.groups.json": {
+    "mtime": 1796515317.6772382,
+    "seen": 1796517317.5086331,
+    "ast_hash": "a9e9133865f87a90f2211889e28fda7a",
+    "semantic_hash": ""
+  },
+  "docs/features/u5d-focus-and-judge/topic_order_sheet.key.json": {
+    "mtime": 1796515317.6772382,
+    "seen": 1796517317.5086348,
+    "ast_hash": "bd8ba2ea5df1ee61927ae30a12ffb899",
+    "semantic_hash": ""
+  },
+  "docs/features/u5d-focus-and-judge/topic_order_sheet.traces.json": {
+    "mtime": 1796515317.6772382,
+    "seen": 1796517317.508636,
+    "ast_hash": "9d850746bda3fcd1a00b7c657eb2a944",
+    "semantic_hash": ""
+  },
+  "docs/evals/u5d-topic-order-vs-baseline.md": {
+    "mtime": 1796517168.7272763,
+    "seen": 1796517317.509112,
+    "ast_hash": "664705643f79f2c423628b6b99552863",
+    "semantic_hash": ""
+  },
+  "docs/features/u5d-focus-and-judge/learnings.md": {
+    "mtime": 1796517245.4780178,
+    "seen": 1796517317.509429,
+    "ast_hash": "ad217f102684282dafa178df86edc472",
+    "semantic_hash": ""
+  },
+  "docs/features/u5d-focus-and-judge/topic_order_sheet.md": {
+    "mtime": 1796516591.4965932,
+    "seen": 1796517317.5094383,
+    "ast_hash": "63e86f9e9aa61abd80be8878ae598196",
     "semantic_hash": ""
   }
 }

@@ -1,0 +1,261 @@
+{
+  "groups": {
+    "complete-behavioral-junior+resume": "resume",
+    "long-history-backend-senior+resume": "jd_resume",
+    "long-job-description-frontend-junior+resume": "jd_resume",
+    "near-empty-data-intern+resume": "resume",
+    "strong-backend-mid+resume": "jd_resume",
+    "strong-backend-mid-no-jd+resume": "resume"
+  },
+  "competencies": {
+    "S": {
+      "complete-behavioral-junior+resume": [
+        [
+          "Collaboration and communication"
+        ],
+        [
+          "Collaboration and communication",
+          "Observability and incidents",
+          "Ownership and prioritisation"
+        ]
+      ],
+      "long-history-backend-senior+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Performance and scaling"
+        ],
+        [
+          "Collaboration and communication",
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Observability and incidents",
+          "Performance and scaling"
+        ]
+      ],
+      "long-job-description-frontend-junior+resume": [
+        [
+          "Frontend UI and state",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Accessibility",
+          "Frontend UI and state",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "near-empty-data-intern+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Ownership and prioritisation"
+        ]
+      ],
+      "strong-backend-mid+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ]
+      ],
+      "strong-backend-mid-no-jd+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Security"
+        ],
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ]
+      ]
+    },
+    "O": {
+      "complete-behavioral-junior+resume": [
+        [
+          "Collaboration and communication",
+          "Mobile and offline"
+        ],
+        [
+          "Mobile and offline",
+          "Observability and incidents"
+        ]
+      ],
+      "long-history-backend-senior+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Performance and scaling"
+        ],
+        [
+          "Collaboration and communication",
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ]
+      ],
+      "long-job-description-frontend-junior+resume": [
+        [
+          "Data and transactions",
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Testing and quality"
+        ]
+      ],
+      "near-empty-data-intern+resume": [
+        [
+          "Data and transactions",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Data pipelines"
+        ]
+      ],
+      "strong-backend-mid+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD"
+        ],
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Performance and scaling"
+        ]
+      ],
+      "strong-backend-mid-no-jd+resume": [
+        [
+          "Data and transactions",
+          "Mobile and offline",
+          "Ownership and prioritisation",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Mobile and offline",
+          "Ownership and prioritisation",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ]
+    },
+    "R": {
+      "complete-behavioral-junior+resume": [
+        [
+          "Collaboration and communication",
+          "Mobile and offline",
+          "Testing and quality"
+        ],
+        [
+          "Collaboration and communication",
+          "Mobile and offline",
+          "Ownership and prioritisation"
+        ]
+      ],
+      "long-history-backend-senior+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Delivery and CI/CD",
+          "Observability and incidents",
+          "Ownership and prioritisation",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "long-job-description-frontend-junior+resume": [
+        [
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ],
+        [
+          "Frontend UI and state",
+          "Mobile and offline",
+          "Performance and scaling",
+          "Testing and quality"
+        ]
+      ],
+      "near-empty-data-intern+resume": [
+        [
+          "Data and transactions",
+          "Data pipelines",
+          "Observability and incidents",
+          "Testing and quality"
+        ],
+        [
+          "Data and transactions"
+        ]
+      ],
+      "strong-backend-mid+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Testing and quality"
+        ],
+        [
+          "API design",
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Observability and incidents",
+          "Testing and quality"
+        ]
+      ],
+      "strong-backend-mid-no-jd+resume": [
+        [
+          "Data and transactions",
+          "Delivery and CI/CD",
+          "Mobile and offline",
+          "Performance and scaling"
+        ],
+        [
+          "Data and transactions",
+          "Mobile and offline",
+          "Performance and scaling"
+        ]
+      ]
+    }
+  }
+}

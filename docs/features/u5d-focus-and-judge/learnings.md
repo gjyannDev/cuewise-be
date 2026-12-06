@@ -110,12 +110,21 @@ noise margins: `docs/evals/u5d-topic-order-vs-baseline.md`.
   ship), which also pushed one existing allowance test over its limit by 10 tokens.
 - **A routing change reaches more than the new prompt:** 21 tests and the older eval arms (D, E, P) hard-coded v8 as "the
   profile prompt", so shipping v12 changed them. The baseline arm S is pinned so it stays the reference.
+- **The review found a cost the ranking could not show (2026-12-06).** Checking the JSON twin (`--arms C,D --blocking`,
+  run `20261206-105258`) gave a clean result for the format (68 of 68 questions valid, coverage and mention share inside
+  the earlier v8_json range), but flagged 3 presumption phrases on one setup. Re-reading the U5d S/O outputs with the same
+  check showed v12 does it on the streamed route too: 0 hits for v8 and 2 for v12 on the résumé setups, the same setup in
+  both repeats ("In the refunds service you built, …" where the prompt asks for "a project you listed"). The S/O run
+  never computed résumé metrics, so the blind ranking was the only measure, and it does not see a phrasing rule. This is
+  review finding R6 in `task.md`.
 
 ### Eval log
 
 | Date | Run | What changed | Versions | Summary | Failures | Decision |
 |------|-----|--------------|----------|---------|----------|----------|
 | 2026-12-06 | S vs O (`20261206-073830`, 2 repeats, 14 setups) | topic order | S: v5 / v8; O: v11 / v12 | skill coverage S 0.600 / 0.631, O 0.662 / 0.638; distinct competencies S 4.14 / 3.29, O 3.29 / 3.64; blind ranking JD S 5–O 3, résumés O 3–S 2 | provider errors S 1 / 1, O 1 / 0; one JD + résumé setup left the sheet | JD only keeps v5; v12 shipped for both résumé cases |
+| 2026-12-06 | C vs D, blocking (`20261206-105258`, 2 repeats, 7 setups) | none (checks `interviewer_v12_json`) | C: v7_json; D: v12_json | valid 64 / 68 (C), 68 / 68 (D); skill coverage C 0.70, D 0.57; profile-only mention share D 0.19; prompt tokens C 1,521, D 1,941 | presumption flags D 3 on one setup (C 0); 4 invalid replies in C | JSON twin works; presumption wording opened as R6 |
+| 2026-12-06 | S vs O vs R (`20261206-121054`, 2 repeats, 6 résumé setups, 5 ranked) | stricter "you listed" rule (v13) | S: v8; O: v12; R: v13 | valid 62 / 64, 64 / 64, 61 / 64; skill coverage 0.67 / 0.46 / 0.70; presumption flags 1 / 2 / 0; blind first places 2 / 1 / 2 | an earlier attempt (`20261206-113753`) lost repeat 2 to 429 rate limits and is not used; one setup left off the sheet (an arm failed) | v13 does not beat S or O on the ranking rule (tie, JD + résumé behind); stays experiment; v12 stays shipped |
 
 ## 8. Check your understanding
 

@@ -349,6 +349,38 @@
       "status": "live",
       "route": "interviews/interviewer_turn/profile"
     },
+    "interviewer_v13": {
+      "file": "interviewer_v13.md",
+      "sha256": "88be7340db5101c9f70e0056d06f11ac90492968a56b8e1df85b59c28ab18393",
+      "date": "2026-12-06",
+      "note": "U5d review R6: v12 with a stricter profile rule. A listed item is never stated as something the candidate did (\"the service you built\"); it is named with \"you listed\". v12 did this on 2 of 5 résumé setups' repeats where v8 did not.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/interviewer_stream/profile"
+    },
+    "interviewer_v13_json": {
+      "file": "interviewer_v13_json.md",
+      "sha256": "2a0749217253b65880ff64c0826e5027942da19e4300c56e16927ffc1ce5514c",
+      "date": "2026-12-06",
+      "note": "v13 in v4's JSON format.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "experiment",
+      "route": "interviews/interviewer_turn/profile"
+    },
     "job_description_summary_v1": {
       "file": "job_description_summary_v1.md",
       "sha256": "bb69fc2d6741359f173ac936fb70cab9a01ee3db0b4651590101f270cb0e79b4",

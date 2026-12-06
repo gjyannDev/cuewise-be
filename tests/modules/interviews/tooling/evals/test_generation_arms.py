@@ -88,7 +88,7 @@ class RecordingWriter:
 
 
 def test_the_arms_and_the_default_run():
-    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O")  # U5n added P, J, F, N; U5d S, O
+    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O", "R")  # U5n added P, J, F, N; U5d S, O, R
     assert DEFAULT_ARMS == ("A", "B", "C")  # today's run, unchanged unless D or E is asked for
 
 
@@ -100,6 +100,7 @@ def test_the_arms_and_the_default_run():
         ("A,B,C,D,E", ("A", "B", "C", "D", "E")),
         ("n,a,j,p,f", ("A", "P", "J", "F", "N")),
         ("o,s", ("S", "O")),
+        ("r,s,o", ("S", "O", "R")),
     ],
 )
 def test_arms_are_parsed_case_insensitively_in_a_fixed_order(text, arms):
@@ -118,7 +119,7 @@ def test_the_u5n_arms_run_only_with_a_and_each_other(text):  # U5n Step 4: old a
         parse_arms(text)
 
 
-@pytest.mark.parametrize("text", ["A,S", "S,O,A", "P,O", "C,S", "S,J"])
+@pytest.mark.parametrize("text", ["A,S", "S,O,A", "P,O", "C,S", "S,J", "R,A"])
 def test_the_u5d_arms_run_only_with_each_other(text):  # U5d Step 4
     with pytest.raises(argparse.ArgumentTypeError, match="run only with"):
         parse_arms(text)
@@ -525,6 +526,56 @@ def test_ranking_a_u5d_sheet_prints_which_prompt_each_case_keeps(capsys):
     out = capsys.readouterr().out
     assert "jd: ship v11: O first in 6, S first in 0, of 6 ranked setups" in out
     assert "jd_resume: no verdict" in out and "resume: no verdict" in out
+
+
+RESUME_SETUPS = {s.case.id for s in GROUPED.values() if s.group in (InputCase.jd_resume, InputCase.resume)}
+
+
+def test_arm_r_runs_on_the_resume_setups_only_and_is_named_after_v13(db, backend_notes, lf, tmp_path):  # review R6
+    assert run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), AlignedEmbedder(), ("S", "O", "R")) == 0
+
+    assert len(RESUME_SETUPS) == 6
+    assert [r["metadata"]["arm"] for r in lf.experiments] == ["S", "O", "R"]
+    assert all(r["item_ids"] == [f"generation:{i}" for i in sorted(RESUME_SETUPS)] for r in lf.experiments)
+    r = lf.experiments[2]["metadata"]
+    assert (r["prompt.interviewer"], r["prompt.interviewer_profile"]) == ("interviewer_v13", "interviewer_v13")
+
+
+def test_arm_r_sends_the_stricter_rule_and_nothing_else_differs_in_the_data(db, backend_notes, lf, tmp_path):
+    writer = RecordingWriter()
+
+    run(db, quiet(lf), tmp_path / "blind.md", writer, AlignedEmbedder(), ("O", "R"))
+
+    per_arm = sum(GROUPED[i].case.setup.question_count for i in RESUME_SETUPS)
+    o_prompts, r_prompts = writer.prompts[:per_arm], writer.prompts[per_arm:]
+    assert all('never "the service you built"' not in m[0].content for m in o_prompts)
+    assert all('never "the service you built"' in m[0].content for m in r_prompts)
+    # The status block quotes earlier questions, which the fake writer numbers differently per arm: compare the data only.
+    o_data = [m[1].content.split("<interview_status>")[0] for m in o_prompts]
+    r_data = [m[1].content.split("<interview_status>")[0] for m in r_prompts]
+    assert o_data == r_data
+
+
+def test_a_u5d_run_prints_the_presumption_flags_of_each_arm(db, backend_notes, lf, tmp_path, capsys):
+    run(db, quiet(lf), tmp_path / "blind.md", RecordingWriter(), AlignedEmbedder(), ("S", "O", "R"))
+
+    out = capsys.readouterr().out
+    assert "arm  resume_setups  presumption_flags" in out
+    rows = [line.split() for line in out.splitlines() if line[:2] in ("S ", "O ", "R ") and len(line.split()) == 3]
+    assert [(r[0], r[1]) for r in rows] == [("S", "6"), ("O", "6"), ("R", "6")]
+
+
+def test_ranking_r_prints_it_against_each_other_arm_on_the_resume_cases(capsys):
+    groups = {f"a{n}": "resume" for n in range(3)} | {f"b{n}": "jd_resume" for n in range(2)}
+    key = {setup: {"X": "R", "Y": "S", "Z": "O"} for setup in groups}
+    rankings = {s: ["X", "Y", "Z"] for s in groups}  # R first everywhere
+    report = rag_module.RankingReport({"S": 0, "O": 0, "R": 5}, 5, rankings, {}, {})
+
+    rag_module._print_group_verdicts(report, key, {"groups": groups, "competencies": {}})
+
+    out = capsys.readouterr().out
+    assert "R against O: ship:" in out and "R against S: ship:" in out
+    assert "R first in 5" in out
 
 
 def test_a_run_of_the_old_arms_writes_no_sidecar_and_removes_a_stale_one(db, corpus, lf, tmp_path):

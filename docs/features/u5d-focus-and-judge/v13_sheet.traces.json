@@ -1,0 +1,32 @@
+{
+  "complete-behavioral-junior+resume": {
+    "S": "e35cd57c0f32a629f5cae1530d905700",
+    "O": "62560eef6343970fe01ae9965ebbfd1c",
+    "R": "7369aaeea2c2e18d7a250dc742efb534"
+  },
+  "long-history-backend-senior+resume": {
+    "S": "a40eb0c9912174583d99bb1c8076f62c",
+    "O": "416ba26272c4a28780cbcada0c4e2bee",
+    "R": "25551fb006902fea8474bc5a96a5120c"
+  },
+  "long-job-description-frontend-junior+resume": {
+    "S": "61a2a7cce0f75359c85029631d716baf",
+    "O": "ea38ccd02994775cc369cb1b3b839875",
+    "R": "c6a30780d6588c381510bc450cf16563"
+  },
+  "near-empty-data-intern+resume": {
+    "S": "44072008b3697a824a7fea64c8b45103",
+    "O": "0940fc49a053d6fdb1f0eec7eb6dc017",
+    "R": "1c215c19c844f80428861cb64e0ac7e3"
+  },
+  "strong-backend-mid+resume": {
+    "S": "dd26a35edad6f2fd88279e9479f46df3",
+    "O": "72603c22e2a692aa0f81c4f1ae787c77",
+    "R": "501524206735b6acf80aba13c20894bf"
+  },
+  "strong-backend-mid-no-jd+resume": {
+    "S": "4cde35edfbe11239f4cde4f560beb481",
+    "O": "61579c711874019819b0f815b0adc590",
+    "R": "d52c38b00a7548104cd09c3cf77f4bd4"
+  }
+}
