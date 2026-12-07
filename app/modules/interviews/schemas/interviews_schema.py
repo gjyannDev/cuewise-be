@@ -202,6 +202,18 @@ class TranscriptionOut(BaseModel):
     text: str
 
 
+class LiveTokenOut(BaseModel):
+    """POST /interviews/{id}/live-token: what the call screen needs to join the interview's LiveKit room. `token` is a
+    credential: never log it. `expires_at` (UTC) is the last moment it can be used to join."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    url: str
+    token: str
+    room: str
+    expires_at: datetime
+
+
 def _job_url(value: str) -> str:
     """Shape only: http(s), a host, a valid port, no credentials. Whether the address may be reached is the fetcher's
     job (it re-checks every redirect too). Messages never echo the URL."""

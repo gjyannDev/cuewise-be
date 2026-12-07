@@ -86,7 +86,7 @@ _FORBIDDEN = {
 
 # LangChain and the vendor SDKs belong in app/ai and the feature ai/ folders only (CLAUDE.md, "Provider
 # abstraction"): everything else reaches a model through the feature's ai/ functions and the core `ChatModel` alias.
-_VENDOR_SDKS = ("google.api_core", "google.ai", "google.genai", "google.generativeai")
+_VENDOR_SDKS = ("google.api_core", "google.ai", "google.genai", "google.generativeai", "livekit")
 
 
 def _is_llm_library(module: str) -> bool:
@@ -247,6 +247,7 @@ def test_a_layer_file_left_at_a_module_root_is_reported():
         "from langchain.chat_models import init_chat_model\n",
         "from google.api_core import exceptions\n",
         "from google.ai import generativelanguage\n",
+        "from livekit.api import AccessToken\n",
     ],
 )
 def test_a_feature_folder_importing_langchain_or_a_vendor_sdk_is_reported(folder, statement):  # U3c AC11
@@ -266,6 +267,7 @@ def test_app_outside_ai_may_not_import_langchain_either(path):  # U3c AC11
         "app/ai/llm/llm_chat.py",
         "app/ai/llm/llm_factory.py",
         "app/ai/speech/stt/stt_deepgram.py",
+        "app/ai/realtime/realtime_livekit.py",
         "app/modules/interviews/ai/interviews_at_the_root.py",
         "app/modules/interviews/ai/calls/interviews_summary.py",
     ],

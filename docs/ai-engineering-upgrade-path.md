@@ -27,16 +27,19 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U5a | ↳ Measure | Notes vs no notes, the retrieval eval gaps, cases from messy real postings; the new retrieval baseline row |
 | U5n | ↳ Make the notes help | Done 2026-12-04: notes off with a job description and/or a résumé, on with neither, from the maintainer's blind ranking |
 | U5d | ↳ Focus the questions | Added 2026-12-04 after U5n, trimmed for the MVP on 2026-12-06: notes made ready to judge with, and a topic order per input case. Notes judging answers moved to the post-MVP slice PM1 |
-| U8 | LiveKit real-time interview (Deepgram) | The biggest change; needs U3c (U7 was dropped on 2026-12-06). Runs as three sub-slices: |
+| U8 | LiveKit real-time interview (Deepgram) | The biggest change; needs U3c (U7 was dropped on 2026-12-06). Runs as four sub-slices, U8b in two parts (U8f added and U8b split on 2026-12-07): |
 | U8a | ↳ Spike | A minimal agent measures latency, what decide adds and where a retracted draft could follow speech; no product code |
-| U8b | ↳ A live interview end to end | Voice turn in the service, agent worker, token route, saved turns, per-turn latency and cost |
+| U8b | ↳ A live interview | Split on 2026-12-07 into a small token route and the agent work, so U8f can be built between them: |
+| U8b1 | ↳↳ Live token route | Authenticated route that returns a short-lived LiveKit token for the user's own session room; U8f builds against it |
+| U8b2 | ↳↳ A live interview end to end | Agent worker, voice turn with the instant acknowledgement, answer gathering, saved turns, per-turn latency and cost |
+| U8f | ↳ Live call screen | The Next.js screen where the candidate joins the call (code in `cuewise-fe`); built after U8b1 and before U8b2, which can't run live without it |
 | U8c | ↳ Real-time behaviour | Turn-taking, barge-in with a partial save, the old voice flow kept as the fallback |
 
 **What depends on what:**
 - U0 comes before everything: every slice compares against it.
 - U1 and U2 are small and standalone; you can swap them.
 - U4 and U8 need U3 (U4: LangChain templates and models; U8: the fallback chain in U3c). U7 (LangGraph) was dropped on 2026-12-06.
-- Inside U8, in order: U8a (spike, no product code) → U8b (a live interview end to end) → U8c (barge-in, turn-taking, fallback). **Changed 2026-12-06:** U7 is dropped, since the maintainer will not learn LangGraph in this project and the service already has a streamable turn, and ElevenLabs is out of this project (Deepgram only).
+- Inside U8, in order: U8a (spike, no product code) → U8b1 (token route) → U8f (the live call screen in `cuewise-fe`) → U8b2 (a live interview end to end) → U8c (barge-in, turn-taking, fallback). U8f was added and U8b split on 2026-12-07. **Changed 2026-12-06:** U7 is dropped, since the maintainer will not learn LangGraph in this project and the service already has a streamable turn, and ElevenLabs is out of this project (Deepgram only).
 - Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U8 waits for U3c (fallbacks in place, old layer gone).
 - **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool would have reused the current retriever (U7 was dropped on 2026-12-06). U5c and U6 moved after the MVP on 2026-12-06.
 - **U5 is mostly eval and content work, plus a few small eval-gated code changes.** Its eval cases and notes can be drafted while you do U1 to U4.
@@ -156,7 +159,7 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 - **Streaming rules: mostly built in.** On a stream, `.with_fallbacks()` only moves to the next model if the error comes before the first chunk; after that it raises. `.with_retry()` doesn't retry streams, and the SDK's `max_retries` retries the request before any token arrives. So "no retry or fallback after the first chunk" comes from LangChain, and the done-when tests prove it instead of trusting it. **Stays yours:** the "reset" on a rejected draft, because that's an interview rule (your check of the text), not plumbing.
 - **Knowledge base: LangChain retrievers over your own tables.** LangChain is strong at *composing* retrieval (fusion, multi-query, reranking), weak at *owning* your schema. So the tables stay Alembic-made with UUIDv7 keys, and SQL stays in `KnowledgeRepository`. On top of it, `interviews/ai/` defines LangChain `BaseRetriever`s that return `Document`s; the service hands them the repository's search functions, so `ai/` never imports the repository. Not used: LangChain vector stores (`PGVector` / `PGVectorStore`); they bring their own engine and connections next to your session and transactions, and your role/level filters already fit the repository.
 - **Ingestion: LangChain splitters where they fit.** `Document` and `MarkdownHeaderTextSplitter` can replace the section splitter in `interviews_knowledge_utils.py`. **Stays yours:** the note header (roles, levels, source), hash-based change detection and the corpus checks.
-- **Speech: LiveKit, not LangChain.** LangChain has no STT/TTS pipeline. In U8, LiveKit Agents' Deepgram STT and TTS plugins and its fallback adapters take over the real-time path, and a thin LLM node calls the interview service's voice turn (U7 was dropped). Until then, the current speech code stays; after U8 it's only needed for the pause-and-continue fallback flow.
+- **Speech: LiveKit, not LangChain.** LangChain has no STT/TTS pipeline. In U8, LiveKit Agents' Deepgram STT and TTS plugins take over the real-time path (no fallback adapters: Deepgram is the only speech vendor, dropped 2026-12-07), and a thin LLM node calls the interview service's voice turn (U7 was dropped). Until then, the current speech code stays; after U8 it's only needed for the pause-and-continue fallback flow.
 
 **Split into four sub-slices.** U3 is too big for one spec, so it runs as U3a, U3b1, U3b2 and U3c, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder. Old and new layers live side by side until U3c, but never inside the same task (rule: one owner per concern). Each migration step is checked against the U0 evals before the next one starts.
 
@@ -354,13 +357,13 @@ Dropped for this project: the maintainer will not learn LangGraph here, and U8 d
 
 **What the user sees:** A live voice interview that feels like a call.
 
-**Split into sub-slices (added on 2026-12-06).** U8 is the biggest change, so it runs as U8a, U8b and U8c, in that order, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder. U8a is a spike with no product code: its numbers decide the design of the other two. U8 needs U3c only; U7 (LangGraph) was dropped.
+**Split into sub-slices (added on 2026-12-06).** U8 is the biggest change, so it runs as U8a, U8b1, U8f, U8b2 and U8c, in that order, each with its own `/feature` → `/create-plan` → `/implement` → `/review-feature` cycle and its own `docs/features/<sub-slice>/` folder. U8f (the live call screen, added 2026-12-07) has its code in `cuewise-fe` and its docs here. U8a is a spike with no product code: its numbers decide the design of the others. U8 needs U3c only; U7 (LangGraph) was dropped.
 
 **Decide in the spec first:**
 - **LiveKit Cloud or self-hosted** LiveKit server (Cloud is simpler to start; self-hosting is more DevOps to learn), with its URL and keys from config.
-- **Where the agent lives**: an entry point in this repo (it reuses the services and models), or its own service.
-- **The client side**: the Next.js app needs the LiveKit client SDK, a room UI and microphone handling. That's its own frontend plan, and U8b can't run live without it.
-- **Privacy**: live audio now streams to Deepgram for the whole call, and the interviewer's text goes to Deepgram for speech. Check what it keeps.
+- **Where the agent lives**: decided 2026-12-07, `app/modules/interviews/agent/` (see "Decided for U8b1 and U8b2").
+- **The client side**: the Next.js app needs the LiveKit client SDK, a room UI and microphone handling. That's its own frontend plan, and U8b2 can't run live without it. It is the sub-slice U8f (added 2026-12-07).
+- **Privacy**: live audio now streams to Deepgram for the whole call, and the interviewer's text goes to Deepgram for speech. Decided 2026-12-07: `mip_opt_out=true` (see "Decided for U8b1 and U8b2").
 - **Speech vendor**: Deepgram only, for both STT and TTS (Aura). ElevenLabs is out of this project; the maintainer will explore it elsewhere.
 
 **The turn, without U7.** `InterviewsAnswerService.stream_answer` already yields typed events (`PhaseChanged`, `ActionKnown`, `ReactionChosen`, `Delta`, `Reset`, `Settled`) and ends with exactly one `TurnSaved` or `TurnFailed`, with one save at the end. The agent calls a voice turn built on it, in the service; the agent file stays a thin adapter. Voice needs three things the text path doesn't have:
@@ -387,21 +390,81 @@ Done when (U8a):
 
 Not included (U8a): product code in `app/`, the client screen, the token route, saving turns from the agent, barge-in and turn-taking tuning, LiveKit's fallback adapters, cost per minute (U8b).
 
-**U8b: A live interview end to end** (needs U8a, and the client slice: a live call screen in the Next.js project, planned after U8a, built in parallel with U8b; added to the tracker then)
-- **A voice-turn function in the service**, built on `stream_answer`: no speech of model-written text before the write is accepted (`TurnSaved`), every other rule unchanged. **U8a decided (2026-12-06):** decide stays in sequence; the turn starts with a short ready-made acknowledgement that needs no LLM (first audio near 1.1 s, an estimate), then the saved question is spoken (about 1.8 s after the turn starts). U8b settles which acknowledgements can be chosen before decide runs. The SSE route keeps its current turn.
-- **An agent worker** (a separate process, e.g. `agent/` or its own service) that joins the interview's room. It is a new entry point like a route and talks to services; its LLM node only calls the voice turn.
-- **Speech through LiveKit plugins**: Deepgram STT and TTS as LiveKit plugins, with LiveKit's fallback adapters for vendor outages. These replace the REST speech adapters on the real-time path.
-- **Token issuing in FastAPI**: an authenticated route that checks session ownership and returns a short-lived LiveKit access token for that room only.
+**Changed 2026-12-07 (`/slice U8b`):** U8b is split into U8b1 (the token route, small, so U8f builds against the real route) and U8b2 (the agent and the voice turn). Order: U8b1 → U8f → U8b2 → U8c. LiveKit's fallback adapters are dropped: with Deepgram as the only speech vendor they have nothing to fall back to.
+
+**Decided for U8b1 and U8b2 (2026-12-07, with the maintainer):**
+- **Room and identity**: the room name is the interview session's UUID and the token identity is the user's UUID. The agent loads the session from the room name and answers only if the joined participant is that session's owner; it never trusts metadata the client sends.
+- **Token minting**: `livekit-api` (LiveKit's server SDK, already a dependency of `livekit-agents`), not a hand-built JWT.
+- **Where the agent lives**: `app/modules/interviews/agent/`, a new entry point at the route level: it calls services, never repositories, and builds its own database session per turn as U8a did. The Deepgram LiveKit plugins are built by a factory in `app/ai/speech/`, so the vendor SDK stays in `app/ai`. `tests/test_layers.py` learns the new folder. Started with one `uv run` command. When it lands, `spikes/u8a/` is deleted and `livekit-agents[deepgram]` moves from the `spike` group to the main dependencies.
+- **The instant acknowledgement**: a short neutral line from a new small pool (for example "Okay, thanks."), spoken as soon as the turn starts and **not saved**. It is needed because the saved reaction (`choose_reaction`) is picked only for a next question or a completion, and a follow-up gets none, which is known only after decide. The saved turn stays the same as the text path: the usual reaction, if any, and the question are spoken after `TurnSaved`.
+- **Outage (EC8)**: if Deepgram or the LLM drops mid-call, the agent speaks a fixed line if it can and leaves the room. Nothing partial is saved and the interview stays on the same question. The old voice flow as the fallback stays in U8c.
+- **Privacy**: `mip_opt_out=true` on Deepgram STT and TTS, so live interview audio and text are not kept for Deepgram's model training. The spec checks what it costs. No raw transcripts in logs.
+
+**U8b1: Live token route** (needs U8a)
+- **Token issuing in FastAPI**: an authenticated, rate-limited route (route → controller → service) that checks session ownership and returns `{url, token, room, expires_at}`: a short-lived LiveKit access token that can join only that session's room. The exact path and fields are fixed in the spec (`docs/features/u8b1-live-token-route/spec.md`); U8f builds against them.
+- **Config**: LiveKit URL, key and secret from config (`SecretStr`), with `.env.example` kept in step.
+
+Done when (U8b1):
+- a test shows the owner gets a token whose grant names only their session's room, with identity = their user id and a short expiry
+- tests show another user's session, an unknown session and a missing login are each refused, with the project's structured errors
+- the response shape is written in the spec, so U8f can build against it
+
+Not included (U8b1): the agent, any audio, the client screen (U8f).
+
+**U8b2: A live interview end to end** (needs U8b1, and U8f for the live run)
+- **A voice-turn function in the service**, built on `stream_answer`: no speech of model-written text before the write is accepted (`TurnSaved`), every other rule unchanged. **U8a decided (2026-12-06):** decide stays in sequence; the turn starts with the instant acknowledgement above (first audio near 1.1 s, an estimate), then the saved reaction and question are spoken (about 1.8 s after the turn starts). The SSE route keeps its current turn.
+- **An agent worker** in `app/modules/interviews/agent/` that joins the interview's room, checks the participant against the session owner, and whose LLM node only calls the voice turn.
+- **Speech through LiveKit plugins**: Deepgram STT and TTS as LiveKit plugins, with `mip_opt_out`. These replace the REST speech adapters on the real-time path.
+- **Answer gathering**: what the candidate says is collected into one answer and submitted only after a longer silence (end of answer), not at every pause. Speech while the interviewer is talking stops its voice and keeps listening; it never submits an answer or moves the interview on. Found in the U8a Run B hands-on test (2026-12-07): every utterance was saved as a full answer, so a pause or an interruption skipped to the next question.
 - **Persistence**: transcripts and turns saved through the same services as today, so feedback and reports keep working.
-- **Observability**: per-turn latency broken down (STT final → first LLM token → first audio byte), plus cost per minute.
+- **Observability**: per-turn latency broken down (end-of-turn wait → STT final → decide → write → save → first audio byte), which also answers what U8a's ~870 ms outside our stages is made of; plus cost per minute across STT, LLM and TTS.
+- **Baseline**: U8a Run B (end to end p50 3410 ms / p90 5301 ms, full hold-back) in `docs/features/u8a-livekit-spike/learnings.md`. No eval run: the prompts and the text turn don't change. If they do, run the interviewer evals against `docs/evals/baselines.md`.
 
-Done when (U8b):
-- a live interview runs start to finish in real time and is saved like a normal one
-- p50 time from the end of the candidate's speech to the first interviewer audio is measured and written down
-- a user can't join another user's room (token tests)
+Done when (U8b2):
+- a live interview runs start to finish through the U8f screen and is saved like a normal one: its feedback and the interview report work on it, and finishing the call lands the candidate on that interview's feedback (moved here from U8f on 2026-12-07)
+- over at least 20 uninterrupted turns, written to the slice's learnings: p50 and p90 of first audio (the acknowledgement) and of question audio, each against U8a Run B, with the stage breakdown. Target: acknowledgement p50 ≤ 1.5 s. If it is missed, the number and its cause are written down and tuning moves to U8c; it does not block the slice
+- cost per conversation minute (STT, LLM, TTS) is written in the learnings
+- a test with a failing speech or LLM fake shows the fixed line, the agent leaving, and nothing saved (EC8)
+- the agent refuses a participant who is not the session's owner (test)
+- a test shows two utterances split by a short pause are saved as one answer
+- a test shows speech during the interviewer's turn stops the audio and saves no answer (the interview stays on the same question)
+- the LiveKit Cloud free-tier limits are checked and written in the learnings
 
-**U8c: Real-time behaviour** (needs U8b)
-- **Turn-taking**: voice activity detection plus LiveKit's end-of-turn model, tuned for interviews (candidates pause to think, so don't cut them off).
+Not included (U8b2): barge-in and turn-taking tuning (U8c), the old voice flow as the fallback (U8c), LiveKit's fallback adapters, speaking from the first checked sentence, letting write start before decide ends, self-hosting LiveKit, a second speech vendor, understanding requests like "repeat the question" (U8c).
+
+**U8f: Live call screen** (needs U8b1; added 2026-12-07)
+- **Where it lives**: the code is in `cuewise-fe` (Next.js, `src/modules/interviews/`); the slice docs stay in `cuewise-be/docs/features/u8f-*/` like every other slice, so the tracker can read them.
+- **Joining**: a "Join live" button in the interview lobby (`InterviewLobby`), next to Join, on a session the setup form already created (the token route needs one in progress). It asks the U8b1 token route for a short-lived LiveKit token through the existing httpOnly-cookie auth (the BFF forwarder turns the cookie into the Bearer header), then joins that room. The token is never stored in `localStorage` or any other browser storage.
+- **Microphone**: permission asked on join, with the browser's echo cancellation on.
+- **What the candidate sees**: the interviewer's state (listening, thinking, speaking) with a simple audio visualizer, live captions from LiveKit's transcription stream (the saved turns still come from the backend), and a "Leave" button.
+- **Errors**: microphone denied or missing, token refused (not found, not in progress, too many requests, live voice unavailable), the room dropping and "joined from another tab" each show a clear message with a way to try again.
+- **Before U8b2**: the token comes from the real U8b1 route; until U8b2's agent exists, develop against the U8a spike agent in Run A (no interview needed) joined to the same room.
+- **Helps an open U8a question**: a short hands-on check with and without headphones, to learn whether the interrupted-turn flags (60 to 67% of spike turns) came from speaker echo.
+
+**Decided for U8f (2026-12-07, `/slice U8f`, with the maintainer):**
+- **Entry**: the lobby, a second button next to Join. The text and voice flows stay untouched; no switch inside the room.
+- **Libraries**: `livekit-client` and `@livekit/components-react` (agent state, captions and the visualizer ready-made, so the frontend stays thin). The LiveKit imports are confined to one container, which hands plain props (state, caption lines, level) to presentational components, as `ActiveInterview` does for the recorder. Justified in the spec: what it replaces (hand-written agent-state, captions and visualizer code), its weight, and the React 19.3 / Next 16 support (components-react 2.9.26 lists react >=18 and livekit-client ^2.20.1; livekit-client is 2.26.2 on 2026-12-07).
+- **Token handling**: a new token for every join and every retry, fetched through the usual service → query path as a mutation (never cached or persisted). The 10-minute life only governs joining, so a dropped call that must fully reconnect asks again.
+- **Leave**: disconnects the call and returns to the interview page, the same way "End interview" works today (client-side end, the session stays in progress). Feedback is offered only once the interview is `completed` (the feedback route answers 409 before that). The "leave and land on feedback" check moves to U8b2, the slice that completes interviews.
+- **Page lifecycle**: with `cacheComponents` a page left behind is hidden, not unmounted, so the call is disconnected and its state reset in a layout-effect cleanup.
+- **Dev agent**: start the U8a spike agent in Run A (`--mode a`) and set `LIVEKIT_AGENT_NAME=u8a-spike` in the app's `.env`, with the same LiveKit Cloud project keys as `spikes/u8a/.env`.
+- **Tests**: the call's rules are a pure reducer with injected collaborators (a fake LiveKit port), like the interview room's, with unit tests for the state changes and the error mapping. The live run is hands-on.
+- **Carry-over from U8b1** (`docs/features/u8b1-live-token-route/learnings.md`, section 9), verified in this slice's live run because only LiveKit's server can answer: a second token for the same identity disconnects the first (EC9); a join with an expired token is refused (EC10); a token cannot join another room (EC11); a connected call outlives the token's 10 minutes; whether the agent is dispatched again when a candidate rejoins an open room (EC13).
+
+Done when (U8f):
+- from the lobby, a user can join a live call on an in-progress interview, talk with the spike agent, leave, and be back on the interview page with the call disconnected and the interview still in progress
+- microphone denied or missing, token refused, room dropped and "joined from another tab" each show a clear message and a way to try again, instead of a blank or stuck screen
+- the token comes through the cookie-authenticated route and is never written to browser storage (a test checks the storage calls)
+- unit tests cover the call reducer and the error mapping; `npm test`, `npm run lint` and `npm run build` pass in `cuewise-fe`
+- the learnings record, for each carry-over item above, what LiveKit did (pass or fail, with the observed behaviour); the EC13 result says whether U8b2 needs another way to dispatch the agent
+- the headphones check: 10 turns with headphones and 10 on speakers with the spike agent's recorder, and the share of turns flagged interrupted for each written next to U8a's 60 to 67%
+
+Not included (U8f): barge-in UI and the old voice flow as fallback (U8c), landing on feedback after a call (U8b2), saving captions or transcripts from the client, video, mobile, a second speech vendor.
+
+**Changed 2026-12-07 (`/slice U8f`):** the entry moved from "the interview page" to the lobby's second button; "Leave opens the feedback" became "Leave returns to the interview page", because feedback needs a completed interview and nothing completes one from a call until U8b2 (that check moved to U8b2's Done when); the libraries are settled; U8b1's LiveKit-side checks (EC9, EC10, EC11, EC13, token life vs a connected call) were added as carry-over; the headphones check got a threshold (10 turns each). U8b1's Progress line was ticked (it was done 2026-12-07).
+
+**U8c: Real-time behaviour** (needs U8b2)
+- **Turn-taking**: voice activity detection plus LiveKit's end-of-turn model, tuned for interviews (candidates pause to think, so don't cut them off). Tunes U8b2's answer gathering: how long a silence ends an answer, and what happens to "can you repeat that?" or "wait" (today they would be part of the answer).
 - **Interruptions (barge-in)**: the candidate speaks over the interviewer → TTS stops, and the partial interviewer text is saved as partial. This is the only place the "a cancelled turn saves nothing" rule changes, and only on the voice path.
 - **Fallback**: the current pause-and-continue voice flow stays available when LiveKit or Deepgram is down.
 
@@ -418,7 +481,7 @@ Done when (U8c):
 
 **Not included:** phone calls (SIP), video, multiple candidates in a room, a second speech vendor (ElevenLabs).
 
-**Done when:** U8a, U8b and U8c are each done (their lists above).
+**Done when:** U8a, U8b (U8b1 and U8b2), U8f and U8c are each done (their lists above).
 
 ## After the MVP
 
@@ -533,8 +596,11 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
   - U5b (see and keep honest) was folded into U5d and U5c on 2026-12-06; it is no longer a separate slice
 - U7: LangGraph turn graph + tool use - dropped on 2026-12-06 (not learning LangGraph in this project; U8 calls a voice turn in the service)
 - [ ] U8: LiveKit real-time interview (Deepgram only; ElevenLabs is out of this project)
-  - [x] U8a: Spike (latency, what decide adds, can the agent call `stream_answer`; no product code) - done 2026-12-06: Run A (floor) end to end p50 1711 ms / p90 2543 ms over 23 measured turns, Run B (real turn, full hold-back) p50 3410 ms / p90 5301 ms over 20; the agent runs `stream_answer` outside a request; U8b design decided: instant acknowledgement, then the question held back until `TurnSaved`; `docs/features/u8a-livekit-spike/learnings.md`. **Next: U8b**
-  - [ ] U8b: A live interview end to end (voice turn in the service, agent worker, token route, saved turns)
+  - [x] U8a: Spike (latency, what decide adds, can the agent call `stream_answer`; no product code) - done 2026-12-06: Run A (floor) end to end p50 1711 ms / p90 2543 ms over 23 measured turns, Run B (real turn, full hold-back) p50 3410 ms / p90 5301 ms over 20; the agent runs `stream_answer` outside a request; U8b design decided: instant acknowledgement, then the question held back until `TurnSaved`; `docs/features/u8a-livekit-spike/learnings.md`.
+  - [ ] U8b: A live interview (split on 2026-12-07 into U8b1 and U8b2; U8f is built between them)
+    - [x] U8b1: Live token route (short-lived LiveKit token for the user's own session room) - done 2026-12-07: `POST /api/v1/interviews/{id}/live-token` returns `{url, token, room, expires_at}`; adapter in `app/ai/realtime/`, `ai_settings.realtime` (`LIVEKIT_*`), 10 requests per minute; 2961 tests pass; reviewed (low); LiveKit-side checks (EC9, EC10, EC11, EC13) wait for U8f's live run; `docs/features/u8b1-live-token-route/learnings.md`. **Next: U8f**
+    - [ ] U8b2: A live interview end to end (agent worker, voice turn with the instant acknowledgement, answer gathering, saved turns)
+  - [ ] U8f: Live call screen (the Next.js call screen in `cuewise-fe`; added 2026-12-07; needs U8b1, and U8b2 needs it; hardened 2026-12-07: entry in the lobby, Leave returns to the interview page, U8b1's LiveKit-side checks and the headphones check run here)
   - [ ] U8c: Real-time behaviour (turn-taking, barge-in with a partial save, the old voice flow as the fallback)
 - After the MVP:
   - [ ] PM1: Notes judge the answers (one note per main question for the follow-up decision and feedback; moved out of U5d on 2026-12-06), with its follow-ups (vector-mode tuning, new notes, sharper per-level criteria)

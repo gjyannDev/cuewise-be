@@ -1,19 +1,41 @@
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 
 # Shared with every feature; re-exported so the interviews imports and test overrides stay the same objects.
 from app.ai.ai_dependencies import (  # noqa: F401
+    get_room_token_issuer,
     get_synthesizer,
     get_tracer,
     get_transcriber,
 )
 from app.ai.embeddings.embeddings_contract import Embedder
 from app.ai.prompts.prompts_context import ContextManager
+from app.core.errors import RateLimitedError
+from app.core.rate_limit import RateLimiter
+from app.modules.auth.constants.auth_constants import Permission
+from app.modules.auth.dependencies.auth_dependencies import require_permissions
+from app.modules.auth.models.auth_model import User
 
 from ..ai.context.interviews_context import CONTEXT_MANAGER
+
+
+def per_user_limit(get_limiter: Callable[[], RateLimiter], message: str) -> Callable[..., None]:
+    """A route dependency that charges the signed-in user one hit on `get_limiter()`'s limiter, checked before anything
+    that costs money; over the limit it is a 429 with Retry-After."""
+
+    def dependency(
+        user: Annotated[User, require_permissions(Permission.interviews_answer)],
+        limiter: Annotated[RateLimiter, Depends(get_limiter)],
+    ) -> None:
+        retry_after = limiter.hit(str(user.id))
+        if retry_after is not None:
+            raise RateLimitedError(message, headers={"Retry-After": str(retry_after)})
+
+    return dependency
 
 
 def get_embedder(request: Request) -> Embedder | None:

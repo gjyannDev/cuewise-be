@@ -165,10 +165,25 @@ class LangfuseSettings(SettingsGroup):
         return self.public_key is not None and self.secret_key is not None
 
 
+class RealtimeSettings(SettingsGroup):
+    """LiveKit (live voice): the room URL and the key pair that signs room tokens. Any of the three blank = off."""
+
+    model_config = SettingsConfigDict(env_prefix="LIVEKIT_")
+
+    url: BlankIsUnset[str] = None
+    api_key: BlankIsUnset[SecretStr] = None
+    api_secret: BlankIsUnset[SecretStr] = None
+    # The name the interviewer agent registers under; the token asks LiveKit to dispatch it into the room.
+    agent_name: str = "cuewise-interviewer"
+    # How long a token can be used to join. A call already connected continues past it.
+    token_ttl_minutes: int = Field(default=10, gt=0)
+
+
 class AiSettings(BaseModel):
     llm: LlmSettings = Field(default_factory=LlmSettings)
     embeddings: EmbeddingsSettings = Field(default_factory=EmbeddingsSettings)
     speech: SpeechSettings = Field(default_factory=SpeechSettings)
+    realtime: RealtimeSettings = Field(default_factory=RealtimeSettings)
     prompts: PromptsSettings = Field(default_factory=PromptsSettings)
     langfuse: LangfuseSettings = Field(default_factory=LangfuseSettings)
 

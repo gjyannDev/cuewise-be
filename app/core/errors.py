@@ -105,6 +105,12 @@ class SpeechUnavailableError(AppError):
     status_code, code = 503, "SPEECH_UNAVAILABLE"
 
 
+class LiveVoiceUnavailableError(AppError):
+    """Live voice is off (LiveKit not configured) or its token could not be built. The interview still works as text."""
+
+    status_code, code = 503, "LIVE_VOICE_UNAVAILABLE"
+
+
 class JobUrlUnreachableError(AppError):
     """Any network-side failure of a job link. One message for every cause, so refusals can't map internal hosts."""
 

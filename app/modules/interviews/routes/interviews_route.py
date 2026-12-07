@@ -28,6 +28,10 @@ from ..dependencies.interviews_job_url_dependencies import (
     JobUrlControllerDep,
     limit_job_imports,
 )
+from ..dependencies.interviews_live_dependencies import (
+    LiveControllerDep,
+    limit_live_tokens,
+)
 from ..dependencies.interviews_start_dependencies import InterviewsControllerDep
 from ..dependencies.interviews_voice_dependencies import (
     VoiceControllerDep,
@@ -44,6 +48,7 @@ from ..schemas.interviews_schema import (
     JobTextIn,
     JobUrlIn,
     JobUrlOut,
+    LiveTokenOut,
     TranscriptionOut,
     TranscriptOut,
 )
@@ -302,6 +307,30 @@ async def transcribe_answer(
     # One byte past the cap is enough to know it's too large, and the rest is never held in memory.
     data = await audio.read(TRANSCRIPTION_MAX_BYTES + 1)
     return await ctrl.transcribe(user, session_id, role, data, audio.content_type or "")
+
+
+@router.post(
+    "/{session_id}/live-token",
+    status_code=status.HTTP_200_OK,
+    response_model=LiveTokenOut,
+    dependencies=[Depends(limit_live_tokens)],
+    responses={
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        429: {"model": ErrorResponse},
+        503: {"model": ErrorResponse},
+    },
+)
+async def issue_live_token(
+    session_id: uuid.UUID,
+    response: Response,
+    user: Annotated[User, require_permissions(Permission.interviews_answer)],
+    ctrl: LiveControllerDep,
+) -> LiveTokenOut:
+    """A short-lived LiveKit token for the live voice call of an interview in progress: it joins only this interview's
+    room, with the microphone only, and asks LiveKit to send the interviewer agent in. Nothing is saved. Ask again after
+    a reload (a new token replaces the old connection)."""
+    return await run_in_threadpool(ctrl.issue_token, user, session_id, response)
 
 
 # The interviewer's lines, spoken. Two routes because questions and reactions live in two tables; the text is always

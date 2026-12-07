@@ -17,7 +17,7 @@ def settings_with(monkeypatch):
 
     def _settings(**env):
         for name in list(os.environ):
-            if name.upper().startswith(("LLM_", "OPENROUTER_", "DEEPGRAM_", "TRANSCRIPTION_", "SPEECH_", "EMBEDDING_")):
+            if name.upper().startswith(("LLM_", "OPENROUTER_", "DEEPGRAM_", "TRANSCRIPTION_", "SPEECH_", "EMBEDDING_", "LIVEKIT_")):
                 monkeypatch.delenv(name, raising=False)
         for name, value in (LLM_DEFAULTS | env).items():
             monkeypatch.setenv(name, value)

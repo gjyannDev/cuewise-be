@@ -6,10 +6,12 @@ import random
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from datetime import UTC, datetime
 from typing import NamedTuple
 
 from app.ai.embeddings.embeddings_contract import EmbeddingKind, EmbeddingResult
 from app.ai.llm.llm_contract import LLMError, LLMTimeoutError
+from app.ai.realtime.realtime_contract import RoomAccess, RoomTokenError
 from app.ai.speech.stt.stt_contract import TranscriptionResult
 from app.ai.speech.tts.tts_contract import SynthesisResult
 
@@ -40,6 +42,28 @@ class FakeTranscriber:
 
     async def aclose(self) -> None:
         pass
+
+
+class FakeRoomTokenIssuer:
+    """A room token issuer that signs nothing: records each (room, identity) and returns a fixed fake token, or raises
+    `RoomTokenError` when `fail` is set."""
+
+    TOKEN = "fake-room-token-7c1e9d"
+
+    def __init__(self, *, fail: bool = False):
+        self.fail = fail
+        self.calls: list[tuple[str, str]] = []
+
+    def issue(self, room: str, identity: str) -> RoomAccess:
+        self.calls.append((room, identity))
+        if self.fail:
+            raise RoomTokenError("The room token could not be built")
+        return RoomAccess(
+            url="wss://fake.livekit.example",
+            token=self.TOKEN,
+            room=room,
+            expires_at=datetime(2030, 1, 1, 12, 10, tzinfo=UTC),
+        )
 
 
 class FakeSynthesizer:

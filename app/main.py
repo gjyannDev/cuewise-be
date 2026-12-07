@@ -9,6 +9,7 @@ from app.ai.embeddings.embeddings_factory import build_embedder
 from app.ai.llm.llm_factory import build_chat_model
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.prompts.prompts_store import build_prompt_store
+from app.ai.realtime.realtime_factory import build_room_token_issuer
 from app.ai.speech.speech_factory import build_synthesizer, build_transcriber
 from app.ai.tracing.tracing_tracer import build_tracer
 from app.core.config import Settings, settings
@@ -55,6 +56,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.chat_model = chat_model
     app.state.transcriber = transcriber
     app.state.synthesizer = synthesizer
+    app.state.room_token_issuer = build_room_token_issuer(ai_settings)
     app.state.embedder = embedder
     prompt_store.start()
     try:

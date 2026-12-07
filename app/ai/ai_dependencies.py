@@ -4,6 +4,7 @@ from fastapi import Request
 
 from app.ai.llm.llm_chat import ChatModel
 from app.ai.prompts.prompts_store import PromptStore, repo_prompt_store
+from app.ai.realtime.realtime_contract import RoomTokenIssuer
 from app.ai.speech.stt.stt_contract import Transcriber
 from app.ai.speech.tts.tts_contract import SpeechSynthesizer
 from app.ai.tracing.tracing_tracer import Tracer
@@ -33,3 +34,8 @@ def get_transcriber(request: Request) -> Transcriber | None:
 def get_synthesizer(request: Request) -> SpeechSynthesizer | None:
     """Built once at startup (app lifespan); None when no Deepgram key is configured or the lifespan didn't run."""
     return getattr(request.app.state, "synthesizer", None)
+
+
+def get_room_token_issuer(request: Request) -> RoomTokenIssuer | None:
+    """Built once at startup (app lifespan); None when LiveKit is not configured or the lifespan didn't run."""
+    return getattr(request.app.state, "room_token_issuer", None)
