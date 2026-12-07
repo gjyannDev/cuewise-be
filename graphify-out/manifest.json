@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "docs/ai-engineering-upgrade-path.md": {
-    "mtime": 1796598916.144544,
-    "seen": 1796601893.6655438,
-    "ast_hash": "439048f075e47b2b0b43f23b24e62c06",
+    "mtime": 1796602938.8188074,
+    "seen": 1796606972.478952,
+    "ast_hash": "83a5eb092005ff2df2e141b4fe137c44",
     "semantic_hash": ""
   },
   "docs/evals/baselines.md": {
@@ -3534,9 +3534,9 @@
     "semantic_hash": ""
   },
   "app/ai/ai_config.py": {
-    "mtime": 1796601415.582074,
-    "seen": 1796601893.664913,
-    "ast_hash": "1bf779f804d36021930e4c755f65eeee",
+    "mtime": 1796602474.1881084,
+    "seen": 1796606972.4783137,
+    "ast_hash": "ea5405c5ca416f00195334a7d1ca6975",
     "semantic_hash": ""
   },
   "app/core/settings_base.py": {
@@ -4074,15 +4074,39 @@
     "semantic_hash": ""
   },
   "docs/features/u8b1-live-token-route/spec.md": {
-    "mtime": 1796600199.3230014,
-    "seen": 1796601893.665743,
-    "ast_hash": "ff68c30b7aa4bb1de944a70cd0f76d47",
+    "mtime": 1796602480.8427844,
+    "seen": 1796606972.4791613,
+    "ast_hash": "264e0cb2ad0d7f5deb1a3e49e42166c1",
     "semantic_hash": ""
   },
   "docs/features/u8b1-live-token-route/task.md": {
-    "mtime": 1796601869.394423,
-    "seen": 1796601893.6657438,
-    "ast_hash": "9ebcce6c8c7656b586cdf1a21f112656",
+    "mtime": 1796602481.108552,
+    "seen": 1796606972.4791625,
+    "ast_hash": "2aec126f78f1e26c94851c5326fc5fd5",
+    "semantic_hash": ""
+  },
+  "docs/features/u8f-live-call-screen/learnings.md": {
+    "mtime": 1796614181.8684,
+    "seen": 1796614538.898784,
+    "ast_hash": "18c4ba165566a967139f8d51b625225f",
+    "semantic_hash": ""
+  },
+  "docs/features/u8f-live-call-screen/plan.md": {
+    "mtime": 1796605560.7997665,
+    "seen": 1796606972.4791656,
+    "ast_hash": "278ee1b270d2c66b4dab18a55131db37",
+    "semantic_hash": ""
+  },
+  "docs/features/u8f-live-call-screen/spec.md": {
+    "mtime": 1796604058.361261,
+    "seen": 1796606972.4791796,
+    "ast_hash": "b8d8d52fd006343f8e95925752321906",
+    "semantic_hash": ""
+  },
+  "docs/features/u8f-live-call-screen/task.md": {
+    "mtime": 1796614337.5583155,
+    "seen": 1796614538.8987882,
+    "ast_hash": "70f9f528f7b656e6a6f3a3663ce53358",
     "semantic_hash": ""
   }
 }
