@@ -1,7 +1,7 @@
 # Graph Report - cuewise-be  (2026-12-07)
 
 ## Corpus Check
-- 671 files · ~662,260 words
+- 671 files · ~663,532 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 5, .example 2, .ini 1)
 

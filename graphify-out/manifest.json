@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "docs/ai-engineering-upgrade-path.md": {
-    "mtime": 1796602938.8188074,
-    "seen": 1796606972.478952,
-    "ast_hash": "83a5eb092005ff2df2e141b4fe137c44",
+    "mtime": 1796621694.1591,
+    "seen": 1796621714.4132807,
+    "ast_hash": "086ed04d9dc0ff3dce20ce566fe69080",
     "semantic_hash": ""
   },
   "docs/evals/baselines.md": {
@@ -4086,9 +4086,9 @@
     "semantic_hash": ""
   },
   "docs/features/u8f-live-call-screen/learnings.md": {
-    "mtime": 1796614181.8684,
-    "seen": 1796614538.898784,
-    "ast_hash": "18c4ba165566a967139f8d51b625225f",
+    "mtime": 1796614568.0997794,
+    "seen": 1796621714.4134839,
+    "ast_hash": "14b1ed5a4b60c72a255b4c2bd782b846",
     "semantic_hash": ""
   },
   "docs/features/u8f-live-call-screen/plan.md": {
@@ -4104,9 +4104,9 @@
     "semantic_hash": ""
   },
   "docs/features/u8f-live-call-screen/task.md": {
-    "mtime": 1796614337.5583155,
-    "seen": 1796614538.8987882,
-    "ast_hash": "70f9f528f7b656e6a6f3a3663ce53358",
+    "mtime": 1796614556.8667824,
+    "seen": 1796621714.4134874,
+    "ast_hash": "8404fa27ee989ff217f637cb02727741",
     "semantic_hash": ""
   }
 }

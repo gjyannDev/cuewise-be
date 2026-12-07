@@ -86431,7 +86431,7 @@
       "node_kind": "heading",
       "norm_label": "after the mvp",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L486"
+      "source_location": "L487"
     },
     {
       "id": "docs_ai_engineering_upgrade_path_ai_engineering_upgrade_path_cuewise",
@@ -86467,7 +86467,7 @@
       "node_kind": "heading",
       "norm_label": "how to make it stick",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L577"
+      "source_location": "L578"
     },
     {
       "id": "docs_ai_engineering_upgrade_path_pm1_notes_judge_the_answers_moved_out_of_u5d_on_2026_12_06",
@@ -86479,7 +86479,7 @@
       "node_kind": "heading",
       "norm_label": "pm1: notes judge the answers (moved out of u5d on 2026-12-06)",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L491"
+      "source_location": "L492"
     },
     {
       "id": "docs_ai_engineering_upgrade_path_progress",
@@ -86491,7 +86491,7 @@
       "node_kind": "heading",
       "norm_label": "progress",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L581"
+      "source_location": "L582"
     },
     {
       "id": "docs_ai_engineering_upgrade_path_u5c_eval_gated_changes_moved_out_of_u5_on_2026_12_06",
@@ -86503,7 +86503,7 @@
       "node_kind": "heading",
       "norm_label": "u5c: eval-gated changes (moved out of u5 on 2026-12-06)",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L537"
+      "source_location": "L538"
     },
     {
       "id": "docs_ai_engineering_upgrade_path_u6_langfuse_evaluators_moved_after_the_mvp_on_2026_12_06",
@@ -86515,7 +86515,7 @@
       "node_kind": "heading",
       "norm_label": "u6: langfuse evaluators (moved after the mvp on 2026-12-06)",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L554"
+      "source_location": "L555"
     },
     {
       "id": "app_modules_interviews_tooling_evals_interviews_profile_eval_metrics",
@@ -106371,7 +106371,7 @@
       "node_kind": "heading",
       "norm_label": "links",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L94"
+      "source_location": "L95"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_open_questions",
@@ -106407,7 +106407,7 @@
       "node_kind": "heading",
       "norm_label": "skills consulted during implementation",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L90"
+      "source_location": "L91"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_status",
@@ -106467,7 +106467,7 @@
       "node_kind": "heading",
       "norm_label": "validation checklist (before pr)",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L100"
+      "source_location": "L101"
     },
     {
       "id": "app_modules_interviews_services_interviews_knowledge_service",
@@ -270779,7 +270779,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L491",
+      "source_location": "L492",
       "weight": 1.0
     },
     {
@@ -270790,7 +270790,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L537",
+      "source_location": "L538",
       "weight": 1.0
     },
     {
@@ -270801,7 +270801,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L554",
+      "source_location": "L555",
       "weight": 1.0
     },
     {
@@ -270823,7 +270823,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L486",
+      "source_location": "L487",
       "weight": 1.0
     },
     {
@@ -270856,7 +270856,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L577",
+      "source_location": "L578",
       "weight": 1.0
     },
     {
@@ -270867,7 +270867,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L581",
+      "source_location": "L582",
       "weight": 1.0
     },
     {
@@ -294825,7 +294825,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L100",
+      "source_location": "L101",
       "weight": 1.0
     },
     {
@@ -294968,7 +294968,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L90",
+      "source_location": "L91",
       "weight": 1.0
     },
     {
@@ -294979,7 +294979,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L94",
+      "source_location": "L95",
       "weight": 1.0
     },
     {
@@ -360429,7 +360429,7 @@
       "confidence_score": 0.95,
       "context": "TurnSaved",
       "source_file": "docs/ai-engineering-upgrade-path.md",
-      "source_location": "L599",
+      "source_location": "L600",
       "weight": 1.0
     },
     {
@@ -401437,5 +401437,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "6bf17360ca7e8b471a5df1fc54df736c2a5d0cdb"
+  "built_at_commit": "65b1cb4589c55ab8cc8b219ad9fba024ca2d5f0b"
 }

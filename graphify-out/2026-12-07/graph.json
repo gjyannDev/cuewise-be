@@ -106275,7 +106275,7 @@
       "node_kind": "heading",
       "norm_label": "baseline failures",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L48"
+      "source_location": "L50"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_changes_made",
@@ -106323,7 +106323,7 @@
       "node_kind": "heading",
       "norm_label": "debug log",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L58"
+      "source_location": "L60"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_deviations_from_plan",
@@ -106335,7 +106335,7 @@
       "node_kind": "heading",
       "norm_label": "deviations from plan",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L54"
+      "source_location": "L56"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_implementation_u8f_live_call_screen",
@@ -106359,7 +106359,7 @@
       "node_kind": "heading",
       "norm_label": "known issues",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L51"
+      "source_location": "L53"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_links",
@@ -106371,7 +106371,7 @@
       "node_kind": "heading",
       "norm_label": "links",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L68"
+      "source_location": "L94"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_open_questions",
@@ -106383,7 +106383,7 @@
       "node_kind": "heading",
       "norm_label": "open questions",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L45"
+      "source_location": "L47"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_review",
@@ -106395,7 +106395,7 @@
       "node_kind": "heading",
       "norm_label": "review",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L61"
+      "source_location": "L63"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_skills_consulted_during_implementation",
@@ -106407,7 +106407,7 @@
       "node_kind": "heading",
       "norm_label": "skills consulted during implementation",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L64"
+      "source_location": "L90"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_status",
@@ -106431,7 +106431,7 @@
       "node_kind": "heading",
       "norm_label": "test cases",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L41"
+      "source_location": "L43"
     },
     {
       "id": "docs_features_u8f_live_call_screen_task_test_results",
@@ -106467,7 +106467,7 @@
       "node_kind": "heading",
       "norm_label": "validation checklist (before pr)",
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L74"
+      "source_location": "L100"
     },
     {
       "id": "app_modules_interviews_services_interviews_knowledge_service",
@@ -294819,6 +294819,17 @@
     },
     {
       "source": "docs_features_u8f_live_call_screen_task_implementation_u8f_live_call_screen",
+      "target": "docs_features_u8f_live_call_screen_task_validation_checklist_before_pr",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/features/u8f-live-call-screen/task.md",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_features_u8f_live_call_screen_task_implementation_u8f_live_call_screen",
       "target": "docs_features_u8f_live_call_screen_task_current_step",
       "relation": "contains",
       "_origin": "ast",
@@ -294880,7 +294891,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L41",
+      "source_location": "L43",
       "weight": 1.0
     },
     {
@@ -294891,7 +294902,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L45",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -294902,7 +294913,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L48",
+      "source_location": "L50",
       "weight": 1.0
     },
     {
@@ -294913,7 +294924,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L51",
+      "source_location": "L53",
       "weight": 1.0
     },
     {
@@ -294924,7 +294935,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L54",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -294935,7 +294946,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L58",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -294946,7 +294957,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L61",
+      "source_location": "L63",
       "weight": 1.0
     },
     {
@@ -294957,7 +294968,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L64",
+      "source_location": "L90",
       "weight": 1.0
     },
     {
@@ -294968,18 +294979,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L68",
-      "weight": 1.0
-    },
-    {
-      "source": "docs_features_u8f_live_call_screen_task_implementation_u8f_live_call_screen",
-      "target": "docs_features_u8f_live_call_screen_task_validation_checklist_before_pr",
-      "relation": "contains",
-      "_origin": "ast",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "docs/features/u8f-live-call-screen/task.md",
-      "source_location": "L74",
+      "source_location": "L94",
       "weight": 1.0
     },
     {
