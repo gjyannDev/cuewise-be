@@ -1,0 +1,192 @@
+"""The voice turn of the live interviewer agent: one spoken answer in, what to say out, built on
+`AnswerService.stream_answer` so a live interview is saved exactly like a typed one (U8b2a).
+
+The agent is not a request: no `Depends` chain and no request session. Each turn opens its own DB session (a
+`LiveUnit`), runs the blocking work in a worker thread, and closes the session in `finally`. Nothing the model wrote is
+spoken before `TurnSaved`: deltas and resets are consumed silently, so a draft the write step takes back is never heard.
+"""
+
+import random
+import time
+import uuid
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing
+from dataclasses import dataclass
+from typing import NamedTuple
+
+import anyio.to_thread
+
+from app.core.errors import QuestionNotCurrentError
+from app.core.logging import bind_log_context, get_logger
+from app.modules.auth.services.auth_service import AuthService
+
+from ..constants.interviews_constants import (
+    ACKNOWLEDGEMENTS,
+    MAX_ANSWER_LENGTH,
+    MessageRole,
+    SessionStatus,
+)
+from ..repositories.interviews_repository import InterviewsRepository
+from ..schemas.interviews_schema import AnswerIn
+from ..utils.interviews_job_url_utils import truncate_on_word
+from .interviews_answer_service import AnswerService, TurnFailed, TurnResult, TurnSaved
+
+logger = get_logger("app.live_agent")
+
+_QUESTION_NOT_CURRENT = QuestionNotCurrentError.code
+
+
+class LiveUnit(NamedTuple):
+    """What one call or turn works with, over one DB session; `close` ends that session."""
+
+    repo: InterviewsRepository
+    auth: AuthService
+    answers: AnswerService
+    close: Callable[[], None]
+
+
+@dataclass(frozen=True)
+class CallOpened:
+    """The room's interview as the agent needs it: who owns it and the question it is on, as saved."""
+
+    owner_id: uuid.UUID
+    session_id: uuid.UUID
+    question_id: uuid.UUID
+    question_text: str
+
+
+@dataclass(frozen=True)
+class CallRefused:
+    """The agent can't run this room. `reason`: `bad_room`, `not_found` or `not_in_progress`."""
+
+    reason: str
+    # Set when the session exists (the owner may be in the room to be told); None for a bad or unknown room.
+    owner_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
+class Acknowledge:
+    """Spoken at once when an answer is submitted; never saved."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class SpeakAfterSave:
+    """The turn is saved: the saved reaction and the next question, or on completion the saved closing alone."""
+
+    text: str
+    completed: bool
+    # The question the interview is on now (None once completed): the next answer is submitted against it.
+    question_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
+class QuestionMoved:
+    """The question was answered elsewhere (a lost race): the current question, or the closing if now completed."""
+
+    text: str
+    completed: bool
+    question_id: uuid.UUID | None = None
+
+
+@dataclass(frozen=True)
+class Outage:
+    """The turn failed and nothing was saved. `code` is a stable code, never text from a library."""
+
+    code: str
+
+
+VoiceEvent = Acknowledge | SpeakAfterSave | QuestionMoved | Outage
+
+
+class LiveTurnService:
+    def __init__(self, open_unit: Callable[[], LiveUnit], rng: random.Random):
+        self._open_unit = open_unit
+        self._rng = rng
+        self._last_acknowledgement: str | None = None
+
+    def open_call(self, room: str) -> CallOpened | CallRefused:
+        """The interview behind a room name. Sync DB read: the agent runs it in a worker thread."""
+        try:
+            session_id = uuid.UUID(room)
+        except ValueError:
+            return CallRefused("bad_room")
+        bind_log_context(session=str(session_id))
+        unit = self._open_unit()
+        try:
+            session = unit.repo.get_session(session_id)
+            if session is None:
+                return CallRefused("not_found")
+            if session.status != SessionStatus.in_progress:
+                return CallRefused("not_in_progress", session.user_id)
+            question = unit.repo.get_question(session.id, session.current_position)
+            if question is None:
+                return CallRefused("not_found")
+            return CallOpened(session.user_id, session.id, question.id, question.text)
+        finally:
+            unit.close()
+
+    async def voice_turn(self, call: CallOpened, answer_text: str) -> AsyncGenerator[VoiceEvent]:
+        """Yields `Acknowledge` first, then exactly one closing event. Never raises: a failure is `Outage`."""
+        acknowledgement = self._rng.choice([a for a in ACKNOWLEDGEMENTS if a != self._last_acknowledgement])
+        self._last_acknowledgement = acknowledgement
+        yield Acknowledge(acknowledgement)
+        text, truncated = truncate_on_word(answer_text.strip(), MAX_ANSWER_LENGTH)
+        try:
+            closing = await self._run(call, text)
+        except Exception as exc:
+            logger.exception("live_turn_failed")
+            closing = Outage(getattr(exc, "code", type(exc).__name__))
+        logger.info("live_turn", outcome=type(closing).__name__, truncated=truncated)
+        yield closing
+
+    async def _run(self, call: CallOpened, text: str) -> VoiceEvent:
+        unit = await anyio.to_thread.run_sync(self._open_unit)
+        try:
+            user = await anyio.to_thread.run_sync(unit.auth.get_user, call.owner_id)
+            if user is None or not user.is_active:
+                return Outage("USER_UNAVAILABLE")
+            try:
+                ctx = await anyio.to_thread.run_sync(
+                    unit.answers.prepare_answer, user, call.session_id, AnswerIn(question_id=call.question_id, answer=text)
+                )
+            except QuestionNotCurrentError:
+                return await anyio.to_thread.run_sync(self._moved, unit, call.session_id)
+            async with aclosing(unit.answers.stream_answer(ctx, started_at=time.perf_counter())) as events:
+                async for event in events:
+                    match event:
+                        case TurnSaved(result=result):
+                            return _after_save(result)
+                        case TurnFailed(code=code) if code == _QUESTION_NOT_CURRENT:
+                            return await anyio.to_thread.run_sync(self._moved, unit, call.session_id)
+                        case TurnFailed(code=code):
+                            return Outage(code)
+            return Outage("NO_TERMINAL_EVENT")
+        finally:
+            await anyio.to_thread.run_sync(unit.close)
+
+    @staticmethod
+    def _moved(unit: LiveUnit, session_id: uuid.UUID) -> VoiceEvent:
+        """The interview as it stands after another submit won: its current question, or the closing if it is done."""
+        unit.repo.release()
+        session = unit.repo.get_session(session_id)
+        if session is None:
+            return Outage("NOT_FOUND")
+        if session.status == SessionStatus.completed:
+            closing = [m.content for m in unit.repo.list_messages(session_id) if m.role == MessageRole.interviewer]
+            return QuestionMoved(closing[-1] if closing else "", completed=True)
+        question = unit.repo.get_question(session.id, session.current_position)
+        if session.status != SessionStatus.in_progress or question is None:
+            return Outage("SESSION_NOT_IN_PROGRESS")
+        return QuestionMoved(question.text, completed=False, question_id=question.id)
+
+
+def _after_save(result: TurnResult) -> SpeakAfterSave:
+    reaction = result.reaction.text if result.reaction else None
+    question = result.current_question
+    if question is None:
+        return SpeakAfterSave(reaction or "", completed=True)
+    return SpeakAfterSave(
+        f"{reaction} {question.text}" if reaction else question.text, completed=False, question_id=question.id
+    )

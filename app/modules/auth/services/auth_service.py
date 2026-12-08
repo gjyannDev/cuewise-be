@@ -48,6 +48,10 @@ class AuthService:
             raise TokenInvalidError("Access token is invalid")
         return user
 
+    def get_user(self, user_id: UUID) -> User | None:
+        """A user by id, for callers that already hold a verified id (the live agent: the room's owner)."""
+        return self.repo.get_by_id(user_id)
+
     def ensure_admin(self, email: str, get_password: Callable[[], str]) -> Literal["created", "promoted", "unchanged"]:
         """Create `email` as an admin, or promote it if it exists. Safe to run repeatedly."""
         email = _email_adapter.validate_python(email)

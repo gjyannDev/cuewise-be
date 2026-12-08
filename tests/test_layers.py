@@ -82,6 +82,8 @@ _FORBIDDEN = {
     "repositories": {"services", "controllers", "routes"},
     # Pure helpers sit below the feature's ai/ functions (which may use them), never above.
     "utils": {"ai"},
+    # The worker reaches the DB through services and the builders in dependencies/, never a repository.
+    "agent": {"repositories"},
 }
 
 # LangChain and the vendor SDKs belong in app/ai and the feature ai/ folders only (CLAUDE.md, "Provider
@@ -98,19 +100,37 @@ def _may_import_llm_libraries(parts: list[str]) -> bool:
     return parts[:2] == ["app", "ai"] or (parts[:2] == ["app", "modules"] and len(parts) > 4 and parts[3] == "ai")
 
 
+# A feature's `agent/` folder is the LiveKit worker, so it may import the Agents framework and the realtime types, and
+# nothing else from a vendor: the Deepgram plugins (`livekit.plugins`) come from a factory in app/ai/speech.
+_AGENT_FRAMEWORK = ("livekit.agents", "livekit.rtc")
+
+
+def _is_agent_folder(parts: list[str]) -> bool:
+    return parts[:2] == ["app", "modules"] and len(parts) > 4 and parts[3] == "agent"
+
+
 def check_sdks(files: Mapping[str, str]) -> list[str]:
-    """Every import of LangChain or a vendor SDK in an `app/` file outside `app/ai/` and a feature's `ai/` folder."""
+    """Every import of LangChain or a vendor SDK in an `app/` file outside `app/ai/` and a feature's `ai/` folder
+    (an `agent/` folder may also import `livekit.agents` and `livekit.rtc`)."""
     violations: list[str] = []
     for path, source in sorted(files.items()):
         parts = path.removesuffix(".py").split("/")
         if parts[0] != "app" or _may_import_llm_libraries(parts):
             continue
+        agent = _is_agent_folder(parts)
         violations.extend(
             f"{path}: imports {module} (LangChain or a vendor SDK is allowed only in app/ai and a feature's ai/)"
-            for module, _ in _imports(source, parts[:-1])
-            if _is_llm_library(module)
+            for module, names in _imports(source, parts[:-1])
+            if _is_llm_library(module) and not (agent and _is_allowed_in_agent(module, names))
         )
     return violations
+
+
+def _is_allowed_in_agent(module: str, names: list[str]) -> bool:
+    """`from livekit import rtc` is the framework; `from livekit import api` or `plugins` is not."""
+    if module == "livekit":
+        return bool(names) and all(f"livekit.{n}" in _AGENT_FRAMEWORK for n in names)
+    return module in _AGENT_FRAMEWORK or module.startswith(tuple(f"{m}." for m in _AGENT_FRAMEWORK))
 
 
 def _violation(feature: str, layer: str | None, module: str, names: list[str]) -> str | None:
@@ -120,6 +140,7 @@ def _violation(feature: str, layer: str | None, module: str, names: list[str]) -
         "services": "service",
         "repositories": "repository",
         "utils": "utils",
+        "agent": "agent",
     }
     target = module.split(".")
     target_feature = target[2] if target[:2] == ["app", "modules"] and len(target) > 3 else None
@@ -355,3 +376,48 @@ def test_the_real_tree_imports_langchain_and_vendor_sdks_only_in_app_ai_and_feat
     root = Path(__file__).resolve().parents[1]
     files = {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in (root / "app").rglob("*.py")}
     assert check_sdks(files) == []
+
+
+# --- the live agent worker (U8b2a): app/modules/<feature>/agent/ ---
+
+AGENT = "app/modules/interviews/agent/interviews_agent_main.py"
+
+
+def test_an_agent_file_importing_a_repository_is_reported():  # U8b2a AC15
+    assert _one(AGENT, "from ..repositories.interviews_repository import InterviewsRepository\n") == [
+        f"{AGENT}: agent imports app.modules.interviews.repositories.interviews_repository"
+    ]
+    assert _one(AGENT, "from app.modules.auth.repositories.auth_repository import AuthRepository\n") == [
+        f"{AGENT}: agent imports app.modules.auth.repositories.auth_repository",
+    ]
+
+
+def test_an_agent_file_importing_a_service_the_livekit_framework_or_core_is_clean():  # U8b2a AC15
+    source = (
+        "from ..services.interviews_live_turn_service import LiveTurnService\n"
+        "from ..dependencies.interviews_live_turn_dependencies import build_live_turn_service\n"
+        "from ..constants.interviews_constants import LIVE_OPENING_LINE\n"
+        "from app.core.logging import get_logger\n"
+        "from app.ai.speech.speech_live import build_live_stt\n"
+    )
+    assert _one(AGENT, source) == []
+    assert check_sdks({AGENT: "from livekit.agents import Agent\nfrom livekit import rtc\nimport livekit.rtc\n"}) == []
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "from livekit.plugins import deepgram\n",
+        "from livekit.api import LiveKitAPI\n",
+        "from langchain_core.messages import AIMessage\n",
+        "from google.genai import Client\n",
+    ],
+)
+def test_an_agent_file_importing_a_plugin_langchain_or_another_vendor_sdk_is_reported(statement):  # U8b2a AC15
+    [violation] = check_sdks({AGENT: statement})
+    assert violation.startswith(f"{AGENT}: imports ")
+
+
+def test_the_agent_exception_covers_only_the_agent_folder():  # U8b2a AC15
+    path = "app/modules/interviews/services/interviews_live_turn_service.py"
+    assert len(check_sdks({path: "from livekit.agents import Agent\n"})) == 1
