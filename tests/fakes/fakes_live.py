@@ -1,0 +1,88 @@
+"""Test doubles for the live agent's ports (U8b2a): a speaker, a room, a scripted turn source, and a sleep the test
+advances by hand. No audio, no LiveKit, no model."""
+
+import asyncio
+from collections.abc import AsyncGenerator
+
+from app.modules.interviews.services.interviews_live_turn_service import (
+    CallOpened,
+    VoiceEvent,
+)
+
+
+class FakeSpeaker:
+    """Records every line as (text, interruptible). A line whose text is in `hold` stays "playing" until `release()`."""
+
+    def __init__(self) -> None:
+        self.lines: list[tuple[str, bool]] = []
+        self.fail = False
+        self._holds: dict[str, asyncio.Event] = {}
+
+    def hold(self, text: str) -> None:
+        self._holds[text] = asyncio.Event()
+
+    def release(self, text: str) -> None:
+        self._holds[text].set()
+
+    async def say(self, text: str, *, interruptible: bool) -> None:
+        self.lines.append((text, interruptible))
+        if self.fail:
+            raise RuntimeError("speech failed")
+        if text in self._holds:
+            await self._holds[text].wait()
+
+    def texts(self) -> list[str]:
+        return [text for text, _ in self.lines]
+
+
+class FakeRoom:
+    def __init__(self) -> None:
+        self.left = 0
+
+    async def leave(self) -> None:
+        self.left += 1
+
+
+class FakeTurns:
+    """`voice_turn` replays `events` (the acknowledgement first, as the real one does) and records each submit as
+    (question id, answer text). `gate`, when set, keeps the turn "running" until the test sets it."""
+
+    def __init__(self, *events: VoiceEvent, gate: asyncio.Event | None = None) -> None:
+        self.events = list(events)
+        self.gate = gate
+        self.submitted: list[tuple[object, str]] = []
+        self.finished = 0
+
+    async def voice_turn(self, call: CallOpened, answer_text: str) -> AsyncGenerator[VoiceEvent]:
+        self.submitted.append((call.question_id, answer_text))
+        for index, event in enumerate(self.events):
+            if index == 1 and self.gate is not None:
+                await self.gate.wait()
+            yield event
+        self.finished += 1
+
+
+class FakeSleep:
+    """A `sleep` that only returns when the test advances time past its deadline."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self._waiting: list[tuple[float, asyncio.Future[None]]] = []
+
+    async def __call__(self, seconds: float) -> None:
+        future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        self._waiting.append((self.now + seconds, future))
+        await future
+
+    async def advance(self, seconds: float) -> None:
+        self.now += seconds
+        for deadline, future in list(self._waiting):
+            if deadline <= self.now and not future.done():
+                future.set_result(None)
+        await settle()
+
+
+async def settle() -> None:
+    """Let every ready task run (a few loop turns), so a test sees the effect of the last event."""
+    for _ in range(20):
+        await asyncio.sleep(0)
