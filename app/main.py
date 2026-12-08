@@ -9,7 +9,10 @@ from app.ai.embeddings.embeddings_factory import build_embedder
 from app.ai.llm.llm_factory import build_chat_model
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.prompts.prompts_store import build_prompt_store
-from app.ai.realtime.realtime_factory import build_room_token_issuer
+from app.ai.realtime.realtime_factory import (
+    build_agent_dispatcher,
+    build_room_token_issuer,
+)
 from app.ai.speech.speech_factory import build_synthesizer, build_transcriber
 from app.ai.tracing.tracing_tracer import build_tracer
 from app.core.config import Settings, settings
@@ -19,7 +22,10 @@ from app.core.middleware import RequestContextMiddleware
 from app.core.settings_base import check_env_file, env_names
 from app.modules.auth.routes.auth_route import router as auth_router
 from app.modules.interviews.ai.context.interviews_context import build_context_manager
-from app.modules.interviews.constants.interviews_config import FeedbackSettings
+from app.modules.interviews.constants.interviews_config import (
+    FeedbackSettings,
+    LiveAgentSettings,
+)
 from app.modules.interviews.routes.interviews_route import router as interviews_router
 from app.modules.interviews.utils.interviews_prompt_utils import check_prompts
 from app.modules.profile.routes.profile_route import router as profile_router
@@ -29,9 +35,9 @@ setup_logging(settings.debug)
 
 
 def known_env_names() -> set[str]:
-    """Every variable some settings group reads: core, AI and the interviews feedback settings. Only `main` may see all
+    """Every variable some settings group reads: core, AI and the interviews feedback and live-agent settings. Only `main` may see all
     three (`app/core` never imports `app/ai`, nor `app/ai` the modules)."""
-    return env_names(Settings) | env_names(AiSettings) | env_names(FeedbackSettings)
+    return env_names(Settings) | env_names(AiSettings) | env_names(FeedbackSettings) | env_names(LiveAgentSettings)
 
 
 @asynccontextmanager
@@ -57,6 +63,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.transcriber = transcriber
     app.state.synthesizer = synthesizer
     app.state.room_token_issuer = build_room_token_issuer(ai_settings)
+    app.state.agent_dispatcher = build_agent_dispatcher(ai_settings)
     app.state.embedder = embedder
     prompt_store.start()
     try:

@@ -149,3 +149,41 @@ def test_the_logs_of_a_successful_call_hold_neither_the_token_nor_the_secret(liv
     assert "wss://fake.livekit.example" not in app_logs.text
     [line] = [r.line for r in app_logs.records if r.line["event"] == "live_token_issued"]
     assert (line["session"], line["user"]) == (session_id, str(owner.id))
+
+
+def test_every_successful_request_dispatches_the_agent_into_the_sessions_room(live_token, started, live):  # AC2
+    owner, session_id = started
+
+    assert live_token(owner, session_id).status_code == 200
+    assert live_token(owner, session_id).status_code == 200
+
+    assert live.dispatcher.rooms == [session_id, session_id]
+
+
+def test_a_dispatch_failure_is_a_generic_503_without_a_token(live_token, started, live):  # EC15
+    owner, session_id = started
+    live.fail_dispatch()
+
+    r = live_token(owner, session_id)
+
+    assert r.status_code == 503
+    assert code(r) == "LIVE_VOICE_UNAVAILABLE"
+    assert FakeRoomTokenIssuer.TOKEN not in r.text
+    assert "could not be dispatched" not in r.text
+    assert live.fake.calls == []
+
+
+def test_no_dispatcher_configured_is_503(live_token, started, live):  # EC15
+    owner, session_id = started
+    live.disable_dispatch()
+
+    assert live_token(owner, session_id).status_code == 503
+
+
+def test_404_409_and_429_never_dispatch(live_token, started, db, live):  # AC2
+    owner, session_id = started
+    assert live_token(owner, uuid.uuid7()).status_code == 404
+    db.get(InterviewSession, uuid.UUID(session_id)).status = "completed"
+    db.commit()
+    assert live_token(owner, session_id).status_code == 409
+    assert live.dispatcher.rooms == []

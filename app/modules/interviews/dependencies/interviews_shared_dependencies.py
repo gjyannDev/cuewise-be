@@ -7,6 +7,7 @@ from fastapi import Depends, Request
 
 # Shared with every feature; re-exported so the interviews imports and test overrides stay the same objects.
 from app.ai.ai_dependencies import (  # noqa: F401
+    get_agent_dispatcher,
     get_room_token_issuer,
     get_synthesizer,
     get_tracer,

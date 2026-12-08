@@ -9,7 +9,11 @@ from langchain_core.outputs import ChatResult
 from pydantic import PrivateAttr
 from sqlalchemy import delete
 
-from app.ai.ai_dependencies import get_chat_model, get_room_token_issuer
+from app.ai.ai_dependencies import (
+    get_agent_dispatcher,
+    get_chat_model,
+    get_room_token_issuer,
+)
 from app.ai.prompts.prompts_registry import prompt_registry
 from app.ai.realtime.realtime_limits import LIVE_TOKENS_PER_MINUTE
 from app.ai.speech.speech_limits import SPEECH_PER_MINUTE, TRANSCRIPTIONS_PER_MINUTE
@@ -29,6 +33,7 @@ from app.modules.interviews.dependencies.interviews_voice_dependencies import (
 )
 from tests.fakes.fakes_chat import FakeChatModel
 from tests.fakes.fakes_clients import (
+    FakeAgentDispatcher,
     FakeRoomTokenIssuer,
     FakeSynthesizer,
     FakeTranscriber,
@@ -353,6 +358,14 @@ class _Stt:
     def script(self, *replies, duration: float | None = 12.5) -> None:
         self.fake = FakeTranscriber(replies, duration=duration)
 
+    def fail_dispatch(self) -> None:
+        """LiveKit refuses to send the agent."""
+        self.dispatcher.fail = True
+
+    def disable_dispatch(self) -> None:
+        """No LiveKit configured for dispatching."""
+        self.dispatcher = None
+
     def disable(self) -> None:
         """No transcriber configured (DEEPGRAM_API_KEY blank)."""
         self.fake = None
@@ -384,15 +397,25 @@ def transcribe(client, auth_header, stt):
 
 
 class _Live:
-    """The live-voice seam of a test: a fake room token issuer and a fresh per-test token limiter."""
+    """The live-voice seam of a test: a fake room token issuer, a fake agent dispatcher and a fresh per-test token
+    limiter."""
 
     def __init__(self):
         self.fake: FakeRoomTokenIssuer | None = FakeRoomTokenIssuer()
+        self.dispatcher: FakeAgentDispatcher | None = FakeAgentDispatcher()
         self.limiter = RateLimiter(limit=LIVE_TOKENS_PER_MINUTE, window_seconds=60)
 
     def fail(self) -> None:
         """The vendor library fails to build the token."""
         self.fake = FakeRoomTokenIssuer(fail=True)
+
+    def fail_dispatch(self) -> None:
+        """LiveKit refuses to send the agent."""
+        self.dispatcher.fail = True
+
+    def disable_dispatch(self) -> None:
+        """No LiveKit configured for dispatching."""
+        self.dispatcher = None
 
     def disable(self) -> None:
         """No LiveKit configured."""
@@ -403,9 +426,11 @@ class _Live:
 def live():
     state = _Live()
     app.dependency_overrides[get_room_token_issuer] = lambda: state.fake
+    app.dependency_overrides[get_agent_dispatcher] = lambda: state.dispatcher
     app.dependency_overrides[get_live_token_limiter] = lambda: state.limiter
     yield state
     app.dependency_overrides.pop(get_room_token_issuer, None)
+    app.dependency_overrides.pop(get_agent_dispatcher, None)
     app.dependency_overrides.pop(get_live_token_limiter, None)
 
 
@@ -431,6 +456,14 @@ class _Tts:
 
     def script(self, *replies, content_type: str = "audio/mpeg") -> None:
         self.fake = FakeSynthesizer(replies, content_type=content_type)
+
+    def fail_dispatch(self) -> None:
+        """LiveKit refuses to send the agent."""
+        self.dispatcher.fail = True
+
+    def disable_dispatch(self) -> None:
+        """No LiveKit configured for dispatching."""
+        self.dispatcher = None
 
     def disable(self) -> None:
         """No synthesizer configured (DEEPGRAM_API_KEY blank)."""

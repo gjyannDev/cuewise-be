@@ -5,4 +5,7 @@ from app.core.rate_limit import RateLimiter
 
 LIVE_TOKENS_PER_MINUTE = 10
 
+# One dispatch call per join, made while the token request waits: short, so a slow vendor answers 503, not a hang.
+DISPATCH_TIMEOUT_SECONDS = 5.0
+
 LIVE_TOKEN_LIMITER = RateLimiter(limit=LIVE_TOKENS_PER_MINUTE, window_seconds=60)

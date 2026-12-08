@@ -4,7 +4,10 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.modules.interviews.constants.interviews_config import FeedbackSettings
+from app.modules.interviews.constants.interviews_config import (
+    FeedbackSettings,
+    LiveAgentSettings,
+)
 
 _NAMES = (
     "FEEDBACK_TOTAL_BUDGET_SECONDS",
@@ -82,3 +85,31 @@ def test_the_bounds_themselves_are_allowed(env: pytest.MonkeyPatch, name: str, v
     env.setenv(name, value)
 
     FeedbackSettings.load(env_file=None)
+
+
+def test_the_live_agent_settings_have_their_documented_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in list(os.environ):
+        if name.upper().startswith("LIVE_AGENT_"):
+            monkeypatch.delenv(name)
+
+    live = LiveAgentSettings.load(env_file=None)
+
+    assert (live.answer_silence_seconds, live.owner_wait_seconds, live.turn_drain_seconds) == (2.0, 60, 45)
+    assert (live.early_speech_seconds, live.predecessor_wait_seconds) == (2.0, 20)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "LIVE_AGENT_ANSWER_SILENCE_SECONDS",
+        "LIVE_AGENT_OWNER_WAIT_SECONDS",
+        "LIVE_AGENT_TURN_DRAIN_SECONDS",
+        "LIVE_AGENT_EARLY_SPEECH_SECONDS",
+        "LIVE_AGENT_PREDECESSOR_WAIT_SECONDS",
+    ],
+)
+def test_a_live_agent_setting_must_be_above_zero(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    monkeypatch.setenv(name, "0")
+
+    with pytest.raises(ValidationError):
+        LiveAgentSettings.load(env_file=None)

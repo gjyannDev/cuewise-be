@@ -1,5 +1,6 @@
 """The token the issuer signs, decoded with the test secret the way LiveKit would read it (seam: `issue`)."""
 
+import asyncio
 import datetime
 from uuid import uuid4
 
@@ -8,8 +9,8 @@ import pytest
 from livekit.api import TokenVerifier
 
 from app.ai.realtime import realtime_livekit
-from app.ai.realtime.realtime_contract import RoomTokenError
-from app.ai.realtime.realtime_livekit import LiveKitTokenIssuer
+from app.ai.realtime.realtime_contract import AgentDispatchError, RoomTokenError
+from app.ai.realtime.realtime_livekit import LiveKitAgentDispatcher, LiveKitTokenIssuer
 
 API_KEY = "lkkey-test"
 API_SECRET = "lk-test-secret-0123456789-abcdefghijklmnop"
@@ -20,7 +21,7 @@ TTL = datetime.timedelta(minutes=10)
 @pytest.fixture
 def issuer() -> LiveKitTokenIssuer:
     return LiveKitTokenIssuer(
-        url="wss://lk.example", api_key=API_KEY, api_secret=API_SECRET, agent_name=AGENT, ttl=TTL
+        url="wss://lk.example", api_key=API_KEY, api_secret=API_SECRET, ttl=TTL
     )
 
 
@@ -63,10 +64,10 @@ def test_no_create_list_admin_or_record_rights(issuer):  # AC2
     assert not (video.recorder or video.agent or video.hidden or video.ingress_admin)
 
 
-def test_the_token_asks_for_the_configured_agent(issuer):  # AC3
+def test_the_token_carries_no_agent_dispatch(issuer):  # AC2: one dispatch path, the server-side call
     config = decode(issuer.issue(str(uuid4()), str(uuid4())).token).room_config
 
-    assert [a.agent_name for a in config.agents] == [AGENT]
+    assert config is None or not config.agents
 
 
 def test_expiry_is_the_ttl_after_issue_and_expires_at_is_never_later(issuer):  # AC2, AC11
@@ -97,3 +98,62 @@ def test_a_signing_failure_is_the_realtime_error_without_the_library_text(issuer
     assert API_KEY not in str(caught.value)
     assert "secret-library-text" not in app_logs.text
     assert API_SECRET not in app_logs.text
+
+
+class _FakeDispatchApi:
+    """Stands in for `LiveKitAPI`: an async context manager whose `agent_dispatch.create_dispatch` records the request."""
+
+    def __init__(self, *, fail: Exception | None = None, delay: float = 0.0) -> None:
+        self.requests: list = []
+        self._fail = fail
+        self._delay = delay
+        self.agent_dispatch = self
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return None
+
+    async def create_dispatch(self, request):
+        if self._delay:
+            await asyncio.sleep(self._delay)
+        if self._fail:
+            raise self._fail
+        self.requests.append(request)
+
+
+def _dispatcher(api: _FakeDispatchApi, timeout: float = 1.0) -> LiveKitAgentDispatcher:
+    return LiveKitAgentDispatcher(
+        url="wss://lk.example",
+        api_key=API_KEY,
+        api_secret=API_SECRET,
+        agent_name=AGENT,
+        timeout_seconds=timeout,
+        client_factory=lambda **_: api,
+    )
+
+
+def test_a_dispatch_sends_the_agent_name_and_room_with_no_metadata():  # AC2
+    api, room = _FakeDispatchApi(), str(uuid4())
+
+    _dispatcher(api).dispatch(room)
+
+    [request] = api.requests
+    assert (request.agent_name, request.room, request.metadata) == (AGENT, room, "")
+
+
+def test_a_client_error_is_the_dispatch_error_without_the_library_text(app_logs):  # EC15
+    api = _FakeDispatchApi(fail=ValueError("secret-library-text lkkey-test"))
+
+    with pytest.raises(AgentDispatchError) as caught:
+        _dispatcher(api).dispatch(str(uuid4()))
+
+    assert "secret-library-text" not in str(caught.value)
+    assert "secret-library-text" not in app_logs.text
+    assert API_SECRET not in app_logs.text
+
+
+def test_a_slow_client_times_out_as_the_dispatch_error():  # EC15
+    with pytest.raises(AgentDispatchError):
+        _dispatcher(_FakeDispatchApi(delay=5), timeout=0.05).dispatch(str(uuid4()))

@@ -554,6 +554,19 @@ CLOSING_REACTIONS: dict[LevelGroup, tuple[str, ...]] = {
     ),
 }
 
+# --- Live voice (U8b2a): fixed lines the interviewer agent speaks. Data, not code; neutral, no praise or verdict. ---
+# Spoken at once when an answer is submitted, before the turn finishes; never saved. Not the saved reaction.
+ACKNOWLEDGEMENTS: tuple[str, ...] = (
+    "Okay, thanks.",
+    "Got it.",
+    "Thank you.",
+    "Understood.",
+    "Alright, thanks.",
+)
+LIVE_OPENING_LINE = "Hello, let's begin."
+LIVE_OUTAGE_LINE = "I'm having trouble on my side. Please rejoin in a moment and we'll pick up from this question."
+LIVE_NO_INTERVIEW_LINE = "This interview isn't open anymore. Please start or resume one from your list."
+
 # --- End-of-interview feedback: a score call (closed JSON), then a write call (plain text) ---
 CATEGORY_CRITERIA: dict[QuestionCategory, tuple[Criterion, ...]] = {
     QuestionCategory.behavioral: (

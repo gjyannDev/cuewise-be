@@ -11,7 +11,10 @@ from app.ai.ai_config import AiSettings
 from app.core.config import Settings
 from app.core.settings_base import env_names
 from app.main import known_env_names
-from app.modules.interviews.constants.interviews_config import FeedbackSettings
+from app.modules.interviews.constants.interviews_config import (
+    FeedbackSettings,
+    LiveAgentSettings,
+)
 
 INPUT = {
     "DATABASE_URL": "postgresql+psycopg://u:p@h:1/d",
@@ -35,6 +38,11 @@ INPUT = {
     "FEEDBACK_SCORE_MAX_TOKENS": "6001",
     "FEEDBACK_WRITE_MAX_TOKENS": "2001",
     "FEEDBACK_SCORE_TEMPERATURE": "0.7",
+    "LIVE_AGENT_ANSWER_SILENCE_SECONDS": "2.5",
+    "LIVE_AGENT_OWNER_WAIT_SECONDS": "61",
+    "LIVE_AGENT_TURN_DRAIN_SECONDS": "46",
+    "LIVE_AGENT_EARLY_SPEECH_SECONDS": "3",
+    "LIVE_AGENT_PREDECESSOR_WAIT_SECONDS": "21",
     "EMBEDDING_MODEL": "emb-x",
     "EMBEDDING_DIMENSIONS": "512",
     "EMBEDDING_BASE_URL": "https://emb.example/",
@@ -84,6 +92,11 @@ EXPECTED = {
     "FEEDBACK_STALE_MARGIN_SECONDS": "31.0",
     "FEEDBACK_TOTAL_BUDGET_SECONDS": "61.0",
     "FEEDBACK_WRITE_MAX_TOKENS": "2001",
+    "LIVE_AGENT_ANSWER_SILENCE_SECONDS": "2.5",
+    "LIVE_AGENT_OWNER_WAIT_SECONDS": "61.0",
+    "LIVE_AGENT_TURN_DRAIN_SECONDS": "46.0",
+    "LIVE_AGENT_EARLY_SPEECH_SECONDS": "3.0",
+    "LIVE_AGENT_PREDECESSOR_WAIT_SECONDS": "21.0",
     "JWT_ALGORITHM": "HS384",
     "JWT_AUDIENCE": "aud-x",
     "JWT_ISSUER": "iss-x",
@@ -167,7 +180,12 @@ def full_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_every_variable_is_still_read_into_the_same_value(full_environment: None) -> None:  # AC4, EC14
     core = {k: v for k, v in env_values(Settings(_env_file=None)).items() if k in CORE}  # pyright: ignore[reportCallIssue]
-    values = core | env_values(AiSettings.load(env_file=None)) | env_values(FeedbackSettings.load(env_file=None))
+    values = (
+        core
+        | env_values(AiSettings.load(env_file=None))
+        | env_values(FeedbackSettings.load(env_file=None))
+        | env_values(LiveAgentSettings.load(env_file=None))
+    )
 
     assert problems(EXPECTED, values) == []
 
@@ -184,7 +202,7 @@ def test_the_contract_names_a_variable_that_no_group_reads_or_reads_wrongly() ->
 
 
 def test_the_groups_read_no_variable_outside_the_contract() -> None:
-    known = env_names(AiSettings) | env_names(FeedbackSettings) | CORE
+    known = env_names(AiSettings) | env_names(FeedbackSettings) | env_names(LiveAgentSettings) | CORE
 
     assert known == set(EXPECTED)
 

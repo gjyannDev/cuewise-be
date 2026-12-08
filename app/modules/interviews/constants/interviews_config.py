@@ -20,5 +20,27 @@ class FeedbackSettings(SettingsGroup):
     score_temperature: float = Field(default=0.2, ge=0, le=2)
 
 
+class LiveAgentSettings(SettingsGroup):
+    """The live interviewer agent (U8b2a). The silence and the owner wait are estimates, not measurements; U8c tunes
+    the silence."""
+
+    model_config = SettingsConfigDict(env_prefix="LIVE_AGENT_")
+
+    # How long the candidate must stay silent before the gathered speech is submitted as one answer (decided range
+    # 1.5 to 2.5 s). Our own timer, not LiveKit's endpointing, so it can be tested.
+    answer_silence_seconds: float = Field(default=2.0, gt=0)
+    # How long the agent waits for the owner to join the room before it leaves.
+    owner_wait_seconds: float = Field(default=60, gt=0)
+    # How long a leaving agent waits for a turn already submitted to be saved: the LLM total budget (30 s) + margin.
+    turn_drain_seconds: float = Field(default=45, gt=0)
+    # A transcript that arrives this soon after a question line started, with no sign of when its speech began, is
+    # speech from before the line (a "yeah?" at the join), not an answer. Real answers come later than this.
+    early_speech_seconds: float = Field(default=2.0, gt=0)
+    # How long a new agent waits for a previous agent of the same room to finish leaving (a candidate who leaves and
+    # rejoins within seconds meets it still shutting down) before it gives up and leaves itself.
+    predecessor_wait_seconds: float = Field(default=20, gt=0)
+
+
 # Values come from env vars / .env at runtime; a bad value stops the import, as the old Settings did.
 feedback_settings = FeedbackSettings.load()
+live_agent_settings = LiveAgentSettings.load()

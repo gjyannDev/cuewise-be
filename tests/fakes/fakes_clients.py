@@ -11,7 +11,11 @@ from typing import NamedTuple
 
 from app.ai.embeddings.embeddings_contract import EmbeddingKind, EmbeddingResult
 from app.ai.llm.llm_contract import LLMError, LLMTimeoutError
-from app.ai.realtime.realtime_contract import RoomAccess, RoomTokenError
+from app.ai.realtime.realtime_contract import (
+    AgentDispatchError,
+    RoomAccess,
+    RoomTokenError,
+)
 from app.ai.speech.stt.stt_contract import TranscriptionResult
 from app.ai.speech.tts.tts_contract import SynthesisResult
 
@@ -64,6 +68,19 @@ class FakeRoomTokenIssuer:
             room=room,
             expires_at=datetime(2030, 1, 1, 12, 10, tzinfo=UTC),
         )
+
+
+class FakeAgentDispatcher:
+    """An agent dispatcher that calls no vendor: records each room, or raises `AgentDispatchError` when `fail` is set."""
+
+    def __init__(self, *, fail: bool = False):
+        self.fail = fail
+        self.rooms: list[str] = []
+
+    def dispatch(self, room: str) -> None:
+        self.rooms.append(room)
+        if self.fail:
+            raise AgentDispatchError("The agent could not be dispatched")
 
 
 class FakeSynthesizer:
