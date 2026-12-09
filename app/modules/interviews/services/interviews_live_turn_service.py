@@ -11,7 +11,7 @@ import time
 import uuid
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import NamedTuple
 
 import anyio.to_thread
@@ -20,16 +20,25 @@ from app.core.errors import QuestionNotCurrentError
 from app.core.logging import bind_log_context, get_logger
 from app.modules.auth.services.auth_service import AuthService
 
+from ..ai.turn.interviews_turn_types import Delta, PhaseChanged
 from ..constants.interviews_constants import (
     ACKNOWLEDGEMENTS,
     MAX_ANSWER_LENGTH,
     MessageRole,
     SessionStatus,
+    TurnPhase,
 )
 from ..repositories.interviews_repository import InterviewsRepository
 from ..schemas.interviews_schema import AnswerIn
 from ..utils.interviews_job_url_utils import truncate_on_word
-from .interviews_answer_service import AnswerService, TurnFailed, TurnResult, TurnSaved
+from ..utils.interviews_utils import is_repeat_request
+from .interviews_answer_service import (
+    AnswerService,
+    ReactionChosen,
+    TurnFailed,
+    TurnResult,
+    TurnSaved,
+)
 
 logger = get_logger("app.live_agent")
 
@@ -72,6 +81,18 @@ class Acknowledge:
 
 
 @dataclass(frozen=True)
+class TurnStages:
+    """Where one turn's time went, in ms (None when the turn never reached that stage). Numbers only, for the timing
+    record: `prepare_ms` unit + user + `prepare_answer`; `decide_ms` prepared to the first written word (or to the end
+    when nothing is written); `write_ms` first to last written word; `save_ms` last written word to the saved turn."""
+
+    prepare_ms: int | None = None
+    decide_ms: int | None = None
+    write_ms: int | None = None
+    save_ms: int | None = None
+
+
+@dataclass(frozen=True)
 class SpeakAfterSave:
     """The turn is saved: the saved reaction and the next question, or on completion the saved closing alone."""
 
@@ -79,6 +100,9 @@ class SpeakAfterSave:
     completed: bool
     # The question the interview is on now (None once completed): the next answer is submitted against it.
     question_id: uuid.UUID | None = None
+    # That question alone, without the reaction `text` starts with: what a repeat request speaks again.
+    question_text: str | None = None
+    stages: TurnStages | None = None
 
 
 @dataclass(frozen=True)
@@ -88,6 +112,8 @@ class QuestionMoved:
     text: str
     completed: bool
     question_id: uuid.UUID | None = None
+    question_text: str | None = None
+    stages: TurnStages | None = None
 
 
 @dataclass(frozen=True)
@@ -95,9 +121,18 @@ class Outage:
     """The turn failed and nothing was saved. `code` is a stable code, never text from a library."""
 
     code: str
+    stages: TurnStages | None = None
 
 
-VoiceEvent = Acknowledge | SpeakAfterSave | QuestionMoved | Outage
+@dataclass(frozen=True)
+class RepeatRequested:
+    """The candidate asked to hear the question again: speak `question_text` (the question alone) once more. Nothing
+    is acknowledged, asked of the model or saved."""
+
+    question_text: str
+
+
+VoiceEvent = Acknowledge | RepeatRequested | SpeakAfterSave | QuestionMoved | Outage
 
 
 class LiveTurnService:
@@ -128,20 +163,27 @@ class LiveTurnService:
             unit.close()
 
     async def voice_turn(self, call: CallOpened, answer_text: str) -> AsyncGenerator[VoiceEvent]:
-        """Yields `Acknowledge` first, then exactly one closing event. Never raises: a failure is `Outage`."""
+        """Yields `Acknowledge` first, then exactly one closing event; a repeat request yields `RepeatRequested` alone.
+        Never raises: a failure is `Outage`."""
+        if is_repeat_request(answer_text):
+            logger.info("live_repeat")
+            yield RepeatRequested(call.question_text)
+            return
         acknowledgement = self._rng.choice([a for a in ACKNOWLEDGEMENTS if a != self._last_acknowledgement])
         self._last_acknowledgement = acknowledgement
         yield Acknowledge(acknowledgement)
         text, truncated = truncate_on_word(answer_text.strip(), MAX_ANSWER_LENGTH)
+        marks = _Marks(time.perf_counter())
         try:
-            closing = await self._run(call, text)
+            closing = await self._run(call, text, marks)
         except Exception as exc:
             logger.exception("live_turn_failed")
             closing = Outage(getattr(exc, "code", type(exc).__name__))
+        closing = replace(closing, stages=marks.stages(time.perf_counter()))
         logger.info("live_turn", outcome=type(closing).__name__, truncated=truncated)
         yield closing
 
-    async def _run(self, call: CallOpened, text: str) -> VoiceEvent:
+    async def _run(self, call: CallOpened, text: str, marks: _Marks) -> VoiceEvent:
         unit = await anyio.to_thread.run_sync(self._open_unit)
         try:
             user = await anyio.to_thread.run_sync(unit.auth.get_user, call.owner_id)
@@ -153,9 +195,14 @@ class LiveTurnService:
                 )
             except QuestionNotCurrentError:
                 return await anyio.to_thread.run_sync(self._moved, unit, call.session_id)
+            marks.prepared = time.perf_counter()
             async with aclosing(unit.answers.stream_answer(ctx, started_at=time.perf_counter())) as events:
                 async for event in events:
                     match event:
+                        case PhaseChanged(phase=TurnPhase.writing):
+                            marks.writing = time.perf_counter()
+                        case Delta() | ReactionChosen():
+                            marks.last_word = time.perf_counter()
                         case TurnSaved(result=result):
                             return _after_save(result)
                         case TurnFailed(code=code) if code == _QUESTION_NOT_CURRENT:
@@ -179,7 +226,30 @@ class LiveTurnService:
         question = unit.repo.get_question(session.id, session.current_position)
         if session.status != SessionStatus.in_progress or question is None:
             return Outage("SESSION_NOT_IN_PROGRESS")
-        return QuestionMoved(question.text, completed=False, question_id=question.id)
+        return QuestionMoved(question.text, completed=False, question_id=question.id, question_text=question.text)
+
+
+def _ms(start: float | None, end: float | None) -> int | None:
+    return None if start is None or end is None else max(0, round((end - start) * 1000))
+
+
+@dataclass
+class _Marks:
+    """`time.perf_counter()` stamps of one turn, set as its events arrive."""
+
+    start: float
+    prepared: float | None = None
+    writing: float | None = None
+    last_word: float | None = None
+
+    def stages(self, end: float) -> TurnStages:
+        decided = self.writing or self.last_word or end
+        return TurnStages(
+            prepare_ms=_ms(self.start, self.prepared),
+            decide_ms=_ms(self.prepared, decided),
+            write_ms=_ms(self.writing, self.last_word),
+            save_ms=_ms(self.last_word, end),
+        )
 
 
 def _after_save(result: TurnResult) -> SpeakAfterSave:
@@ -188,5 +258,8 @@ def _after_save(result: TurnResult) -> SpeakAfterSave:
     if question is None:
         return SpeakAfterSave(reaction or "", completed=True)
     return SpeakAfterSave(
-        f"{reaction} {question.text}" if reaction else question.text, completed=False, question_id=question.id
+        f"{reaction} {question.text}" if reaction else question.text,
+        completed=False,
+        question_id=question.id,
+        question_text=question.text,
     )

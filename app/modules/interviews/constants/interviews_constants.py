@@ -257,6 +257,7 @@ class JobTextFormat(StrEnum):
     html = "html"
     text = "text"
 
+
 # Terms Deepgram should favour when it transcribes an answer (keyterm prompting, Nova-3). Without them the spike heard
 # "useEffect" as "use event" and "Redis" as "Redix"; keyterms only help the terms listed, so domain phrases are here too.
 # Plain text, no weights; each role's list stays far below Deepgram's 500-token cap.
@@ -566,6 +567,24 @@ ACKNOWLEDGEMENTS: tuple[str, ...] = (
 LIVE_OPENING_LINE = "Hello, let's begin."
 LIVE_OUTAGE_LINE = "I'm having trouble on my side. Please rejoin in a moment and we'll pick up from this question."
 LIVE_NO_INTERVIEW_LINE = "This interview isn't open anymore. Please start or resume one from your list."
+# U8b2b: a short answer containing one of these phrases is a request to hear the question again, not an answer.
+# A false repeat costs one repeated question; a missed one saves "can you repeat that?" and moves the interview on.
+LIVE_REPEAT_PHRASES: tuple[str, ...] = (
+    "repeat that",
+    "repeat the question",
+    "repeat it",
+    "repeat please",
+    "you repeat",
+    "say that again",
+    "say it again",
+    "come again",
+    "pardon",
+    "one more time",
+    "didn't catch that",
+    "didn't hear",
+)
+LIVE_REPEAT_MAX_WORDS = 8
+LIVE_REPEAT_LEAD_IN = "Sure."
 
 # --- End-of-interview feedback: a score call (closed JSON), then a write call (plain text) ---
 CATEGORY_CRITERIA: dict[QuestionCategory, tuple[Criterion, ...]] = {

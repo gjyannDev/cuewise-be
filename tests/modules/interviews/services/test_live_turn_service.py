@@ -5,6 +5,7 @@ Seams: `LiveTurnService.open_call` and `LiveTurnService.voice_turn`, over the te
 
 import random
 import uuid
+from dataclasses import astuple
 
 import pytest
 from sqlalchemy import func, select
@@ -33,7 +34,9 @@ from app.modules.interviews.services.interviews_live_turn_service import (
     LiveUnit,
     Outage,
     QuestionMoved,
+    RepeatRequested,
     SpeakAfterSave,
+    TurnStages,
 )
 from tests.fakes.fakes_provider import FakeStream
 
@@ -69,6 +72,15 @@ def opened(live_turns, created) -> CallOpened:
 
 async def run_turn(live_turns, call, text=ANSWER):
     return [event async for event in live_turns.voice_turn(call, text)]
+
+
+async def finish_interview(live_turns, created):
+    """Answers all three questions; returns the last turn's call and events."""
+    turns = []
+    for _ in range(3):
+        call = opened(live_turns, created)
+        turns.append((call, await run_turn(live_turns, call)))
+    return turns[-1]
 
 
 def candidate_rows(db) -> int:
@@ -178,15 +190,106 @@ async def test_two_turns_in_a_row_never_use_the_same_acknowledgement(live_turns,
         previous = ack.text
 
 
+@pytest.mark.parametrize("text", ["Can you repeat the question?", "  Sorry, could you say that again please? "])
+async def test_a_repeat_request_gives_the_calls_question_and_does_nothing_else(
+    live_turns, started, db, llm, app_logs, text
+):  # AC6, EC1, EC6
+    _, created = started
+    call = opened(live_turns, created)
+    calls_before = (len(llm.fake.calls), len(llm.decide.calls))
+
+    events = await run_turn(live_turns, call, text)
+
+    assert events == [RepeatRequested(call.question_text)]
+    assert (len(llm.fake.calls), len(llm.decide.calls)) == calls_before
+    assert candidate_rows(db) == 0
+    assert position(db, call) == 1
+    assert all(text.strip() not in r.getMessage() for r in app_logs.records)
+
+
+async def test_a_repeat_request_never_opens_a_db_session():  # AC6: no unit is opened, so no write is possible
+    def open_unit() -> LiveUnit:
+        raise AssertionError("a repeat must not open a DB session")
+
+    call = CallOpened(uuid.uuid4(), uuid.uuid4(), uuid.uuid4(), "Tell me about a time you led a project.")
+
+    events = [e async for e in LiveTurnService(open_unit, random.Random(0)).voice_turn(call, "Repeat that?")]
+
+    assert events == [RepeatRequested("Tell me about a time you led a project.")]
+
+
+async def test_a_saved_turn_gives_the_next_question_alone_next_to_the_spoken_text(live_turns, started):  # EC3
+    _, created = started
+    call = opened(live_turns, created)
+
+    *_, last = await run_turn(live_turns, call)
+
+    assert isinstance(last, SpeakAfterSave)
+    assert last.question_text == opened(live_turns, created).question_text
+    assert last.question_text and last.text.endswith(last.question_text)
+
+
+async def test_the_completing_turn_has_no_question(live_turns, started):  # EC10
+    _, created = started
+    _, events = await finish_interview(live_turns, created)
+
+    last = events[-1]
+    assert isinstance(last, SpeakAfterSave) and last.completed is True
+    assert last.question_text is None
+
+
+async def test_a_lost_race_gives_the_moved_question_alone(live_turns, started, answer):  # EC3
+    owner, created = started
+    call = opened(live_turns, created)
+    moved = answer(owner, created["session"]["id"], created["current_question"]["id"]).json()
+
+    *_, last = await run_turn(live_turns, call)
+
+    assert isinstance(last, QuestionMoved)
+    assert last.question_text == moved["current_question"]["text"] == last.text
+
+
+async def test_a_saved_turn_carries_its_stage_times(live_turns, started):  # AC12
+    _, created = started
+
+    *_, last = await run_turn(live_turns, opened(live_turns, created))
+
+    stages = last.stages
+    assert isinstance(stages, TurnStages)
+    assert all(isinstance(v, int) and v >= 0 for v in astuple(stages) if v is not None)
+    assert None not in (stages.prepare_ms, stages.decide_ms, stages.write_ms, stages.save_ms)
+
+
+async def test_an_outage_carries_the_stages_it_reached(live_turns, started, llm, clock):  # AC12
+    _, created = started
+    llm.script_decide(*[LLMTimeoutError("slow")] * (1 + ai_settings.llm.max_retries), on_call=lambda: clock.advance(20))
+
+    *_, last = await run_turn(live_turns, opened(live_turns, created))
+
+    assert isinstance(last, Outage)
+    stages = last.stages
+    assert isinstance(stages, TurnStages)
+    assert stages.prepare_ms is not None and stages.decide_ms is not None
+    assert stages.write_ms is None and stages.save_ms is None
+
+
+async def test_a_long_answer_that_says_repeat_is_an_answer(live_turns, started, db):  # AC8, EC4
+    _, created = started
+    call = opened(live_turns, created)
+
+    events = await run_turn(live_turns, call, "I would repeat it the same way because it scaled well for us")
+
+    assert [type(e) for e in events] == [Acknowledge, SpeakAfterSave]
+    assert candidate_rows(db) == 1
+
+
 
 
 async def test_the_completing_turn_is_the_saved_closing_alone(live_turns, started, db):  # EC16
     _, created = started
-    for _ in range(3):
-        call = opened(live_turns, created)
-        events = await run_turn(live_turns, call)
+    call, events = await finish_interview(live_turns, created)
 
-    *_, last = events
+    last = events[-1]
     assert isinstance(last, SpeakAfterSave) and last.completed is True
     assert last.text and not last.text.endswith("?")
     assert db.get(InterviewSession, call.session_id).status == "completed"
@@ -262,6 +365,7 @@ async def test_the_builder_wires_a_service_that_runs_a_whole_turn_on_its_own_ses
         session_factory=session_factory,
     )
     call = service.open_call(created["session"]["id"])
+    assert isinstance(call, CallOpened)
 
     events = [e async for e in service.voice_turn(call, ANSWER)]
 

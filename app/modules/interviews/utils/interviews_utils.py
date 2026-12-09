@@ -23,6 +23,8 @@ from ..constants.interviews_constants import (
     IMPROVEMENTS_COUNT,
     LEVEL_GROUPS,
     LEVEL_GUIDANCE,
+    LIVE_REPEAT_MAX_WORDS,
+    LIVE_REPEAT_PHRASES,
     MAX_FOLLOW_UPS,
     NEXT_STEPS_COUNT,
     QUOTE_MAX_LENGTH,
@@ -404,3 +406,17 @@ def answered_main_questions(status: SessionStatus, question_count: int, current_
     if current_main_number is None:
         return 0
     return max(0, min(current_main_number - 1, question_count))
+
+
+def _plain_words(text: str) -> str:
+    """Lowercase, punctuation (apostrophes too) removed, single spaces: "Didn’t catch that?!" -> "didnt catch that"."""
+    return " ".join(re.sub(r"[^\w\s]", "", text.lower()).split())
+
+
+_REPEAT_PHRASES = tuple(f" {_plain_words(phrase)} " for phrase in LIVE_REPEAT_PHRASES)
+
+
+def is_repeat_request(text: str) -> bool:
+    """A short text holding a listed repeat phrase as whole words asks to hear the question again, not to answer."""
+    words = _plain_words(text)
+    return len(words.split()) <= LIVE_REPEAT_MAX_WORDS and any(phrase in f" {words} " for phrase in _REPEAT_PHRASES)

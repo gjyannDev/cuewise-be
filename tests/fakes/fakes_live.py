@@ -4,18 +4,26 @@ advances by hand. No audio, no LiveKit, no model."""
 import asyncio
 from collections.abc import AsyncGenerator
 
+from app.modules.interviews.agent.interviews_agent_call import Played
 from app.modules.interviews.services.interviews_live_turn_service import (
     CallOpened,
+    RepeatRequested,
     VoiceEvent,
 )
 
 
 class FakeSpeaker:
-    """Records every line as (text, interruptible). A line whose text is in `hold` stays "playing" until `release()`."""
+    """Records every line as (text, interruptible). A line whose text is in `hold` stays "playing" until `release()`.
+    `fail` makes every line raise; `fail_on` only the lines with that text. What a line reports back (`Played`) comes
+    from `started_at` (wall clock), `tts_ttfb` and `interrupted`, by text."""
 
     def __init__(self) -> None:
         self.lines: list[tuple[str, bool]] = []
         self.fail = False
+        self.fail_on: set[str] = set()
+        self.started_at: dict[str, float] = {}
+        self.tts_ttfb: dict[str, float] = {}
+        self.interrupted: set[str] = set()
         self._holds: dict[str, asyncio.Event] = {}
 
     def hold(self, text: str) -> None:
@@ -24,12 +32,13 @@ class FakeSpeaker:
     def release(self, text: str) -> None:
         self._holds[text].set()
 
-    async def say(self, text: str, *, interruptible: bool) -> None:
+    async def say(self, text: str, *, interruptible: bool) -> Played:
         self.lines.append((text, interruptible))
-        if self.fail:
+        if self.fail or text in self.fail_on:
             raise RuntimeError("speech failed")
         if text in self._holds:
             await self._holds[text].wait()
+        return Played(self.started_at.get(text), self.tts_ttfb.get(text), text in self.interrupted)
 
     def texts(self) -> list[str]:
         return [text for text, _ in self.lines]
@@ -45,10 +54,11 @@ class FakeRoom:
 
 class FakeTurns:
     """`voice_turn` replays `events` (the acknowledgement first, as the real one does) and records each submit as
-    (question id, answer text). `gate`, when set, keeps the turn "running" until the test sets it."""
+    (question id, answer text). `gate`, when set, keeps the turn "running" until the test sets it. A scripted
+    `RepeatRequested` carries the call's question, as the real voice turn's does."""
 
     def __init__(self, *events: VoiceEvent, gate: asyncio.Event | None = None) -> None:
-        self.events = list(events)
+        self.events: list[VoiceEvent] = list(events)
         self.gate = gate
         self.submitted: list[tuple[object, str]] = []
         self.finished = 0
@@ -58,7 +68,7 @@ class FakeTurns:
         for index, event in enumerate(self.events):
             if index == 1 and self.gate is not None:
                 await self.gate.wait()
-            yield event
+            yield RepeatRequested(call.question_text) if isinstance(event, RepeatRequested) else event
         self.finished += 1
 
 
