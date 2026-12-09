@@ -96,6 +96,7 @@ def test_the_live_agent_settings_have_their_documented_defaults(monkeypatch: pyt
 
     assert (live.answer_silence_seconds, live.owner_wait_seconds, live.turn_drain_seconds) == (2.0, 60, 45)
     assert (live.early_speech_seconds, live.predecessor_wait_seconds) == (2.0, 20)
+    assert live.interruption_min_words == 1
 
 
 @pytest.mark.parametrize(
@@ -111,5 +112,14 @@ def test_the_live_agent_settings_have_their_documented_defaults(monkeypatch: pyt
 def test_a_live_agent_setting_must_be_above_zero(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.setenv(name, "0")
 
+    with pytest.raises(ValidationError):
+        LiveAgentSettings.load(env_file=None)
+
+
+def test_the_interruption_word_count_may_be_zero_but_not_negative(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LIVE_AGENT_INTERRUPTION_MIN_WORDS", "0")
+    assert LiveAgentSettings.load(env_file=None).interruption_min_words == 0
+
+    monkeypatch.setenv("LIVE_AGENT_INTERRUPTION_MIN_WORDS", "-1")
     with pytest.raises(ValidationError):
         LiveAgentSettings.load(env_file=None)

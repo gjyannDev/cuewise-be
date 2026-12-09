@@ -39,6 +39,10 @@ class LiveAgentSettings(SettingsGroup):
     # How long a new agent waits for a previous agent of the same room to finish leaving (a candidate who leaves and
     # rejoins within seconds meets it still shutting down) before it gives up and leaves itself.
     predecessor_wait_seconds: float = Field(default=20, gt=0)
+    # Words STT must hear before the candidate's speech may interrupt the interviewer. LiveKit's default (0) pauses the
+    # speech on about half a second of any sound, so room noise or the speakers' own echo stopped the question mid-line
+    # (live run 2026-12-09). 1 means a real word is needed; 0 gives LiveKit's behavior back.
+    interruption_min_words: int = Field(default=1, ge=0)
 
 
 # Values come from env vars / .env at runtime; a bad value stops the import, as the old Settings did.

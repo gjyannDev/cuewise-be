@@ -14,6 +14,7 @@ the job without saving anything.
 
 import asyncio
 import sys
+import time
 
 from livekit.agents import (
     Agent,
@@ -44,10 +45,13 @@ from .interviews_agent_livekit import (
     JobRoom,
     SessionSpeaker,
     attach_events,
+    call_usage_fields,
     room_options_for,
+    turn_handling_for,
     unused_llm,
     wait_for_owner,
     wait_until_no_other_interviewer,
+    warm_up_resamplers,
 )
 
 logger = get_logger("app.live_agent")
@@ -90,12 +94,13 @@ async def run_call(ctx: JobContext, turns: LiveTurnService, agent_settings: Live
         ctx.shutdown("the owner did not join")
         return
 
+    stt, tts = build_live_stt(ai_settings), build_live_tts(ai_settings)
+    assert stt and tts  # DEEPGRAM_API_KEY is checked by `missing_settings` before the worker starts
     session = AgentSession(
-        stt=build_live_stt(ai_settings),
-        tts=build_live_tts(ai_settings),
+        stt=stt,
+        tts=tts,
         llm=unused_llm(),
-        # A speculative reply would run a turn from an unfinished transcript; we never ask LiveKit for a reply anyway.
-        turn_handling={"preemptive_generation": {"enabled": False}},
+        turn_handling=turn_handling_for(agent_settings),
     )
     call = InterviewCall(
         turns=turns,
@@ -107,6 +112,16 @@ async def run_call(ctx: JobContext, turns: LiveTurnService, agent_settings: Live
     )
     attach_events(session, ctx.room, owner_id, call)
     ctx.add_shutdown_callback(call.on_disconnect)
+    joined_at = time.time()
+
+    async def log_usage() -> None:
+        # A shutdown callback: LiveKit closes the session first, so the usage is complete.
+        try:
+            logger.info("live_call_usage", **call_usage_fields(session.usage, time.time() - joined_at))
+        except Exception:
+            logger.warning("live_call_usage_failed", exc_info=True)
+
+    ctx.add_shutdown_callback(log_usage)
     await session.start(
         agent=InterviewerAgent(call) if not isinstance(opened, CallRefused) else Agent(instructions=""),
         room=ctx.room,
@@ -152,6 +167,7 @@ def main() -> None:
         prompt_store=prompt_store,
     )
     prompt_store.start()
+    warm_up_resamplers()
     try:
         cli.run_app(build_server(turns, live_agent_settings))
     finally:

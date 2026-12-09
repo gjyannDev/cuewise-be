@@ -19,16 +19,45 @@ from livekit.agents import (
     ErrorEvent,
     JobContext,
     StopResponse,
+    TurnHandlingOptions,
     UserStateChangedEvent,
     llm,
     room_io,
 )
+from livekit.agents.metrics import STTModelUsage, TTSModelUsage
+from livekit.agents.metrics.usage import AgentSessionUsage
 
 from app.core.logging import get_logger
 
-from .interviews_agent_call import InterviewCall
+from ..constants.interviews_config import LiveAgentSettings
+from .interviews_agent_call import InterviewCall, Played
 
 logger = get_logger("app.live_agent")
+
+
+def turn_handling_for(agent_settings: LiveAgentSettings) -> TurnHandlingOptions:
+    """How the session handles turns. Interruption needs `interruption_min_words` words from STT, so noise and echo
+    can't pause the interviewer. A speculative reply stays off: it would run a turn from an unfinished transcript, and
+    we never ask LiveKit for a reply anyway."""
+    return {
+        "preemptive_generation": {"enabled": False},
+        "interruption": {"min_words": agent_settings.interruption_min_words},
+    }
+
+
+def warm_up_resamplers() -> None:
+    """Run each sample-rate conversion a call uses once, before any call starts. On Windows the first call after a worker
+    start crashed inside the native library (`fft4g_cache.h: LSX_FFT_BR == NULL`, 2026-12-09): the call's audio paths
+    create their resamplers at the same moment and the library sets up its shared filter cache twice. Doing it here, one
+    at a time, makes the cache ready first. Unverified fix: it is a guess from the assertion text, so Step 11 checks that
+    the first join after a restart no longer crashes. Never stops the worker."""
+    try:
+        for rate_in, rate_out in ((48000, 16000), (16000, 48000), (24000, 48000), (48000, 24000)):
+            resampler = rtc.AudioResampler(rate_in, rate_out)
+            resampler.push(rtc.AudioFrame.create(rate_in, 1, rate_in // 10))
+            resampler.flush()
+    except Exception:
+        logger.warning("live_resampler_warm_up_failed", exc_info=True)
 
 
 def room_options_for(owner_id: uuid.UUID) -> room_io.RoomOptions:
@@ -89,7 +118,7 @@ class InterviewerAgent(Agent):
         self._call = call
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
-        self._call.on_user_text(new_message.text_content or "")
+        self._call.on_user_text(new_message.text_content or "", new_message.metrics.get("stopped_speaking_at"))
         raise StopResponse()
 
 
@@ -99,8 +128,27 @@ class SessionSpeaker:
     def __init__(self, session: AgentSession) -> None:
         self._session = session
 
-    async def say(self, text: str, *, interruptible: bool) -> None:
-        await self._session.say(text, allow_interruptions=interruptible)
+    async def say(self, text: str, *, interruptible: bool) -> Played:
+        handle = await self._session.say(text, allow_interruptions=interruptible)
+        # LiveKit stamps the line's assistant message when it plays; an interrupted line may lack the fields.
+        message = next((item for item in reversed(handle.chat_items) if isinstance(item, llm.ChatMessage)), None)
+        metrics = message.metrics if message else {}
+        return Played(metrics.get("started_speaking_at"), metrics.get("tts_node_ttfb"), handle.interrupted)
+
+
+def call_usage_fields(usage: AgentSessionUsage, call_seconds: float) -> dict[str, Any]:
+    """What the call used, for the cost per minute: counts and vendor/model names, no text. Read after the session
+    closed, so every line is counted."""
+    stt = [u for u in usage.model_usage if isinstance(u, STTModelUsage)]
+    tts = [u for u in usage.model_usage if isinstance(u, TTSModelUsage)]
+    return {
+        "call_seconds": round(call_seconds, 1),
+        "stt_audio_seconds": round(sum(u.audio_duration for u in stt), 1),
+        "stt_models": sorted({f"{u.provider}/{u.model}" for u in stt}),
+        "tts_characters": sum(u.characters_count for u in tts),
+        "tts_audio_seconds": round(sum(u.audio_duration for u in tts), 1),
+        "tts_models": sorted({f"{u.provider}/{u.model}" for u in tts}),
+    }
 
 
 class JobRoom:
