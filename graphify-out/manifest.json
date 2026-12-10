@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "docs/ai-engineering-upgrade-path.md": {
-    "mtime": 1796821106.1750793,
-    "seen": 1796821129.2692585,
-    "ast_hash": "4d4418b73f5b7a4e5770c095422d3582",
+    "mtime": 1796881582.1043885,
+    "seen": 1796889500.4331973,
+    "ast_hash": "5a709b85b6d7b80000f69a1b92e92b08",
     "semantic_hash": ""
   },
   "docs/evals/baselines.md": {
@@ -2748,8 +2748,8 @@
     "semantic_hash": ""
   },
   "app/ai/llm/llm_chat.py": {
-    "mtime": 1796424470.3074107,
-    "seen": 1796513527.4719737,
+    "mtime": 1796880263.2770042,
+    "seen": 1796889500.4325721,
     "ast_hash": "74efea90a70834afd692369bfbef3e88",
     "semantic_hash": ""
   },
@@ -4062,9 +4062,9 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/agent/interviews_agent_call.py": {
-    "mtime": 1796822346.8447435,
-    "seen": 1796822581.0308032,
-    "ast_hash": "15dd66a9aca9e3fdf3b9fc90c42d5361",
+    "mtime": 1796889226.147341,
+    "seen": 1796889500.4326696,
+    "ast_hash": "83dfc5a7187f0d2daee33118c181ed3f",
     "semantic_hash": ""
   },
   "app/modules/interviews/agent/interviews_agent_livekit.py": {
@@ -4074,9 +4074,9 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/agent/interviews_agent_main.py": {
-    "mtime": 1796822276.7732475,
-    "seen": 1796822581.0308065,
-    "ast_hash": "b0bc1b794e09f471fb7ab2decefc9091",
+    "mtime": 1796889956.39617,
+    "seen": 1796890177.7366338,
+    "ast_hash": "5342901d4f8ed5866ca3e4e4910b2ab2",
     "semantic_hash": ""
   },
   "app/modules/interviews/dependencies/interviews_live_turn_dependencies.py": {
@@ -4110,15 +4110,15 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/agent/test_agent_call.py": {
-    "mtime": 1796822398.7282848,
-    "seen": 1796822581.0310922,
-    "ast_hash": "5447e0afd39803394c09c99f506dbf2c",
+    "mtime": 1796889199.7724698,
+    "seen": 1796889500.4329486,
+    "ast_hash": "7890fd66298d6116eee6273c00489b08",
     "semantic_hash": ""
   },
   "tests/modules/interviews/agent/test_agent_livekit.py": {
-    "mtime": 1796822297.8137977,
-    "seen": 1796822581.0310938,
-    "ast_hash": "072e0a39c3e40e50e5f742d1a731eff1",
+    "mtime": 1796890049.2362416,
+    "seen": 1796890177.736907,
+    "ast_hash": "9d97b8e0ab1fdad76b639410693cd8fd",
     "semantic_hash": ""
   },
   "tests/modules/interviews/services/test_live_turn_service.py": {
@@ -4152,15 +4152,15 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/tooling/reports/interviews_live_summary.py": {
-    "mtime": 1796822376.4660597,
-    "seen": 1796822581.0309188,
-    "ast_hash": "f6ac037dcd2e0dc6ba62080bce4b1295",
+    "mtime": 1796889956.5938628,
+    "seen": 1796890177.7367418,
+    "ast_hash": "1915b1247e8ac382773e65343dc22cf5",
     "semantic_hash": ""
   },
   "tests/modules/interviews/tooling/reports/test_live_summary.py": {
-    "mtime": 1796822376.7632122,
-    "seen": 1796822581.0311997,
-    "ast_hash": "65e256e4f64fc46f02fa37c022dba908",
+    "mtime": 1796889941.3743541,
+    "seen": 1796890177.737008,
+    "ast_hash": "8f5a2464ff239cc914f4c03e35e4f0e9",
     "semantic_hash": ""
   },
   "tests/modules/interviews/utils/test_live_repeat.py": {
@@ -4239,6 +4239,30 @@
     "mtime": 1796822559.6947954,
     "seen": 1796822581.031576,
     "ast_hash": "0988fef50a07da1b669941a9ecbe07dd",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c2-barge-in/plan.md": {
+    "mtime": 1796884758.9835954,
+    "seen": 1796889500.4334211,
+    "ast_hash": "3ac86757f8887d78e34a5a0b2bc99cdf",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c2-barge-in/spec.md": {
+    "mtime": 1796881685.0473397,
+    "seen": 1796889500.433422,
+    "ast_hash": "eea1be8e3f2b5ce251bea5117381c70f",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c2-barge-in/task.md": {
+    "mtime": 1796889828.5733984,
+    "seen": 1796890177.7373736,
+    "ast_hash": "a19e7add1c49e3c833b85d2eafe91abd",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c2-barge-in/learnings.md": {
+    "mtime": 1796889541.2617495,
+    "seen": 1796890177.7373698,
+    "ast_hash": "8fea5da534fb21bd77105958ff19f93f",
     "semantic_hash": ""
   }
 }
