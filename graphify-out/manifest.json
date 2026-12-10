@@ -2250,9 +2250,9 @@
     "semantic_hash": ""
   },
   "docs/ai-engineering-upgrade-path.md": {
-    "mtime": 1796881582.1043885,
-    "seen": 1796889500.4331973,
-    "ast_hash": "5a709b85b6d7b80000f69a1b92e92b08",
+    "mtime": 1796942657.3415897,
+    "seen": 1796944236.590979,
+    "ast_hash": "8d420f52472c8a5d22125e1cc46e1748",
     "semantic_hash": ""
   },
   "docs/evals/baselines.md": {
@@ -4062,8 +4062,8 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/agent/interviews_agent_call.py": {
-    "mtime": 1796889226.147341,
-    "seen": 1796889500.4326696,
+    "mtime": 1796908690.9810264,
+    "seen": 1796944236.5904543,
     "ast_hash": "83dfc5a7187f0d2daee33118c181ed3f",
     "semantic_hash": ""
   },
@@ -4254,15 +4254,39 @@
     "semantic_hash": ""
   },
   "docs/features/u8c2-barge-in/task.md": {
-    "mtime": 1796889828.5733984,
-    "seen": 1796890177.7373736,
-    "ast_hash": "a19e7add1c49e3c833b85d2eafe91abd",
+    "mtime": 1796890205.3094995,
+    "seen": 1796944236.5911942,
+    "ast_hash": "398d46c439650b3d7332d30ec9044a89",
     "semantic_hash": ""
   },
   "docs/features/u8c2-barge-in/learnings.md": {
-    "mtime": 1796889541.2617495,
-    "seen": 1796890177.7373698,
-    "ast_hash": "8fea5da534fb21bd77105958ff19f93f",
+    "mtime": 1796890197.1850605,
+    "seen": 1796944236.5911908,
+    "ast_hash": "796221c3a2f0cffed78fbbf73340a2b0",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c3-fallback/learnings.md": {
+    "mtime": 1796944199.270025,
+    "seen": 1796944236.5911953,
+    "ast_hash": "1c5ca9c7615cec15c5bf59153b96b58d",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c3-fallback/plan.md": {
+    "mtime": 1796943389.3225362,
+    "seen": 1796944236.5911968,
+    "ast_hash": "bcb1202cb816294d35fa8b10e12a37d6",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c3-fallback/spec.md": {
+    "mtime": 1796942999.9993646,
+    "seen": 1796944236.5911977,
+    "ast_hash": "6f6592fd15c56b6eaefbd6ff0503e78f",
+    "semantic_hash": ""
+  },
+  "docs/features/u8c3-fallback/task.md": {
+    "mtime": 1796943561.3187597,
+    "seen": 1796944236.5911987,
+    "ast_hash": "0083e498fb52e683e97c075f1d31e30b",
     "semantic_hash": ""
   }
 }
