@@ -35,13 +35,16 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U8b2a | ↳↳↳ The agent runs a saved interview | Agent worker with explicit dispatch, voice turn with the instant acknowledgement, answer gathering, saved turns, EC8, spike removed |
 | U8b2b | ↳↳↳ Repeat, finish on feedback, measure | Repeat request, the call ending on the feedback page, per-turn latency stages, cost per minute, free-tier limits, two `cuewise-fe` call fixes |
 | U8f | ↳ Live call screen | The Next.js screen where the candidate joins the call (code in `cuewise-fe`); built after U8b1 and before U8b2, which can't run live without it |
-| U8c | ↳ Real-time behaviour | Turn-taking, barge-in with a partial save, the old voice flow kept as the fallback |
+| U8c | ↳ Real-time behaviour | Split on 2026-12-09 into three parts: |
+| U8c1 | ↳↳ Turn-taking and timing | No cut-off thinking pauses, "wait" phrases, the repeat path (R3), acknowledgement latency measured again |
+| U8c2 | ↳↳ Barge-in | Interrupted questions counted, headphones required, the headphones check |
+| U8c3 | ↳↳ Fallback | The call screen offers the old voice flow when the live call can't start or ends on an outage |
 
 **What depends on what:**
 - U0 comes before everything: every slice compares against it.
 - U1 and U2 are small and standalone; you can swap them.
 - U4 and U8 need U3 (U4: LangChain templates and models; U8: the fallback chain in U3c). U7 (LangGraph) was dropped on 2026-12-06.
-- Inside U8, in order: U8a (spike, no product code) → U8b1 (token route) → U8f (the live call screen in `cuewise-fe`) → U8b2a (the agent runs a saved interview) → U8b2b (repeat, finish on feedback, measure) → U8c (barge-in, turn-taking, fallback). U8f was added and U8b split on 2026-12-07. **Changed 2026-12-06:** U7 is dropped, since the maintainer will not learn LangGraph in this project and the service already has a streamable turn, and ElevenLabs is out of this project (Deepgram only).
+- Inside U8, in order: U8a (spike, no product code) → U8b1 (token route) → U8f (the live call screen in `cuewise-fe`) → U8b2a (the agent runs a saved interview) → U8b2b (repeat, finish on feedback, measure) → U8c1 (turn-taking and timing) → U8c2 (barge-in) → U8c3 (fallback); U8c was split on 2026-12-09. U8f was added and U8b split on 2026-12-07. **Changed 2026-12-06:** U7 is dropped, since the maintainer will not learn LangGraph in this project and the service already has a streamable turn, and ElevenLabs is out of this project (Deepgram only).
 - Inside U3: U3a → U3b1 → U3b2 → U3c, in that order (U3b2 only needs U3a, but running it after U3b1 keeps each eval comparison to one cause). U4 can start after U3b1 (every prompt is a template); U8 waits for U3c (fallbacks in place, old layer gone).
 - **Numbering changed on 2026-12-02.** Advanced RAG (hybrid search, reranking, query rewriting) was removed: the MVP ships on the current retrieval, improved by U5. The later slices moved up, so the old U7 (evaluators) is now U6, the old U8 (LangGraph) is now U7 and the old U9 (LiveKit) is now U8. Older feature docs (u3a, u3b2, u4) and eval notes still use the old numbers. U7's `search_notes` tool would have reused the current retriever (U7 was dropped on 2026-12-06). U5c and U6 moved after the MVP on 2026-12-06.
 - **U5 is mostly eval and content work, plus a few small eval-gated code changes.** Its eval cases and notes can be drafted while you do U1 to U4.
@@ -370,7 +373,7 @@ Dropped for this project: the maintainer will not learn LangGraph here, and U8 d
 
 **The turn, without U7.** `InterviewsAnswerService.stream_answer` already yields typed events (`PhaseChanged`, `ActionKnown`, `ReactionChosen`, `Delta`, `Reset`, `Settled`) and ends with exactly one `TurnSaved` or `TurnFailed`, with one save at the end. The agent calls a voice turn built on it, in the service; the agent file stays a thin adapter. Voice needs three things the text path doesn't have:
 - **No speech before the write is accepted.** A rejected draft is retracted with `Reset` in the text UI; audio already played can't be retracted.
-- **A partial save on barge-in.** Today a cancelled stream saves nothing; on the voice path an interrupted interviewer turn is saved as partial.
+- **A partial save on barge-in.** Today a cancelled stream saves nothing; on the voice path an interrupted interviewer turn is saved as partial. **Changed 2026-12-09 (`/slice U8c`):** the voice turn saves the question before speaking it, so nothing unsaved is left to keep; U8c2 counts interrupted questions instead, and the rule stays.
 - **A turn context outside an HTTP request**: the agent has no request, so no `Depends` wiring and no per-request database session. The `TurnContext` is built by `AnswerService.prepare_answer(user, session_id, AnswerIn)`, which needs the `User` row and a database session (`SessionLocal()` works outside a request, as the eval and ingest tools show; the session is synchronous).
 
 **U8a: Spike** (no product code; needs U3c)
@@ -478,7 +481,7 @@ Done when (U8b2b):
 
 Not included (U8b2b): tuning a missed latency target (U8c), a new end-of-interview event channel or an end route (the database decides), the Deepgram and Gemini free tiers, logging any transcript text, and the U8c items in the list below.
 
-Not included (U8b2, both parts): barge-in and turn-taking tuning (U8c), the old voice flow as the fallback (U8c), LiveKit's fallback adapters, speaking from the first checked sentence, letting write start before decide ends, self-hosting LiveKit, a second speech vendor, rewording a repeated question, clarification requests ("what do you mean by...?") and "wait, give me a moment" (U8c; a plain repeat request is in U8b2b since 2026-12-07), an "end the interview early" route, hosting the worker anywhere but a local `uv run` command, the U8f leftovers (mic unplug, headphones check in a quiet room: U8c).
+Not included (U8b2, both parts): barge-in and turn-taking tuning (U8c), the old voice flow as the fallback (U8c), LiveKit's fallback adapters, speaking from the first checked sentence, letting write start before decide ends, self-hosting LiveKit, a second speech vendor, rewording a repeated question, clarification requests ("what do you mean by...?"; after the MVP since 2026-12-09) and "wait, give me a moment" (U8c1; a plain repeat request is in U8b2b since 2026-12-07), an "end the interview early" route, hosting the worker anywhere but a local `uv run` command, the U8f leftovers (mic unplug, headphones check in a quiet room: U8c).
 
 **Changed 2026-12-08 (`/slice U8b2b`):** added U8b2b's goal, its "Decided for U8b2b" list (leave after the save, Leave during the closing text, repeat phrases as data, latency and cost method), the two `cuewise-fe` fixes from the U8b2a live run, Done-when items for them and the outage ordering, and its own Not included.
 
@@ -515,24 +518,59 @@ Not included (U8f): barge-in UI and the old voice flow as fallback (U8c), landin
 
 **Changed 2026-12-07 (`/slice U8f`):** the entry moved from "the interview page" to the lobby's second button; "Leave opens the feedback" became "Leave returns to the interview page", because feedback needs a completed interview and nothing completes one from a call until U8b2 (that check moved to U8b2's Done when); the libraries are settled; U8b1's LiveKit-side checks (EC9, EC10, EC11, EC13, token life vs a connected call) were added as carry-over; the headphones check got a threshold (10 turns each). U8b1's Progress line was ticked (it was done 2026-12-07).
 
-**U8c: Real-time behaviour** (needs U8b2)
-- **Turn-taking**: voice activity detection plus LiveKit's end-of-turn model, tuned for interviews (candidates pause to think, so don't cut them off). Tunes U8b2's answer gathering: how long a silence ends an answer, and what happens to "wait" or a clarification request (today they would be part of the answer). A plain "can you repeat that?" is handled in U8b2 (word for word, phrase list); U8c widens it to phrasings the list misses.
-- **Interruptions (barge-in)**: the candidate speaks over the interviewer → TTS stops, and the partial interviewer text is saved as partial. This is the only place the "a cancelled turn saves nothing" rule changes, and only on the voice path.
-- **Fallback**: the current pause-and-continue voice flow stays available when LiveKit or Deepgram is down.
-- **From the U8b2b live run (2026-12-09, review finding R3):** the repeat path was slow and overlapped. The first repeat's lead-in played about 11 s after submit, right after a new Deepgram TTS WebSocket was opened (likely a reconnect after an idle socket). A second repeat request said meanwhile queued its own lead-in and question behind the first (submit to audio 9686 ms). Find the cause (TTS reconnect, queued `say` calls), and decide whether a repeat request while the question is still playing should be ignored. Also from that run: the acknowledgement p50 of 2727 ms is mostly the 2.0 s answer-gathering silence (`LIVE_AGENT_ANSWER_SILENCE_SECONDS`), so tuning it belongs to the turn-taking work above.
+**U8c: Real-time behaviour** (needs U8b2; runs as U8c1, U8c2 and U8c3, in that order)
 
-Done when (U8c):
-- interrupting the interviewer stops its speech and saves the partial text
-- a candidate who pauses to think is not cut off in a hands-on test
-- the old voice flow still works as the fallback
-- carried from U8f (2026-12-07): the headphones check (10 turns with headphones and 10 on speakers, the interrupted share for each next to U8a's 60 to 67%) is run in a quiet room with a noise-cancelling headset, and the screen's reaction to a mic that goes silent without its track ending (U8f noticed nothing) is decided
+**Goal:** the live interview behaves like a real call: a candidate who pauses to think is not cut off, the acknowledgement comes as soon as the answer has really ended, speaking over the interviewer stops it, and when the live call can't run the candidate continues the same interview in the old voice flow.
+
+**Changed 2026-12-09 (`/slice U8c`, with the maintainer):** split into U8c1 (turn-taking and timing), U8c2 (barge-in) and U8c3 (fallback), each with its own `docs/features/<sub-slice>/` folder. Found in the code: barge-in already stops the interviewer (U8b2a: `Played.interrupted`, speech over the question becomes the start of the next answer), and the question is saved at `TurnSaved` **before** it is spoken, so there is no unsaved interviewer text to keep. "Saves the partial text" became a count of interrupted questions (no migration), and the "a cancelled turn saves nothing" rule does not change. The app is used **with headphones**: no echo handling of our own and no speaker half of the headphones check. Clarification requests ("what do you mean by...?") moved after the MVP (they need an LLM to tell them from an answer); repeat phrasings the list misses are added to the phrase list from real calls, no LLM classifier. R1 of U8b2b (20 measured turns, a leave mid-line with the console open) and the Windows resampler crash stay with U8b2b.
+
+**Decided for U8c (2026-12-09; the maintainer's answers, plus defaults open to change at spec review):**
+- **No cut-offs win over the 1.5 s target.** U8c1 tunes for zero cut-off thinking pauses in the hands-on test. The 1.5 s acknowledgement target is then measured from the moment the agent decides the answer has ended (submit to acknowledgement audio, 193 ms in U8b2b), and the speech-end number is written next to it; it does not block the slice.
+- **A repeat request said while the question is still playing is ignored** (dropped and counted, never queued). **Changed 2026-12-09 (`/feature U8c1`):** speaking over the question already stops it, so ignoring would leave half a question; instead the question restarts from the start, once, and never queues.
+- **Headphones are required**: the call screen says so before joining (`cuewise-fe`), and `LIVE_AGENT_INTERRUPTION_MIN_WORDS` stays a noise guard, not an echo fix.
+- **Barge-in record**: a count of interrupted questions per call in the worker log and the live summary (the interrupted share), never text and no database change.
+- **"Wait" and "give me a moment"** (default): a short phrase list kept as data in `app/modules/interviews/constants/`, like the repeat phrases; matching speech is not part of the answer and gives the candidate a longer wait before the answer is submitted. No LLM call.
+- **A mic that goes silent without its track ending** (default): not handled in the MVP. The agent keeps listening, and the candidate can Leave and rejoin. U8f's "nothing noticed" is the accepted behaviour.
+- **Fallback trigger** (default): client-side only, no health-check route. When the live call can't start or ends on an outage (live voice unavailable 503, the agent not arriving within U8f's 15 s, the EC8 leave on an interview still in progress), the call screen offers the existing voice flow on the same interview.
+- **Look up before building**: LiveKit's end-of-turn and endpointing options in the installed SDK (1.9.1, `voice/turn.py`), not from memory; the spec says whether the agent's own silence timer stays or LiveKit's end-of-turn decides.
+
+**U8c1: Turn-taking and timing** (needs U8b2)
+- **End of an answer**: tune U8b2's answer gathering (`LIVE_AGENT_ANSWER_SILENCE_SECONDS`, today 2.0 s, and LiveKit's end-of-turn model) so a thinking pause is not the end of an answer; the "wait" phrases above.
+- **Repeat path (U8b2b review finding R3)**: find why the first repeat's lead-in played about 11 s after submit (a new Deepgram TTS WebSocket opened just before it: likely a reconnect after an idle socket) and why a second request queued its own lead-in and question (9686 ms). Then the rule above: a repeat while the question plays restarts it once, never queued. Also, today the question is spoken after a lead-in that was cut short (`_after_turn` checks only that the lead-in was not `None`); kept on purpose (`/feature U8c1`: the candidate asked for the question).
+- **Turn detector timeouts**: LiveKit's cloud end-of-turn model timed out once (`eot prediction timed out`, fallback to the local model). Counted in the live summary; nothing more unless it repeats.
+- **Measured**: the same method as U8b2b (`interviews_live_summary`), before and after the change.
+
+Done when (U8c1):
+- in a hands-on test with headphones, 10 answers (5 with a 3 to 5 s pause mid-sentence, 5 that say a wait phrase after a full sentence and then pause 3 to 5 s): none is submitted early (the count written in the learnings). A silent pause after a finished sentence, with no wait phrase, ends the answer (decided 2026-12-09: LiveKit's end-of-turn model decides from the words, without the old 2.0 s on top)
+- over at least 10 measured turns after the change (reduced from 20 on 2026-12-09): p50 and p90 of submit to acknowledgement audio and of speech end to acknowledgement audio, each next to U8b2b's numbers (U8b2b's 20-turn run, R1, if it exists; no "before" run, decided 2026-12-09)
+- tests show a "wait" phrase doesn't become part of the answer and delays the submit, and a repeat request while the question plays restarts it once with nothing queued
+- the R3 cause is written in the learnings, with the fix or the reason none is needed
+- the live summary counts turn-detector timeouts
+
+**U8c2: Barge-in** (needs U8c1)
+- **Interrupted questions counted**: the worker logs, per call, how many questions the candidate cut short; the live summary shows the interrupted share. Numbers only.
+- **Headphones**: the call screen in `cuewise-fe` says headphones are required before joining.
+- **The headphones check** carried from U8f: 10 turns with a headset in a quiet room, the interrupted share written next to U8a's 60 to 67%.
+
+Done when (U8c2):
+- a test shows speaking over the question stops it and the call's interrupted count goes up; the live summary prints the interrupted share
+- a client test shows the headphones line on the live call entry
+- the headphones check (10 turns, quiet room, noise-cancelling headset) is written in the learnings with the interrupted share next to U8a's 60 to 67%
+
+**U8c3: Fallback** (needs U8c2)
+- **The old voice flow as the fallback**: when the live call can't start or ends on an outage (the triggers above), the call screen offers to continue the same interview in the existing record-and-send voice flow, which stays untouched.
+
+Done when (U8c3):
+- client tests show each trigger (503, the agent not arriving, the EC8 leave on an interview in progress) offers the old voice flow, and a normal Leave or a completed interview does not
+- checked by hand: an interview started live continues in the old voice flow on the same question, and its feedback works
+
 **You learn:**
 - real-time voice architecture: WebRTC, rooms, agent workers
 - streaming end to end and latency budgets
 - turn detection and interruption handling
 - cost per conversation minute across STT, LLM and TTS
 
-**Not included:** phone calls (SIP), video, multiple candidates in a room, a second speech vendor (ElevenLabs).
+**Not included:** phone calls (SIP), video, multiple candidates in a room, a second speech vendor (ElevenLabs). Not included (U8c, decided 2026-12-09): clarification requests ("what do you mean by...?", after the MVP), an LLM classifier for repeat or wait phrasings, echo handling or speaker support, saving the heard part of a question or an interrupted flag in the database, a health-check route for the fallback, handling a mic that goes silent without its track ending, U8b2b's R1 run and the Windows resampler crash (both stay with U8b2b).
 
 **Done when:** U8a, U8b (U8b1 and U8b2), U8f and U8c are each done (their lists above).
 
@@ -650,13 +688,16 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
 - U7: LangGraph turn graph + tool use - dropped on 2026-12-06 (not learning LangGraph in this project; U8 calls a voice turn in the service)
 - [ ] U8: LiveKit real-time interview (Deepgram only; ElevenLabs is out of this project)
   - [x] U8a: Spike (latency, what decide adds, can the agent call `stream_answer`; no product code) - done 2026-12-06: Run A (floor) end to end p50 1711 ms / p90 2543 ms over 23 measured turns, Run B (real turn, full hold-back) p50 3410 ms / p90 5301 ms over 20; the agent runs `stream_answer` outside a request; U8b design decided: instant acknowledgement, then the question held back until `TurnSaved`; `docs/features/u8a-livekit-spike/learnings.md`.
-  - [ ] U8b: A live interview (split on 2026-12-07 into U8b1 and U8b2; U8f is built between them)
+  - [x] U8b: A live interview (split on 2026-12-07 into U8b1 and U8b2; U8f is built between them) - done 2026-12-09 (ticked 2026-12-09: U8b1 and U8b2 done)
     - [x] U8b1: Live token route (short-lived LiveKit token for the user's own session room) - done 2026-12-07: `POST /api/v1/interviews/{id}/live-token` returns `{url, token, room, expires_at}`; adapter in `app/ai/realtime/`, `ai_settings.realtime` (`LIVEKIT_*`), 10 requests per minute; 2961 tests pass; reviewed (low); LiveKit-side checks (EC9, EC10, EC11, EC13) were checked in U8f's live run (EC9 and EC13 pass: a second tab disconnects the first, a token holds one room and a call outlives the 10 minutes); `docs/features/u8b1-live-token-route/learnings.md`.
-    - [ ] U8b2: A live interview end to end (split on 2026-12-07 into U8b2a and U8b2b)
+    - [x] U8b2: A live interview end to end (split on 2026-12-07 into U8b2a and U8b2b) - done 2026-12-09 with U8b2b (ticked 2026-12-09; U8b2b's 20-turn run is still pending)
       - [x] U8b2a: The agent runs a saved interview (agent worker with explicit dispatch, voice turn with the instant acknowledgement, answer gathering, saved turns, EC8, spike removed) - done 2026-12-08: the real worker (`interviews_agent_main dev`) runs a whole interview by voice and saves every turn; 3041 tests pass (one known flaky docx test), ruff clean; live run on LiveKit Cloud: a whole interview ended `completed`, leave and rejoin (even after 1.5 s) gets a new agent on the current question, a turn submitted before leaving is saved first. Fixed during the live run: the job outliving the session, speech from before the question counted as an answer, the rejoin meeting the old agent, and an answer submitted after the candidate left. **For U8b2b:** the call screen never reaches feedback after the last turn; decide calls of 5 to 9 s seen. **For U8c:** echo without headphones (transcribed as the candidate, can cut the question short), and speaking over the agent does not stop it. **For `cuewise-fe`:** `DataStreamError` on leaving mid-line, and a second token request per join. `docs/features/u8b2a-agent-saved-interview/learnings.md`. Reviewed (`/review-feature low`, one nit fixed). **Next: U8b2b**
       - [x] U8b2b: Repeat, finish on feedback, measure (repeat request, the call ending on the feedback page, latency stages, cost per minute, free-tier limits, the `DataStreamError` and double-token fixes in `cuewise-fe`) - done 2026-12-09: built and unit-tested; the live run was short (2 measured turns, 6 calls, 7.4 min: ack p50 2727 ms, voice cost about $0.0085 per minute, LiveKit Build 1,000 agent minutes); finish on the feedback page confirmed live; still pending: 20 measured turns, LiveKit Build overage
   - [x] U8f: Live call screen (the Next.js call screen in `cuewise-fe`; added 2026-12-07; needs U8b1, and U8b2 needs it) - done 2026-12-07: "Join live" in the lobby opens a lazy-loaded call (mic check, a new token per join, 15 s agent timer, visualizer, captions, Leave, other-tab and reconnect messages); 53 test files / 941 tests, lint, `tsc` and build pass; reviewed (low), R2 (whole-file reflow to 80 columns) and R3 left with the maintainer; live run on LiveKit Cloud with the spike agent: AC11, AC12 (a 5-8 minute call, 36 minutes connected), EC9, EC12, EC13 a and b pass. **For U8b2:** a quick rejoin into a room that is still open gets no agent (the token's dispatch only applies when the room is created), so U8b2 must dispatch the agent explicitly. **Still open:** a real mic unplug (EC16; a mic cut off at the system level is not noticed by the screen), the headphones check (AC14, inconclusive in a noisy room, move to U8c in a quiet room with a noise-cancelling headset), AC10 `sessionStorage` (unread), and the Next.js security upgrade; `docs/features/u8f-live-call-screen/learnings.md`. **Next: U8b2a**
-  - [ ] U8c: Real-time behaviour (turn-taking, barge-in with a partial save, the old voice flow as the fallback)
+  - [ ] U8c: Real-time behaviour (split on 2026-12-09 into U8c1, U8c2 and U8c3)
+    - [x] U8c1: Turn-taking and timing (no cut-off thinking pauses, "wait" phrases, the repeat path R3, acknowledgement latency measured again) - done 2026-12-09: LiveKit's end-of-turn model decides (0.3 s minimum, 6.0 s maximum), wait phrases hold up to 15 s, a repeat restarts the question, per-call counts in `live_call_usage`; live run by voice: 0 of 10 answers cut early, EC1 and EC2 as expected, R3's 11 s delay did not reproduce; speech end to acknowledgement audio p50 692 ms / p90 797 ms in a scripted best case (U8b2b 2727 ms), but 10 normal answers by voice are not measured, and 3 short ones took 6207, 1140 and 2888 ms (a short first answer held for the full 6 s); `docs/features/u8c1-turn-taking-timing/learnings.md`
+    - [ ] U8c2: Barge-in (interrupted questions counted, headphones required, the headphones check)
+    - [ ] U8c3: Fallback (the call screen offers the old voice flow when the live call can't start or ends on an outage)
 - After the MVP:
   - [ ] PM1: Notes judge the answers (one note per main question for the follow-up decision and feedback; moved out of U5d on 2026-12-06), with its follow-ups (vector-mode tuning, new notes, sharper per-level criteria)
   - [ ] U5c: Eval-gated changes (retrieval outcome shares and the test-log fix first; round-robin filter mode and unused notes only if the shares justify them; moved out of U5 on 2026-12-06)
