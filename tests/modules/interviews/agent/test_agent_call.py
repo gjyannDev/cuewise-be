@@ -29,6 +29,7 @@ from tests.fakes.fakes_live import FakeRoom, FakeSleep, FakeSpeaker, FakeTurns, 
 pytestmark = pytest.mark.anyio
 
 SILENCE, DRAIN, EARLY = 2.0, 5.0, 2.0
+HOLD, LONGEST = 15.0, 6.0
 Q1, Q2, Q3 = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 CALL = CallOpened(uuid.uuid4(), uuid.uuid4(), Q1, "Tell me about a project you led?")
 ACK = Acknowledge("Got it.")
@@ -39,7 +40,9 @@ REPEAT = RepeatRequested("")  # the fake turn source fills in the call's questio
 
 
 class Rig:
-    def __init__(self, *events, gate=None, ack=True) -> None:
+    def __init__(
+        self, *events, gate=None, ack=True, answer_silence=SILENCE, longest_wait=SILENCE
+    ) -> None:
         self.speaker, self.room, self.sleep = FakeSpeaker(), FakeRoom(), FakeSleep()
         self.now = 0.0  # the call's clock, apart from the sleeps, so moving it fires no timer
         self.wall_now = 0.0  # the wall clock the timing record reads, set by the test
@@ -48,9 +51,11 @@ class Rig:
             turns=self.turns,
             speaker=self.speaker,
             room=self.room,
-            answer_silence_seconds=SILENCE,
+            answer_silence_seconds=answer_silence,
             turn_drain_seconds=DRAIN,
             early_speech_seconds=EARLY,
+            wait_hold_seconds=HOLD,
+            longest_wait_seconds=longest_wait,  # the safety net; SILENCE keeps the older tests' timing
             sleep=self.sleep,
             clock=lambda: self.now,
             wall=lambda: self.wall_now,
@@ -112,6 +117,137 @@ async def test_a_repeat_after_a_lost_race_speaks_the_moved_question():  # EC3
     await rig.silence()
 
     assert rig.speaker.lines[-2:] == [(LIVE_REPEAT_LEAD_IN, True), ("What did you learn?", True)]
+
+
+async def test_a_repeat_over_a_playing_question_stops_it_then_speaks_the_lead_in_and_the_question_once():  # AC5
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.hold(CALL.question_text)
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+
+    await rig.say("Repeat that please")
+    await rig.silence()
+    await starting  # the first copy of the question ended when it was stopped
+    await settle()
+
+    assert rig.speaker.stops == 1
+    assert rig.speaker.texts() == [LIVE_OPENING_LINE, CALL.question_text, LIVE_REPEAT_LEAD_IN, CALL.question_text]
+    rig.speaker.release(CALL.question_text)
+
+
+async def test_two_quick_repeats_never_leave_two_question_lines_playing_or_queued():  # AC5, EC9
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.hold(CALL.question_text)
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+
+    await rig.say("Repeat that?")
+    await rig.silence()
+    await rig.say("Repeat that?")  # over the repeated question, still playing
+    await rig.silence()
+    rig.speaker.release(CALL.question_text)
+    await starting
+    await settle()
+
+    question = CALL.question_text
+    assert rig.speaker.texts() == [LIVE_OPENING_LINE, question, LIVE_REPEAT_LEAD_IN, question] + [
+        LIVE_REPEAT_LEAD_IN,
+        question,
+    ]
+    assert rig.speaker.stops == 2
+    assert rig.speaker.max_playing == 1
+
+
+async def test_a_second_repeat_over_the_lead_in_does_not_leave_the_first_ones_question_to_follow():  # AC5, EC9
+    rig = await Rig(REPEAT, ack=False).joined()
+    rig.speaker.hold(LIVE_REPEAT_LEAD_IN)
+
+    await rig.say("Repeat that?")
+    await rig.silence()
+    await rig.say("Repeat that?")  # over "Sure.", before the question started
+    await rig.silence()
+    rig.speaker.release(LIVE_REPEAT_LEAD_IN)
+    await settle()
+
+    assert rig.speaker.texts()[2:] == [LIVE_REPEAT_LEAD_IN, LIVE_REPEAT_LEAD_IN, CALL.question_text]
+    assert rig.speaker.max_playing == 1
+
+
+async def test_the_question_is_still_spoken_when_the_candidate_cut_the_lead_in_short():  # AC6, EC12
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.interrupted = {LIVE_REPEAT_LEAD_IN}
+    await rig.call.start(CALL)
+
+    await rig.say("Repeat that?")
+    await rig.silence()
+
+    assert rig.speaker.texts()[2:] == [LIVE_REPEAT_LEAD_IN, CALL.question_text]
+
+
+async def test_a_repeat_request_while_an_answer_turn_runs_is_discarded_and_stops_nothing():  # EC11
+    gate = asyncio.Event()
+    rig = await Rig(SAVED, gate=gate).joined()
+    await rig.say("My answer.")
+    await rig.silence()
+
+    await rig.say("Repeat that?")
+    await rig.silence(SILENCE * 2)
+    gate.set()
+    await settle()
+
+    assert len(rig.turns.submitted) == 1
+    assert rig.speaker.stops == 0
+
+
+async def test_the_call_counts_wait_phrases_repeat_restarts_and_discarded_speech_as_numbers():  # AC10
+    rig = Rig(REPEAT, ack=False, answer_silence=0)
+    rig.speaker.hold(CALL.question_text)
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+    assert rig.call.counts() == {"wait_phrases": 0, "repeat_restarts": 0, "discarded_speech": 0}
+
+    await rig.say("Repeat that?")  # over the playing question: it is stopped, one restart
+    await rig.say("Yeah.", after=0.3)  # a reaction to "Sure.": discarded
+    await rig.say("Let me think.")  # a wait phrase
+
+    assert rig.call.counts() == {"wait_phrases": 1, "repeat_restarts": 1, "discarded_speech": 1}
+    rig.speaker.release(CALL.question_text)
+    await starting
+
+
+async def test_a_repeat_over_a_question_barge_in_already_stopped_counts_as_a_restart():  # AC10, review R5
+    rig = Rig(REPEAT, ack=False, answer_silence=0)
+    rig.speaker.interrupted = {CALL.question_text}  # LiveKit's barge-in ended it: nothing is left to stop
+    await rig.call.start(CALL)
+
+    await rig.say("Repeat that?")
+
+    assert rig.speaker.stops == 1
+    assert rig.call.counts()["repeat_restarts"] == 1
+    assert rig.speaker.texts()[1:] == [CALL.question_text, LIVE_REPEAT_LEAD_IN, CALL.question_text]
+
+
+async def test_a_repeat_after_the_question_played_to_the_end_is_not_a_restart():  # AC10, review R5
+    rig = await Rig(REPEAT, ack=False, answer_silence=0).joined()
+
+    await rig.say("Repeat that?")
+
+    assert rig.call.counts()["repeat_restarts"] == 0
+
+
+async def test_a_line_that_cannot_be_stopped_still_gets_the_repeat_spoken():  # review R7
+    rig = await Rig(REPEAT, ack=False, answer_silence=0).joined()
+
+    async def broken_stop() -> bool:
+        raise ValueError("audio output is closing")
+
+    rig.speaker.stop = broken_stop
+
+    await rig.say("Repeat that?")
+
+    assert rig.speaker.texts()[-2:] == [LIVE_REPEAT_LEAD_IN, CALL.question_text]
+    assert rig.room.left == 0
+    assert rig.call.counts()["repeat_restarts"] == 0
 
 
 async def test_every_repeat_in_a_row_is_spoken_and_none_is_acknowledged():  # EC7
@@ -501,6 +637,140 @@ async def test_a_long_answer_is_not_cut_while_the_candidate_is_still_speaking():
     await rig.silence()
 
     assert rig.turns.submitted == [(Q1, "The first part of a long answer")]
+
+
+async def test_a_finished_transcript_is_submitted_at_once_when_the_extra_silence_is_zero():  # AC2
+    rig = await Rig(SAVED, answer_silence=0).joined()
+
+    await rig.say("I led the migration.")
+
+    assert rig.turns.submitted == [(Q1, "I led the migration.")]
+    assert rig.sleep.calls == []
+
+
+async def test_a_phrase_at_the_end_drops_the_phrase_keeps_the_rest_and_submits_after_the_hold():  # AC3, EC4
+    rig = await Rig(SAVED, answer_silence=0).joined()
+
+    await rig.say("I would check the logs, let me think")
+    assert rig.turns.submitted == []
+    await rig.silence(HOLD - 1)
+    assert rig.turns.submitted == []
+    await rig.silence(1)
+
+    assert rig.turns.submitted == [(Q1, "I would check the logs")]
+
+
+async def test_a_phrase_in_the_middle_is_part_of_the_answer_and_starts_no_hold():  # EC5
+    rig = await Rig(SAVED, answer_silence=0).joined()
+
+    await rig.say("let me think, I'd use Redis")
+
+    assert rig.turns.submitted == [(Q1, "let me think, I'd use Redis")]
+
+
+async def test_speech_during_the_hold_joins_the_same_answer_and_ends_it_as_usual():  # AC3
+    rig = await Rig(SAVED, answer_silence=0).joined()
+    await rig.say("First I would profile it, let me think")
+
+    rig.call.on_user_speaking(True)
+    await rig.silence(HOLD * 2)  # speaking: the hold waits
+    assert rig.turns.submitted == []
+    await rig.say("then add an index.")
+
+    assert rig.turns.submitted == [(Q1, "First I would profile it then add an index.")]
+
+
+async def test_the_hold_starts_again_when_speech_stops_without_adding_text():  # AC3
+    rig = await Rig(SAVED, answer_silence=0).joined()
+    await rig.say("First I would profile it, let me think")
+    await rig.silence(HOLD - 5)
+
+    rig.call.on_user_speaking(True)
+    await rig.silence(HOLD)
+    rig.call.on_user_speaking(False)
+    await settle()
+    await rig.silence(HOLD - 1)
+    assert rig.turns.submitted == []
+    await rig.silence(1)
+
+    assert rig.turns.submitted == [(Q1, "First I would profile it")]
+
+
+async def test_a_phrase_with_nothing_gathered_submits_nothing_and_keeps_listening():  # AC4, EC3
+    rig = await Rig(SAVED, answer_silence=0).joined()
+
+    await rig.say("Let me think.")
+    await rig.silence(HOLD * 3)
+    assert rig.turns.submitted == []
+    await rig.say("A real answer.")
+
+    assert rig.turns.submitted == [(Q1, "A real answer.")]
+
+
+async def test_a_phrase_said_over_the_question_is_dropped_like_one_said_after_it():  # AC4, EC7
+    rig = Rig(SAVED, answer_silence=0)
+    rig.speaker.hold(CALL.question_text)
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+
+    await rig.say("Hold on")
+    rig.speaker.release(CALL.question_text)
+    await starting
+    await rig.silence(HOLD * 3)
+    assert rig.turns.submitted == []
+    await rig.say("My answer.")
+
+    assert rig.turns.submitted == [(Q1, "My answer.")]
+
+
+async def test_leaving_during_the_hold_submits_nothing():  # EC8
+    rig = await Rig(SAVED, answer_silence=0).joined()
+    await rig.say("Half an answer, let me think")
+
+    await rig.call.on_disconnect()
+    await rig.silence(HOLD * 2)
+
+    assert rig.turns.submitted == []
+
+
+async def test_a_repeat_request_before_a_phrase_reaches_the_voice_turn_after_the_hold():  # EC14
+    rig = await Rig(REPEAT, ack=False, answer_silence=0).joined()
+
+    await rig.say("Can you repeat that... let me think")
+    assert rig.turns.submitted == []
+    await rig.silence(HOLD)
+
+    assert [text.startswith("Can you repeat that") for _, text in rig.turns.submitted] == [True]
+    assert rig.speaker.texts()[2:] == [LIVE_REPEAT_LEAD_IN, CALL.question_text]
+
+
+async def test_speech_that_resumes_before_its_text_arrives_is_not_submitted_early():  # plan-derived safety net
+    rig = await Rig(SAVED, longest_wait=LONGEST).joined()
+    await rig.say("I led the")
+
+    rig.call.on_user_speaking(True)
+    rig.call.on_user_speaking(False)
+    await settle()
+    await rig.silence(SILENCE)  # the extra silence alone would have submitted "I led the"
+    assert rig.turns.submitted == []
+    await rig.say("migration.")
+    await rig.silence()
+
+    assert rig.turns.submitted == [(Q1, "I led the migration.")]
+
+
+async def test_speech_that_stops_and_yields_no_text_cannot_strand_what_was_gathered():  # plan-derived safety net
+    rig = await Rig(SAVED, longest_wait=LONGEST).joined()
+    await rig.say("I led the migration")
+
+    rig.call.on_user_speaking(True)
+    rig.call.on_user_speaking(False)
+    await settle()
+    await rig.silence(LONGEST - 1)
+    assert rig.turns.submitted == []
+    await rig.silence(1)
+
+    assert rig.turns.submitted == [(Q1, "I led the migration")]
 
 
 async def test_the_logs_of_a_turn_hold_counts_and_codes_never_the_text(app_logs):  # AC14

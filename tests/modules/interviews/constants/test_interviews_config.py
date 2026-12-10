@@ -94,23 +94,47 @@ def test_the_live_agent_settings_have_their_documented_defaults(monkeypatch: pyt
 
     live = LiveAgentSettings.load(env_file=None)
 
-    assert (live.answer_silence_seconds, live.owner_wait_seconds, live.turn_drain_seconds) == (2.0, 60, 45)
+    assert (live.answer_silence_seconds, live.owner_wait_seconds, live.turn_drain_seconds) == (0, 60, 45)
     assert (live.early_speech_seconds, live.predecessor_wait_seconds) == (2.0, 20)
     assert live.interruption_min_words == 1
+    assert (live.end_of_turn_min_delay_seconds, live.end_of_turn_max_delay_seconds, live.wait_hold_seconds) == (
+        0.3,
+        6.0,
+        15,
+    )
 
 
 @pytest.mark.parametrize(
     "name",
     [
-        "LIVE_AGENT_ANSWER_SILENCE_SECONDS",
         "LIVE_AGENT_OWNER_WAIT_SECONDS",
         "LIVE_AGENT_TURN_DRAIN_SECONDS",
         "LIVE_AGENT_EARLY_SPEECH_SECONDS",
         "LIVE_AGENT_PREDECESSOR_WAIT_SECONDS",
+        "LIVE_AGENT_END_OF_TURN_MIN_DELAY_SECONDS",
+        "LIVE_AGENT_END_OF_TURN_MAX_DELAY_SECONDS",
+        "LIVE_AGENT_WAIT_HOLD_SECONDS",
     ],
 )
 def test_a_live_agent_setting_must_be_above_zero(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.setenv(name, "0")
+
+    with pytest.raises(ValidationError):
+        LiveAgentSettings.load(env_file=None)
+
+
+def test_the_extra_answer_silence_may_be_zero_but_not_negative(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LIVE_AGENT_ANSWER_SILENCE_SECONDS", "0")
+    assert LiveAgentSettings.load(env_file=None).answer_silence_seconds == 0
+
+    monkeypatch.setenv("LIVE_AGENT_ANSWER_SILENCE_SECONDS", "-0.5")
+    with pytest.raises(ValidationError):
+        LiveAgentSettings.load(env_file=None)
+
+
+def test_the_shortest_end_of_turn_wait_may_not_exceed_the_longest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LIVE_AGENT_END_OF_TURN_MIN_DELAY_SECONDS", "7")
+    monkeypatch.setenv("LIVE_AGENT_END_OF_TURN_MAX_DELAY_SECONDS", "6")
 
     with pytest.raises(ValidationError):
         LiveAgentSettings.load(env_file=None)

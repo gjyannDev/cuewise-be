@@ -1,4 +1,6 @@
-from pydantic import Field
+from typing import Self
+
+from pydantic import Field, model_validator
 from pydantic_settings import SettingsConfigDict
 
 from app.core.settings_base import SettingsGroup
@@ -21,14 +23,21 @@ class FeedbackSettings(SettingsGroup):
 
 
 class LiveAgentSettings(SettingsGroup):
-    """The live interviewer agent (U8b2a). The silence and the owner wait are estimates, not measurements; U8c tunes
-    the silence."""
+    """The live interviewer agent (U8b2a). The owner wait is an estimate, not a measurement. U8c1: LiveKit's end-of-turn
+    model decides when an answer ends; the two end-of-turn waits below bound how long it may wait."""
 
     model_config = SettingsConfigDict(env_prefix="LIVE_AGENT_")
 
-    # How long the candidate must stay silent before the gathered speech is submitted as one answer (decided range
-    # 1.5 to 2.5 s). Our own timer, not LiveKit's endpointing, so it can be tested.
-    answer_silence_seconds: float = Field(default=2.0, gt=0)
+    # An extra silence on top of LiveKit's end of turn, before the gathered speech is submitted as one answer. 0 (the
+    # default) submits at once: the end-of-turn waits below already decide when the answer ends. Our own timer, so it
+    # can be tested; raise it only if the end-of-turn model cuts answers short.
+    answer_silence_seconds: float = Field(default=0, ge=0)
+    # LiveKit's end-of-turn waits after the candidate stops speaking (fixed mode). The shortest applies when the sentence
+    # sounds finished; the longest when it sounds unfinished, so it must cover a pause for thought mid-sentence (5 s).
+    end_of_turn_min_delay_seconds: float = Field(default=0.3, gt=0)
+    end_of_turn_max_delay_seconds: float = Field(default=6.0, gt=0)
+    # How long the agent keeps listening after a wait phrase ("let me think") before it submits what was gathered.
+    wait_hold_seconds: float = Field(default=15, gt=0)
     # How long the agent waits for the owner to join the room before it leaves.
     owner_wait_seconds: float = Field(default=60, gt=0)
     # How long a leaving agent waits for a turn already submitted to be saved: the LLM total budget (30 s) + margin.
@@ -43,6 +52,12 @@ class LiveAgentSettings(SettingsGroup):
     # speech on about half a second of any sound, so room noise or the speakers' own echo stopped the question mid-line
     # (live run 2026-12-09). 1 means a real word is needed; 0 gives LiveKit's behavior back.
     interruption_min_words: int = Field(default=1, ge=0)
+
+    @model_validator(mode="after")
+    def _shortest_wait_not_above_longest(self) -> Self:
+        if self.end_of_turn_min_delay_seconds > self.end_of_turn_max_delay_seconds:
+            raise ValueError("LIVE_AGENT_END_OF_TURN_MIN_DELAY_SECONDS must not exceed LIVE_AGENT_END_OF_TURN_MAX_DELAY_SECONDS")
+        return self
 
 
 # Values come from env vars / .env at runtime; a bad value stops the import, as the old Settings did.

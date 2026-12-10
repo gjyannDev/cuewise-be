@@ -5,6 +5,8 @@ waiting for a turn) is checked in the maintainer's live run (Step 9).
 """
 
 import asyncio
+import logging
+import threading
 import uuid
 from types import SimpleNamespace
 from typing import Any
@@ -15,7 +17,9 @@ from livekit.agents import StopResponse
 
 from app.modules.interviews.agent.interviews_agent_livekit import (
     InterviewerAgent,
+    SessionSpeaker,
     attach_events,
+    count_turn_detector_failures,
     other_interviewer_present,
     room_options_for,
     turn_handling_for,
@@ -159,8 +163,8 @@ async def test_session_events_reach_the_call_and_recoverable_errors_do_not():  #
     session, call = _Session(), _Call()
     attach_events(duck(session), duck(_Session()), OWNER, duck(call))
 
-    session.handlers["user_state_changed"](SimpleNamespace(new_state="speaking"))
-    session.handlers["user_state_changed"](SimpleNamespace(new_state="listening"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="listening", new_state="speaking"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="speaking", new_state="listening"))
     session.handlers["error"](SimpleNamespace(error=SimpleNamespace(recoverable=True)))
     session.handlers["error"](SimpleNamespace(error=SimpleNamespace(recoverable=False)))
     session.handlers["close"](SimpleNamespace(reason="participant_disconnected"))
@@ -174,6 +178,17 @@ async def test_session_events_reach_the_call_and_recoverable_errors_do_not():  #
         ("disconnect",),
         ("speech_error",),
     ]
+
+
+async def test_going_away_and_coming_back_is_not_speech_ending():  # R3: "away" would restart a running hold
+    session, call = _Session(), _Call()
+    attach_events(duck(session), duck(_Session()), OWNER, duck(call))
+
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="listening", new_state="away"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="away", new_state="listening"))
+    session.handlers["user_state_changed"](SimpleNamespace(old_state="away", new_state="speaking"))
+
+    assert call.events == [("speaking", True)]
 
 
 async def test_the_owner_leaving_the_room_reaches_the_call_at_once_and_anyone_else_leaving_does_not():  # EC13
@@ -218,6 +233,123 @@ def test_noise_cannot_interrupt_the_interviewer_because_speech_needs_words_first
     assert handling.get("interruption", {}).get("min_words") == 2
     # We never ask LiveKit for a reply, so a speculative one stays off.
     assert handling.get("preemptive_generation") == {"enabled": False}
+
+
+class _Speech:
+    def __init__(self, done: bool = False) -> None:
+        self._done = done
+
+    def done(self) -> bool:
+        return self._done
+
+
+class _SpeakingSession:
+    """What `SessionSpeaker.stop` reads: `current_speech`, and `interrupt()` returning a future like LiveKit's."""
+
+    def __init__(self, current: _Speech | None = None, refuses: bool = False) -> None:
+        self.current_speech = current
+        self.refuses = refuses
+        self.interrupts = 0
+
+    def interrupt(self, *, force: bool = False) -> asyncio.Future[None]:
+        if self.refuses:
+            raise RuntimeError("the speech currently playing disallows interruptions")
+        self.interrupts += 1
+        done = asyncio.get_running_loop().create_future()
+        done.set_result(None)
+        return done
+
+
+async def test_stopping_a_playing_line_interrupts_the_session_and_says_so():  # AC5
+    session = _SpeakingSession(_Speech())
+
+    assert await SessionSpeaker(duck(session)).stop() is True
+    assert session.interrupts == 1
+
+
+async def test_stopping_with_nothing_playing_does_nothing_and_says_so():  # AC5
+    for current in (None, _Speech(done=True)):
+        session = _SpeakingSession(current)
+
+        assert await SessionSpeaker(duck(session)).stop() is False
+        assert session.interrupts == 0
+
+
+async def test_stopping_a_line_that_cannot_be_interrupted_is_reported_not_raised():  # AC5
+    session = _SpeakingSession(_Speech(), refuses=True)
+
+    assert await SessionSpeaker(duck(session)).stop() is False
+
+
+def test_the_failure_counter_counts_timeouts_and_fallbacks_apart_and_ignores_other_warnings():  # AC10, EC13, R2
+    livekit_log = logging.getLogger("livekit.agents")  # the real logger, behind the project's logging setup
+    counter = count_turn_detector_failures()
+    try:
+        # A first cloud timeout logs both lines: one timeout, one fallback, not two timeouts.
+        livekit_log.warning("eot prediction timed out, committing without a prediction", extra={"timeout": 1.0})
+        livekit_log.warning("cloud turn detector failed (%s); falling back to local mini model", "timeout")
+        livekit_log.warning("eot prediction timed out, committing without a prediction", extra={"timeout": 1.0})
+        livekit_log.warning("a frame was dropped")
+        livekit_log.warning("something about an eot prediction")
+    finally:
+        counter.detach()
+
+    assert (counter.timeouts, counter.fallbacks) == (2, 1)
+
+
+def test_the_failure_counter_ignores_warnings_from_another_call_thread():  # R1
+    counter = count_turn_detector_failures()
+    try:
+        other = threading.Thread(
+            target=logging.getLogger("livekit.agents").warning,
+            args=("eot prediction timed out, committing without a prediction",),
+        )
+        other.start()
+        other.join()
+    finally:
+        counter.detach()
+
+    assert (counter.timeouts, counter.fallbacks) == (0, 0)
+
+
+def test_the_failure_counter_keeps_the_counts_and_nothing_else():  # AC10
+    counter = count_turn_detector_failures()
+    try:
+        logging.getLogger("livekit.agents").warning(
+            "cloud turn detector failed (%s); falling back to local mini model", "secret-reason-text"
+        )
+    finally:
+        counter.detach()
+
+    assert counter.fallbacks == 1
+    assert "secret-reason-text" not in repr(vars(counter))
+
+
+def test_a_detached_failure_counter_no_longer_counts():  # AC10
+    counter = count_turn_detector_failures()
+    assert counter in logging.getLogger("livekit.agents").handlers
+
+    counter.detach()
+    logging.getLogger("livekit.agents").warning("eot prediction timed out, committing without a prediction")
+
+    assert counter not in logging.getLogger("livekit.agents").handlers
+    assert counter.timeouts == 0
+
+
+def test_livekit_decides_when_the_answer_ends_with_the_waits_from_the_settings():  # AC1
+    handling = turn_handling_for(
+        LiveAgentSettings(end_of_turn_min_delay_seconds=0.4, end_of_turn_max_delay_seconds=5.0)
+    )
+
+    assert handling.get("endpointing") == {"mode": "fixed", "min_delay": 0.4, "max_delay": 5.0}
+
+
+def test_the_default_waits_hold_a_five_second_pause_and_keep_preemptive_off_and_min_words():  # AC1
+    handling = turn_handling_for(LiveAgentSettings())
+
+    assert handling.get("endpointing") == {"mode": "fixed", "min_delay": 0.3, "max_delay": 6.0}
+    assert handling.get("preemptive_generation") == {"enabled": False}
+    assert handling.get("interruption", {}).get("min_words") == 1
 
 
 def test_resampler_warm_up_runs_the_native_conversions_and_never_raises(monkeypatch: pytest.MonkeyPatch) -> None:

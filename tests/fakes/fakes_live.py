@@ -15,7 +15,9 @@ from app.modules.interviews.services.interviews_live_turn_service import (
 class FakeSpeaker:
     """Records every line as (text, interruptible). A line whose text is in `hold` stays "playing" until `release()`.
     `fail` makes every line raise; `fail_on` only the lines with that text. What a line reports back (`Played`) comes
-    from `started_at` (wall clock), `tts_ttfb` and `interrupted`, by text."""
+    from `started_at` (wall clock), `tts_ttfb` and `interrupted`, by text. `stop()` ends the line playing now (a held
+    one): it reports `interrupted`, the hold is armed again for the next line with that text, `stops` counts the calls,
+    and `max_playing` is the most lines ever playing at once (a real session would queue the second behind the first)."""
 
     def __init__(self) -> None:
         self.lines: list[tuple[str, bool]] = []
@@ -24,7 +26,11 @@ class FakeSpeaker:
         self.started_at: dict[str, float] = {}
         self.tts_ttfb: dict[str, float] = {}
         self.interrupted: set[str] = set()
+        self.stops = 0
+        self.max_playing = 0
         self._holds: dict[str, asyncio.Event] = {}
+        self._playing: list[tuple[str, asyncio.Event]] = []
+        self._stopped: list[asyncio.Event] = []
 
     def hold(self, text: str) -> None:
         self._holds[text] = asyncio.Event()
@@ -36,9 +42,28 @@ class FakeSpeaker:
         self.lines.append((text, interruptible))
         if self.fail or text in self.fail_on:
             raise RuntimeError("speech failed")
+        stopped = False
         if text in self._holds:
-            await self._holds[text].wait()
-        return Played(self.started_at.get(text), self.tts_ttfb.get(text), text in self.interrupted)
+            event = self._holds[text]
+            self._playing.append((text, event))
+            self.max_playing = max(self.max_playing, len(self._playing))
+            try:
+                await event.wait()
+            finally:
+                self._playing.remove((text, event))
+            stopped = event in self._stopped
+        return Played(self.started_at.get(text), self.tts_ttfb.get(text), text in self.interrupted or stopped)
+
+    async def stop(self) -> bool:
+        self.stops += 1
+        if not self._playing:
+            return False
+        text, event = self._playing[0]
+        self._stopped.append(event)
+        self._holds[text] = asyncio.Event()
+        event.set()
+        await settle()
+        return True
 
     def texts(self) -> list[str]:
         return [text for text, _ in self.lines]
@@ -77,9 +102,11 @@ class FakeSleep:
 
     def __init__(self) -> None:
         self.now = 0.0
+        self.calls: list[float] = []  # every duration slept, so a test can see that none was asked for
         self._waiting: list[tuple[float, asyncio.Future[None]]] = []
 
     async def __call__(self, seconds: float) -> None:
+        self.calls.append(seconds)
         future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         self._waiting.append((self.now + seconds, future))
         await future

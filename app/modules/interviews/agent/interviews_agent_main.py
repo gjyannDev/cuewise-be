@@ -46,6 +46,7 @@ from .interviews_agent_livekit import (
     SessionSpeaker,
     attach_events,
     call_usage_fields,
+    count_turn_detector_failures,
     room_options_for,
     turn_handling_for,
     unused_llm,
@@ -109,15 +110,25 @@ async def run_call(ctx: JobContext, turns: LiveTurnService, agent_settings: Live
         answer_silence_seconds=agent_settings.answer_silence_seconds,
         turn_drain_seconds=agent_settings.turn_drain_seconds,
         early_speech_seconds=agent_settings.early_speech_seconds,
+        wait_hold_seconds=agent_settings.wait_hold_seconds,
+        longest_wait_seconds=agent_settings.end_of_turn_max_delay_seconds,
     )
     attach_events(session, ctx.room, owner_id, call)
+    timeouts = count_turn_detector_failures()
     ctx.add_shutdown_callback(call.on_disconnect)
     joined_at = time.time()
 
     async def log_usage() -> None:
         # A shutdown callback: LiveKit closes the session first, so the usage is complete.
+        timeouts.detach()
         try:
-            logger.info("live_call_usage", **call_usage_fields(session.usage, time.time() - joined_at))
+            logger.info(
+                "live_call_usage",
+                **call_usage_fields(session.usage, time.time() - joined_at),
+                **call.counts(),
+                turn_detector_timeouts=timeouts.timeouts,
+                turn_detector_fallbacks=timeouts.fallbacks,
+            )
         except Exception:
             logger.warning("live_call_usage_failed", exc_info=True)
 

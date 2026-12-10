@@ -1,7 +1,9 @@
 """Summary of a live interview run: p50 and p90 per stage of the voice turn, and the usage per conversation minute (U8b2b).
 
 Reads the numbers-only lines the worker writes to `logs/app.log`: one `live_turn_timing` per turn and one
-`live_call_usage` per call, plus the `llm_call` lines the worker's turns wrote (no request id: they ran in the worker,
+`live_call_usage` per call (which also holds U8c1's counts: `wait_phrases`, `repeat_restarts`, `turn_detector_timeouts`,
+`turn_detector_fallbacks`, `discarded_speech`),
+plus the `llm_call` lines the worker's turns wrote (no request id: they ran in the worker,
 not in an API request). Nothing read here holds what anyone said.
 
     uv run python -m app.modules.interviews.tooling.reports.interviews_live_summary logs/app.log --since 2026-12-09T08:00
@@ -20,7 +22,7 @@ from app.modules.interviews.tooling.reports.interviews_log import LogEvent, pars
 from app.modules.interviews.utils.interviews_utils import percentile
 
 _TIMESTAMP = re.compile(r'"timestamp":\s*"(?P<at>[^"]+)"')
-MIN_MEASURED_TURNS = 20
+MIN_MEASURED_TURNS = 10
 
 # The timing record's stages, in the order a turn goes through them, with the label the table shows.
 STAGES: tuple[tuple[str, str], ...] = (
@@ -43,6 +45,20 @@ class Stat(NamedTuple):
     p50: int
     p90: int
     n: int
+
+
+class TurnTakingCounts(NamedTuple):
+    """Summed over the calls that logged `live_call_usage` (U8c1): wait phrases heard, question lines a repeat request
+    restarted, times LiveKit's end-of-turn model timed out, times its cloud detector failed (and fell back), and speech
+    discarded (over a question's first moments, or while a turn ran: an answer cut off by an early end of turn shows
+    here). A call logged before a field existed adds 0."""
+
+    calls: int
+    wait_phrases: int
+    repeat_restarts: int
+    turn_detector_timeouts: int
+    turn_detector_fallbacks: int = 0
+    discarded_speech: int = 0
 
 
 @dataclass(frozen=True)
@@ -69,6 +85,7 @@ class LiveSummary:
     completed_kept: int = 0  # measured turns that completed the interview (their question line is the closing)
     stages: dict[str, Stat] = field(default_factory=dict)
     usage: LiveUsage | None = None
+    counts: TurnTakingCounts | None = None
 
     @property
     def enough(self) -> bool:
@@ -100,6 +117,25 @@ def summarize_live(events: Iterable[LogEvent], *, session: str | None = None) ->
         completed_kept=sum(1 for f in measured if f.get("completed") == "true"),
         stages=stages,
         usage=_usage(mine),
+        counts=_counts(mine),
+    )
+
+
+def _counts(events: list[LogEvent]) -> TurnTakingCounts | None:
+    calls = [e.fields for e in events if e.event == "live_call_usage"]
+    if not calls:
+        return None
+
+    def total(name: str) -> int:
+        return sum(_ms(f.get(name)) or 0 for f in calls)
+
+    return TurnTakingCounts(
+        len(calls),
+        total("wait_phrases"),
+        total("repeat_restarts"),
+        total("turn_detector_timeouts"),
+        total("turn_detector_fallbacks"),
+        total("discarded_speech"),
     )
 
 
@@ -184,6 +220,17 @@ def render(summary: LiveSummary) -> str:
             (
                 f"  LLM           {usage.llm_prompt_tokens_per_minute} prompt + "
                 f"{usage.llm_completion_tokens_per_minute} completion tokens  ({llm})"
+            ),
+        ]
+    if counts := summary.counts:
+        lines += [
+            "",
+            (
+                f"Turn-taking over {counts.calls} call(s): wait phrases {counts.wait_phrases}, "
+                f"repeat restarts {counts.repeat_restarts}, "
+                f"end-of-turn model timeouts {counts.turn_detector_timeouts}, "
+                f"cloud detector fallbacks {counts.turn_detector_fallbacks}, "
+                f"discarded speech {counts.discarded_speech}"
             ),
         ]
     return "\n".join(lines)

@@ -31,6 +31,7 @@ from ..services.interviews_live_turn_service import (
     TurnStages,
     VoiceEvent,
 )
+from ..utils.interviews_utils import split_wait_phrase
 
 logger = get_logger("app.live_agent")
 
@@ -47,6 +48,11 @@ class Played(NamedTuple):
 class Speaker(Protocol):
     async def say(self, text: str, *, interruptible: bool) -> Played:
         """Done when the line has been played or interrupted. Raises when speech is not working."""
+        ...
+
+    async def stop(self) -> bool:
+        """Stop the line playing now and any queued behind it. True when a line was stopped, False when nothing was
+        playing or the line cannot be interrupted."""
         ...
 
 
@@ -94,6 +100,8 @@ class InterviewCall:
         answer_silence_seconds: float,
         turn_drain_seconds: float,
         early_speech_seconds: float,
+        wait_hold_seconds: float,
+        longest_wait_seconds: float,
         sleep: Sleep = asyncio.sleep,
         clock: Clock = time.monotonic,
         wall: Clock = time.time,
@@ -104,6 +112,17 @@ class InterviewCall:
         self._silence = answer_silence_seconds
         self._drain = turn_drain_seconds
         self._early = early_speech_seconds
+        # After a wait phrase ("let me think") the answer is submitted after this much silence, not `_silence`.
+        self._hold = wait_hold_seconds
+        # Safety net, only with `answer_silence_seconds` above 0 (at 0 gathered text is submitted as it arrives, so
+        # this never applies): speech that stopped with text gathered and no hold running waits LiveKit's longest
+        # end-of-turn wait instead of the silence, so a continuation whose transcript LiveKit has not delivered yet is
+        # not cut off. The cost: a cough with no transcript also waits that long.
+        self._longest_wait = longest_wait_seconds
+        self._holding = False
+        # The current question line (the question, a repeat's lead-in) was cut short: a repeat request said over it
+        # restarts it even when LiveKit's barge-in, not `stop()`, ended it.
+        self._line_cut_short = False
         self._sleep = sleep
         self._clock = clock
         # Wall clock, for the timing record only: LiveKit stamps its speech times with `time.time`, so the record can't
@@ -116,6 +135,10 @@ class InterviewCall:
         self._turn: asyncio.Task[None] | None = None
         self._leaving: asyncio.Task[None] | None = None
         self._discarded = 0
+        # Over the whole call, for the usage line: counts only.
+        self._discarded_total = 0
+        self._wait_phrases = 0
+        self._repeat_restarts = 0
         self._failed = False
         self._left = False
         # Counts the question lines started. Speech remembers the count it began in: a transcript from an earlier one
@@ -155,15 +178,30 @@ class InterviewCall:
         )
         if self._state != _State.listening or too_early:
             self._discarded += 1
+            self._discarded_total += 1
             return
         text = text.strip()
-        if text:
-            self._buffer.append(text)
+        if not text:
+            return
+        kept, waits = split_wait_phrase(text)
+        kept = kept.strip()
+        if waits:
+            self._wait_phrases += 1
+        if kept:
+            self._buffer.append(kept)
             self._speech_ended_at, self._transcript_at = speech_ended_at, self._wall()
-            self._restart_timer()
+        if not waits:
+            self._holding = False
+            self._restart_timer(self._silence)
+        elif self._buffer:
+            self._holding = True
+            self._restart_timer(self._hold)
+        # A phrase with nothing gathered (said first, or over the question) submits nothing and holds nothing.
 
     def on_user_speaking(self, speaking: bool) -> None:
-        """While the candidate is speaking the silence timer waits, so a long answer is never cut mid-sentence."""
+        """While the candidate is speaking the timer waits, so a long answer is never cut mid-sentence. When speech stops
+        with text gathered, the hold starts again, or without a hold the longest end-of-turn wait applies: its
+        transcript may still be on its way."""
         if speaking:
             self._utterance_epoch = self._question_epoch
             self._utterance_at = self._clock()
@@ -172,7 +210,17 @@ class InterviewCall:
         if speaking:
             self._cancel_timer()
         elif self._buffer:
-            self._restart_timer()
+            self._restart_timer(self._hold if self._holding else self._longest_wait)
+
+    def counts(self) -> dict[str, int]:
+        """Numbers for the call's usage line, never what was said: wait phrases heard, question lines a repeat request
+        restarted (stopped by it, or cut short by the request itself), and speech discarded (over the question's first
+        moments, or while a turn ran)."""
+        return {
+            "wait_phrases": self._wait_phrases,
+            "repeat_restarts": self._repeat_restarts,
+            "discarded_speech": self._discarded_total,
+        }
 
     async def on_disconnect(self) -> None:
         """The candidate left: gathered speech is dropped; a turn already submitted is given `turn_drain_seconds`."""
@@ -201,21 +249,24 @@ class InterviewCall:
     def _question_started(self) -> None:
         self._question_epoch += 1
         self._question_started_at = self._clock()
+        self._line_cut_short = False
 
-    def _restart_timer(self) -> None:
+    def _restart_timer(self, seconds: float) -> None:
         self._cancel_timer()
-        self._timer = asyncio.create_task(self._after_silence())
+        self._timer = asyncio.create_task(self._submit_after(seconds))
 
     def _cancel_timer(self) -> None:
         if self._timer is not None and self._timer is not asyncio.current_task():
             self._timer.cancel()
         self._timer = None
 
-    async def _after_silence(self) -> None:
-        await self._sleep(self._silence)
+    async def _submit_after(self, seconds: float) -> None:
+        if seconds > 0:
+            await self._sleep(seconds)
         self._timer = None
         if self._state != _State.listening or not self._buffer:
             return
+        self._holding = False
         text, self._buffer = " ".join(self._buffer), []
         self._state = _State.turn_running
         logger.info("live_turn_submitted", chars=len(text))
@@ -301,10 +352,19 @@ class InterviewCall:
                     await self._leave()
             case RepeatRequested(question_text=question_text):
                 # A new question line for the rules: the early-speech window and answer gathering start again from it.
+                # The line this repeat replaces counts as restarted when it is stopped here or was already cut short
+                # (the request itself barges in, so LiveKit has usually stopped it before this runs).
+                cut_short = self._line_cut_short
                 self._state = _State.listening
                 self._question_started()
+                line = self._question_epoch
+                # A repeat never queues behind a copy of the question that is still playing: stop it, then speak once.
+                if await self._stop_line() or cut_short:
+                    self._repeat_restarts += 1
                 played = await self._speak(LIVE_REPEAT_LEAD_IN, interruptible=True)
-                if played is not None:
+                # A newer question line (a second repeat said over "Sure.") speaks the question itself; this one must
+                # not add a second copy. A lead-in the candidate cut short still gets its question.
+                if played is not None and line == self._question_epoch:
                     await self._speak(question_text, interruptible=True)
             case Outage(code=code):
                 logger.error("live_turn_outage", code=code)
@@ -317,12 +377,24 @@ class InterviewCall:
         """None when the call is over or the line could not be spoken (that is the outage path)."""
         if self._state == _State.closed:
             return None
+        line = self._question_epoch
         try:
-            return await self._speaker.say(text, interruptible=interruptible)
+            played = await self._speaker.say(text, interruptible=interruptible)
         except Exception:
             logger.exception("live_speech_failed")
             await self._outage()
             return None
+        if played.interrupted and line == self._question_epoch:
+            self._line_cut_short = True
+        return played
+
+    async def _stop_line(self) -> bool:
+        """Best effort: a line that can't be stopped is not a reason to end the call; the repeat is spoken anyway."""
+        try:
+            return await self._speaker.stop()
+        except Exception:
+            logger.warning("live_stop_failed", exc_info=True)
+            return False
 
     async def _outage(self) -> None:
         """Say the fixed line if speech still works, then leave. Once only; the interview stays on its question."""

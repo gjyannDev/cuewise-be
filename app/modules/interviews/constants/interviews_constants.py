@@ -585,6 +585,26 @@ LIVE_REPEAT_PHRASES: tuple[str, ...] = (
 )
 LIVE_REPEAT_MAX_WORDS = 8
 LIVE_REPEAT_LEAD_IN = "Sure."
+# U8c1: a transcript that ends with one of these asks the agent to keep listening (up to LIVE_AGENT_WAIT_HOLD_SECONDS of
+# silence) instead of ending the answer. A false hold costs time (up to that wait), never words: what was said is still
+# the answer. One-word phrases only count as the whole transcript, so "then I would wait" stays an answer.
+LIVE_WAIT_PHRASES: tuple[str, ...] = (
+    "let me think",
+    "let me think about that",
+    "give me a moment",
+    "give me a second",
+    "one moment",
+    "hold on",
+    "hang on",
+    "just a moment",
+    "just a second",
+    "wait",
+)
+# Words that carry no answer when they are all that comes before a wait phrase ("Hmm, give me a second", "Oh wait"): the
+# phrase then stands alone, so nothing is gathered and a one-word phrase still counts. Lowercase, without punctuation.
+LIVE_FILLER_WORDS: frozenset[str] = frozenset(
+    {"um", "uh", "er", "ah", "oh", "hmm", "hm", "mm", "okay", "ok", "so", "well", "right", "alright"}
+)
 
 # --- End-of-interview feedback: a score call (closed JSON), then a write call (plain text) ---
 CATEGORY_CRITERIA: dict[QuestionCategory, tuple[Criterion, ...]] = {

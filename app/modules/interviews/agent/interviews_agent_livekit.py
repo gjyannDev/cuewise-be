@@ -7,6 +7,8 @@ interruption settings and a turn we own outlives an interruption or a disconnect
 """
 
 import asyncio
+import logging
+import threading
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from typing import Any
@@ -36,12 +38,19 @@ logger = get_logger("app.live_agent")
 
 
 def turn_handling_for(agent_settings: LiveAgentSettings) -> TurnHandlingOptions:
-    """How the session handles turns. Interruption needs `interruption_min_words` words from STT, so noise and echo
+    """How the session handles turns. LiveKit's end-of-turn model decides when an answer ends: it waits the longest
+    delay when the sentence sounds unfinished and the shortest when it sounds finished (fixed mode, so a test and a
+    live run measure the same waits). Interruption needs `interruption_min_words` words from STT, so noise and echo
     can't pause the interviewer. A speculative reply stays off: it would run a turn from an unfinished transcript, and
     we never ask LiveKit for a reply anyway."""
     return {
         "preemptive_generation": {"enabled": False},
         "interruption": {"min_words": agent_settings.interruption_min_words},
+        "endpointing": {
+            "mode": "fixed",
+            "min_delay": agent_settings.end_of_turn_min_delay_seconds,
+            "max_delay": agent_settings.end_of_turn_max_delay_seconds,
+        },
     }
 
 
@@ -135,6 +144,54 @@ class SessionSpeaker:
         metrics = message.metrics if message else {}
         return Played(metrics.get("started_speaking_at"), metrics.get("tts_node_ttfb"), handle.interrupted)
 
+    async def stop(self) -> bool:
+        """Interrupt what is playing now and anything queued behind it (LiveKit's `interrupt`, awaited until the chat
+        context is updated). False when nothing plays, or the line allows no interruption (`RuntimeError`)."""
+        speech = self._session.current_speech
+        if speech is None or speech.done():
+            return False
+        try:
+            await self._session.interrupt()
+        except RuntimeError:
+            return False
+        return True
+
+
+class TurnDetectorFailures(logging.Handler):
+    """Counts LiveKit's end-of-turn model failures for one call. LiveKit exposes them only as warnings on its
+    `livekit.agents` logger, so this handler counts those records, apart: a prediction that timed out (the turn
+    commits without one) and the cloud detector failing (logged once per stream, falling back to a local model or
+    turning detection off). A first timeout logs both, so one count would show it twice. The logger is shared by every
+    call in the worker process and jobs run as threads, so only records from the thread that made the handler count.
+    It reads the fixed message text, never the arguments, and keeps the counts alone."""
+
+    _TIMEOUT = "eot prediction timed out"
+    _FALLBACK = "cloud turn detector failed"
+
+    def __init__(self) -> None:
+        super().__init__(level=logging.WARNING)
+        self._thread = threading.get_ident()
+        self.timeouts = 0
+        self.fallbacks = 0
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if record.thread != self._thread or not isinstance(record.msg, str):
+            return
+        if record.msg.startswith(self._TIMEOUT):
+            self.timeouts += 1
+        elif record.msg.startswith(self._FALLBACK):
+            self.fallbacks += 1
+
+    def detach(self) -> None:
+        logging.getLogger("livekit.agents").removeHandler(self)
+
+
+def count_turn_detector_failures() -> TurnDetectorFailures:
+    """Start counting for one call, from the call's own thread; call `detach()` on the result when the call ends."""
+    counter = TurnDetectorFailures()
+    logging.getLogger("livekit.agents").addHandler(counter)
+    return counter
+
 
 def call_usage_fields(usage: AgentSessionUsage, call_seconds: float) -> dict[str, Any]:
     """What the call used, for the cost per minute: counts and vendor/model names, no text. Read after the session
@@ -174,7 +231,10 @@ def attach_events(
         task.add_done_callback(tasks.discard)
 
     def on_user_state(ev: UserStateChangedEvent) -> None:
-        call.on_user_speaking(ev.new_state == "speaking")
+        # Only the start and end of speech: "away" (LiveKit's `user_away_timeout`, 15 s of silence on both sides) and
+        # its return to "listening" are not speech ending, and would restart a running hold.
+        if "speaking" in (ev.old_state, ev.new_state):
+            call.on_user_speaking(ev.new_state == "speaking")
 
     def on_error(ev: ErrorEvent) -> None:
         # LiveKit retries a failing STT or TTS itself and reports those as recoverable: only the final failure counts.

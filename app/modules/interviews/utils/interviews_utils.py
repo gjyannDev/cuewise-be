@@ -23,8 +23,10 @@ from ..constants.interviews_constants import (
     IMPROVEMENTS_COUNT,
     LEVEL_GROUPS,
     LEVEL_GUIDANCE,
+    LIVE_FILLER_WORDS,
     LIVE_REPEAT_MAX_WORDS,
     LIVE_REPEAT_PHRASES,
+    LIVE_WAIT_PHRASES,
     MAX_FOLLOW_UPS,
     NEXT_STEPS_COUNT,
     QUOTE_MAX_LENGTH,
@@ -420,3 +422,25 @@ def is_repeat_request(text: str) -> bool:
     """A short text holding a listed repeat phrase as whole words asks to hear the question again, not to answer."""
     words = _plain_words(text)
     return len(words.split()) <= LIVE_REPEAT_MAX_WORDS and any(phrase in f" {words} " for phrase in _REPEAT_PHRASES)
+
+
+_WAIT_PHRASES = tuple(tuple(_plain_words(phrase).split()) for phrase in LIVE_WAIT_PHRASES)
+
+
+def split_wait_phrase(text: str) -> tuple[str, bool]:
+    """A transcript that ends with a wait phrase ("let me think") gives the words before it, in their own wording, and
+    True; any other text comes back unchanged with False. Words before the phrase that are only filler ("Hmm, give me a
+    second") or the phrase again ("wait, wait") give "" (nothing to gather). A one-word phrase counts only then, so
+    "then I would wait" stays an answer."""
+    words = [(m.start(), _plain_words(m.group())) for m in re.finditer(r"\S+", text)]
+    words = [(start, word) for start, word in words if word]
+    plain = tuple(word for _, word in words)
+    for phrase in _WAIT_PHRASES:
+        size = len(phrase)
+        if plain[-size:] != phrase:
+            continue
+        if all(word in LIVE_FILLER_WORDS or (word,) == phrase for word in plain[:-size]):
+            return "", True
+        if size > 1:
+            return text[: words[-size][0]].rstrip(" ,;:-–—"), True
+    return text, False

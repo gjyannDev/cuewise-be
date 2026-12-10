@@ -7,6 +7,7 @@ from app.modules.interviews.tooling.reports.interviews_live_summary import (
     MIN_MEASURED_TURNS,
     STAGES,
     Stat,
+    TurnTakingCounts,
     lines_since,
     main,
     render,
@@ -113,6 +114,44 @@ def test_usage_per_minute_counts_the_calls_own_llm_lines_and_nothing_else():  # 
     assert usage.llm_prompt_tokens_per_minute == 500.0 and usage.llm_completion_tokens_per_minute == 30.0
     assert usage.stt_models == ("deepgram/nova-3",) and usage.tts_models == ("deepgram/aura-2",)
     assert usage.llm_models == ("gemini-x",)
+
+
+def test_the_turn_taking_counts_are_summed_over_the_calls_in_range():  # AC10
+    result = summary(
+        log_line("live_call_usage", session=S1, call_seconds=60.0, wait_phrases=2, repeat_restarts=1, turn_detector_timeouts=0),
+        log_line("live_call_usage", session=S2, call_seconds=60.0, wait_phrases=1, repeat_restarts=0, turn_detector_timeouts=2),
+    )  # fmt: skip
+
+    assert result.counts == TurnTakingCounts(calls=2, wait_phrases=3, repeat_restarts=1, turn_detector_timeouts=2)
+
+
+def test_a_call_logged_before_the_counts_existed_adds_zeros():  # AC10
+    result = summary(log_line("live_call_usage", session=S1, call_seconds=60.0, stt_audio_seconds=50.0))
+
+    assert result.counts == TurnTakingCounts(calls=1, wait_phrases=0, repeat_restarts=0, turn_detector_timeouts=0)
+
+
+def test_a_log_with_no_calls_has_no_counts_and_the_table_leaves_them_out():  # AC10
+    result = summary(turn())
+
+    assert result.counts is None
+    assert "wait phrases" not in render(result)
+
+
+def test_the_rendered_counts_name_the_numbers_and_hold_no_text():  # AC10, review R2, R9
+    result = summary(
+        log_line(
+            "live_call_usage", session=S1, call_seconds=60.0, wait_phrases=3, repeat_restarts=1,
+            turn_detector_timeouts=2, turn_detector_fallbacks=1, discarded_speech=4,
+        )
+    )  # fmt: skip
+
+    text = render(result)
+
+    assert result.counts == TurnTakingCounts(1, 3, 1, 2, turn_detector_fallbacks=1, discarded_speech=4)
+    assert "1 call(s)" in text
+    assert "wait phrases 3" in text and "repeat restarts 1" in text and "end-of-turn model timeouts 2" in text
+    assert "cloud detector fallbacks 1" in text and "discarded speech 4" in text
 
 
 def test_the_rendered_table_has_a_p50_p90_row_per_stage_and_no_text():  # AC12
