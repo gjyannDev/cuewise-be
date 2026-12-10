@@ -37,7 +37,7 @@ The first path (`docs/ai-engineering-learning-path.md`) built the fundamentals b
 | U8f | ↳ Live call screen | The Next.js screen where the candidate joins the call (code in `cuewise-fe`); built after U8b1 and before U8b2, which can't run live without it |
 | U8c | ↳ Real-time behaviour | Split on 2026-12-09 into three parts: |
 | U8c1 | ↳↳ Turn-taking and timing | No cut-off thinking pauses, "wait" phrases, the repeat path (R3), acknowledgement latency measured again |
-| U8c2 | ↳↳ Barge-in | Interrupted questions counted, headphones required, the headphones check |
+| U8c2 | ↳↳ Barge-in | Interrupted questions counted, headphones required; the headphones check deferred (2026-12-10) |
 | U8c3 | ↳↳ Fallback | The call screen offers the old voice flow when the live call can't start or ends on an outage |
 
 **What depends on what:**
@@ -550,12 +550,23 @@ Done when (U8c1):
 **U8c2: Barge-in** (needs U8c1)
 - **Interrupted questions counted**: the worker logs, per call, how many questions the candidate cut short; the live summary shows the interrupted share. Numbers only.
 - **Headphones**: the call screen in `cuewise-fe` says headphones are required before joining.
-- **The headphones check** carried from U8f: 10 turns with a headset in a quiet room, the interrupted share written next to U8a's 60 to 67%.
+- **The headphones check** carried from U8f: deferred (see Changed below).
+
+Decided for U8c2 (2026-12-10; defaults from `/slice U8c2`, open to change at spec review):
+- **What counts.** A question line is what the agent speaks after a turn (the reaction plus the question) and the question a repeat speaks again. A line counts as interrupted once, when LiveKit reports it interrupted (`Played.interrupted`, the line `_line_cut_short` already tracks). The acknowledgement, the repeat lead-in ("Sure.") and the closing line don't count. A line LiveKit resumed after a false interruption is not interrupted.
+- **The share** = interrupted question lines / question lines spoken, both new per-call counts in `live_call_usage` (`questions_spoken`, `questions_interrupted`), summed in the live summary next to U8c1's counts. Reuse `InterviewCall.counts()` and `TurnTakingCounts`; no new log line.
+- **No double count with `repeat_restarts`** (U8c1 review R5): `questions_interrupted` counts a cut-short line once, whether or not a repeat follows. `repeat_restarts` stays its own count, and the two overlap on purpose. The summary says so.
+- **Not U8a's measure.** U8a's 60 to 67% is the spike recorder's per-turn flag (any agent line talked over, including echo and split answers). The closest number today is the live summary's per-turn `interrupted` left-out count. The question share is a new measure and is never written as "better or worse than U8a".
+- **Speaking over the question stops it** is LiveKit's job (`LIVE_AGENT_INTERRUPTION_MIN_WORDS=1`, U8b2b). The unit test shows that an interrupted line raises the count, with a fake speaker. No LiveKit interruption option is tuned.
+- **The headphones line** is one line of copy on the live call entry (the lobby's "Join live"), built in `cuewise-fe` with its docs here, like U8f. It is not split into its own slice.
 
 Done when (U8c2):
-- a test shows speaking over the question stops it and the call's interrupted count goes up; the live summary prints the interrupted share
+- tests show a question line reported interrupted raises `questions_interrupted` once (also when a repeat follows), that the acknowledgement and the lead-in don't count, and that every question line spoken raises `questions_spoken`; the live summary prints the interrupted share, and an old log without the fields adds 0
 - a client test shows the headphones line on the live call entry
-- the headphones check (10 turns, quiet room, noise-cancelling headset) is written in the learnings with the interrupted share next to U8a's 60 to 67%
+
+Not included (U8c2): the headphones check and any live run (deferred; see Changed below), U8c1's AC8 with a real voice (left open in U8c1), echo handling or speaker support, tuning LiveKit's interruption options (min words, false-interruption resume), saving interrupted text or any database change, a barge-in indicator in the call screen, the fallback to the old voice flow (U8c3).
+
+**Changed 2026-12-10 (`/slice U8c2`, with the maintainer):** the headphones check moved out of U8c2's Done when. No noise-cancelling headset or quiet room is available, and U8f's check without them came out inconclusive. It stays open as a carry-over for a later live run: 10 natural turns with a noise-cancelling headset in a quiet room, the question share and the per-turn interrupted share written in the learnings, U8a's 60 to 67% named as a different measure. U8c1's AC8 is not folded into it. "A test shows speaking over the question stops it" became a count test: the stopping is LiveKit's.
 
 **U8c3: Fallback** (needs U8c2)
 - **The old voice flow as the fallback**: when the live call can't start or ends on an outage (the triggers above), the call screen offers to continue the same interview in the existing record-and-send voice flow, which stays untouched.
@@ -696,7 +707,7 @@ Same habit as the first path: each slice gets `docs/features/<slice>/` with `spe
   - [x] U8f: Live call screen (the Next.js call screen in `cuewise-fe`; added 2026-12-07; needs U8b1, and U8b2 needs it) - done 2026-12-07: "Join live" in the lobby opens a lazy-loaded call (mic check, a new token per join, 15 s agent timer, visualizer, captions, Leave, other-tab and reconnect messages); 53 test files / 941 tests, lint, `tsc` and build pass; reviewed (low), R2 (whole-file reflow to 80 columns) and R3 left with the maintainer; live run on LiveKit Cloud with the spike agent: AC11, AC12 (a 5-8 minute call, 36 minutes connected), EC9, EC12, EC13 a and b pass. **For U8b2:** a quick rejoin into a room that is still open gets no agent (the token's dispatch only applies when the room is created), so U8b2 must dispatch the agent explicitly. **Still open:** a real mic unplug (EC16; a mic cut off at the system level is not noticed by the screen), the headphones check (AC14, inconclusive in a noisy room, move to U8c in a quiet room with a noise-cancelling headset), AC10 `sessionStorage` (unread), and the Next.js security upgrade; `docs/features/u8f-live-call-screen/learnings.md`. **Next: U8b2a**
   - [ ] U8c: Real-time behaviour (split on 2026-12-09 into U8c1, U8c2 and U8c3)
     - [x] U8c1: Turn-taking and timing (no cut-off thinking pauses, "wait" phrases, the repeat path R3, acknowledgement latency measured again) - done 2026-12-09: LiveKit's end-of-turn model decides (0.3 s minimum, 6.0 s maximum), wait phrases hold up to 15 s, a repeat restarts the question, per-call counts in `live_call_usage`; live run by voice: 0 of 10 answers cut early, EC1 and EC2 as expected, R3's 11 s delay did not reproduce; speech end to acknowledgement audio p50 692 ms / p90 797 ms in a scripted best case (U8b2b 2727 ms), but 10 normal answers by voice are not measured, and 3 short ones took 6207, 1140 and 2888 ms (a short first answer held for the full 6 s); `docs/features/u8c1-turn-taking-timing/learnings.md`
-    - [ ] U8c2: Barge-in (interrupted questions counted, headphones required, the headphones check)
+    - [ ] U8c2: Barge-in (interrupted questions counted, headphones required; the headphones check deferred on 2026-12-10)
     - [ ] U8c3: Fallback (the call screen offers the old voice flow when the live call can't start or ends on an outage)
 - After the MVP:
   - [ ] PM1: Notes judge the answers (one note per main question for the follow-up decision and feedback; moved out of U5d on 2026-12-06), with its follow-ups (vector-mode tuning, new notes, sharper per-level criteria)
