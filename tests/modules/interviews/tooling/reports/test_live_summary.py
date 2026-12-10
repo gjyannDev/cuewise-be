@@ -154,6 +154,43 @@ def test_the_rendered_counts_name_the_numbers_and_hold_no_text():  # AC10, revie
     assert "cloud detector fallbacks 1" in text and "discarded speech 4" in text
 
 
+def test_the_question_counts_are_summed_over_the_calls():  # U8c2 AC5
+    result = summary(
+        log_line("live_call_usage", session=S1, call_seconds=60.0, questions_spoken=6, questions_interrupted=2),
+        log_line("live_call_usage", session=S2, call_seconds=60.0, questions_spoken=4, questions_interrupted=1),
+    )
+
+    assert (result.counts.questions_spoken, result.counts.questions_interrupted) == (10, 3)
+
+
+def test_the_rendered_counts_show_the_interrupted_share_of_questions_spoken():  # AC5
+    text = render(
+        summary(log_line("live_call_usage", session=S1, call_seconds=60.0, questions_spoken=10, questions_interrupted=3))
+    )
+
+    assert "interrupted questions 3 of 10 (30%)" in text
+    assert "also in repeat restarts" in text
+
+
+def test_calls_logged_before_the_question_counts_add_zero_and_the_share_is_not_available():  # AC5, EC10
+    result = summary(log_line("live_call_usage", session=S1, call_seconds=60.0, wait_phrases=1))
+
+    assert (result.counts.questions_spoken, result.counts.questions_interrupted) == (0, 0)
+    assert "interrupted questions n/a" in render(result)
+
+
+def test_the_share_rounds_a_half_up_and_says_it_covers_only_the_calls_that_logged_the_counts():  # review R5, R6
+    text = render(
+        summary(
+            log_line("live_call_usage", session=S1, call_seconds=60.0, questions_spoken=8, questions_interrupted=1),
+            log_line("live_call_usage", session=S2, call_seconds=60.0, wait_phrases=1),  # from before U8c2
+        )
+    )
+
+    assert "interrupted questions 1 of 8 (13%)" in text
+    assert "over the calls that logged it" in text
+
+
 def test_the_rendered_table_has_a_p50_p90_row_per_stage_and_no_text():  # AC12
     text = render(summary(*(turn() for _ in range(3))))
 

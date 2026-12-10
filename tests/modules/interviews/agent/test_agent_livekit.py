@@ -27,7 +27,10 @@ from app.modules.interviews.agent.interviews_agent_livekit import (
     wait_until_no_other_interviewer,
     warm_up_resamplers,
 )
-from app.modules.interviews.agent.interviews_agent_main import missing_settings
+from app.modules.interviews.agent.interviews_agent_main import (
+    call_usage_log_fields,
+    missing_settings,
+)
 from app.modules.interviews.constants.interviews_config import LiveAgentSettings
 
 pytestmark = pytest.mark.anyio
@@ -360,3 +363,18 @@ def test_resampler_warm_up_runs_the_native_conversions_and_never_raises(monkeypa
 
     monkeypatch.setattr(rtc, "AudioResampler", broken)
     warm_up_resamplers()  # an unavailable library is logged, not raised
+
+
+def test_the_call_usage_line_carries_the_calls_counts_and_the_turn_detector_failures():  # U8c2 AC4, review R4
+    call = SimpleNamespace(counts=lambda: {"questions_spoken": 7, "questions_interrupted": 2})
+    timeouts = SimpleNamespace(timeouts=3, fallbacks=1)
+
+    fields = call_usage_log_fields({"call_seconds": 60.0}, call, timeouts)  # type: ignore[arg-type]
+
+    assert fields == {
+        "call_seconds": 60.0,
+        "questions_spoken": 7,
+        "questions_interrupted": 2,
+        "turn_detector_timeouts": 3,
+        "turn_detector_fallbacks": 1,
+    }

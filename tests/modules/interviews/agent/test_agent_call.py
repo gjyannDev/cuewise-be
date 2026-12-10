@@ -204,13 +204,25 @@ async def test_the_call_counts_wait_phrases_repeat_restarts_and_discarded_speech
     rig.speaker.hold(CALL.question_text)
     starting = asyncio.create_task(rig.call.start(CALL))
     await settle()
-    assert rig.call.counts() == {"wait_phrases": 0, "repeat_restarts": 0, "discarded_speech": 0}
+    assert rig.call.counts() == {
+        "wait_phrases": 0,
+        "repeat_restarts": 0,
+        "discarded_speech": 0,
+        "questions_spoken": 0,
+        "questions_interrupted": 0,
+    }
 
     await rig.say("Repeat that?")  # over the playing question: it is stopped, one restart
     await rig.say("Yeah.", after=0.3)  # a reaction to "Sure.": discarded
     await rig.say("Let me think.")  # a wait phrase
 
-    assert rig.call.counts() == {"wait_phrases": 1, "repeat_restarts": 1, "discarded_speech": 1}
+    assert rig.call.counts() == {
+        "wait_phrases": 1,
+        "repeat_restarts": 1,
+        "discarded_speech": 1,
+        "questions_spoken": 1,  # the question the repeat stopped; the repeated one is still playing
+        "questions_interrupted": 1,
+    }
     rig.speaker.release(CALL.question_text)
     await starting
 
@@ -248,6 +260,136 @@ async def test_a_line_that_cannot_be_stopped_still_gets_the_repeat_spoken():  # 
     assert rig.speaker.texts()[-2:] == [LIVE_REPEAT_LEAD_IN, CALL.question_text]
     assert rig.room.left == 0
     assert rig.call.counts()["repeat_restarts"] == 0
+
+
+async def test_a_question_played_to_the_end_is_spoken_and_not_interrupted():  # U8c2 AC1
+    rig = await Rig(REPEAT, ack=False, answer_silence=0).joined()
+
+    counts = rig.call.counts()
+
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (1, 0)
+    assert all(type(value) is int for value in counts.values())  # AC4: numbers only
+
+
+async def test_a_question_the_candidate_cut_short_is_one_interrupted_question_and_speech_is_still_discarded():  # AC1, EC1, EC2
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.interrupted = {CALL.question_text}  # LiveKit's barge-in
+    rig.speaker.hold(CALL.question_text)
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+
+    await rig.say("Hi", after=0.3)  # over the question's first moments: discarded as before
+    rig.speaker.release(CALL.question_text)
+    await starting
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"], counts["discarded_speech"]) == (1, 1, 1)
+
+
+async def test_a_repeat_over_a_playing_question_counts_that_line_interrupted_once_and_the_repeat_adds_a_spoken_one():  # AC2, EC3
+    rig = Rig(REPEAT, ack=False, answer_silence=0)
+    rig.speaker.hold(CALL.question_text)
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+
+    await rig.say("Repeat that please")  # the agent stops the line
+    rig.speaker.release(CALL.question_text)  # the repeated question plays to the end
+    await starting
+    await settle()
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"], counts["repeat_restarts"]) == (2, 1, 1)
+
+
+async def test_a_repeat_over_a_question_livekit_already_stopped_counts_that_line_once():  # AC2, EC3
+    rig = Rig(REPEAT, ack=False, answer_silence=0)
+    rig.speaker.interrupted = {CALL.question_text}
+    await rig.call.start(CALL)
+    rig.speaker.interrupted.clear()  # the fake keys it by text, and the repeat speaks the same text
+
+    await rig.say("Repeat that?")
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"], counts["repeat_restarts"]) == (2, 1, 1)
+
+
+async def test_a_second_repeat_over_the_lead_in_counts_the_lead_in_nowhere_and_the_newer_question_once():  # AC2, EC4
+    rig = await Rig(REPEAT, ack=False).joined()
+    rig.speaker.hold(LIVE_REPEAT_LEAD_IN)
+
+    await rig.say("Repeat that?")
+    await rig.silence()
+    await rig.say("Repeat that?")  # over "Sure.", which is stopped
+    await rig.silence()
+    rig.speaker.release(LIVE_REPEAT_LEAD_IN)
+    await settle()
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (2, 0)  # the first question, the newer one
+
+
+async def test_a_reaction_and_question_line_cut_short_is_one_interrupted_question():  # EC5
+    rig = Rig(SAVED)
+    rig.speaker.interrupted = {NEXT}
+    await rig.call.start(CALL)
+
+    await rig.say("My answer.")
+    await rig.silence()
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (2, 1)
+
+
+async def test_the_opening_acknowledgement_and_closing_lines_are_never_questions_even_when_cut_short():  # AC3, EC8
+    rig = Rig(SpeakAfterSave(CLOSING, completed=True))
+    rig.speaker.interrupted = {LIVE_OPENING_LINE, ACK.text, CLOSING}
+    await rig.call.start(CALL)
+
+    await rig.say("My answer.")
+    await rig.silence()
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (1, 0)  # only the first question
+    assert rig.room.left == 1
+
+
+async def test_a_repeats_lead_in_cut_short_is_not_a_question():  # AC3
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.interrupted = {LIVE_REPEAT_LEAD_IN}
+    await rig.call.start(CALL)
+
+    await rig.say("Repeat that?")
+    await rig.silence()
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (2, 0)
+
+
+async def test_a_question_that_ends_because_the_candidate_left_is_spoken_not_interrupted():  # AC3, EC6 (ordered case)
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.hold(CALL.question_text)
+    rig.speaker.interrupted = {CALL.question_text}  # the session closing interrupts the playing line
+    starting = asyncio.create_task(rig.call.start(CALL))
+    await settle()
+
+    await rig.call.on_disconnect()
+    rig.speaker.release(CALL.question_text)
+    await starting
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (1, 0)
+
+
+async def test_a_question_that_cannot_be_spoken_counts_nothing_and_the_outage_runs():  # AC3, EC7
+    rig = Rig(REPEAT, ack=False)
+    rig.speaker.fail_on = {CALL.question_text}
+
+    await rig.call.start(CALL)
+
+    counts = rig.call.counts()
+    assert (counts["questions_spoken"], counts["questions_interrupted"]) == (0, 0)
+    assert rig.speaker.texts()[-1] == LIVE_OUTAGE_LINE
+    assert rig.room.left == 1
 
 
 async def test_every_repeat_in_a_row_is_spoken_and_none_is_acknowledged():  # EC7

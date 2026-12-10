@@ -139,6 +139,8 @@ class InterviewCall:
         self._discarded_total = 0
         self._wait_phrases = 0
         self._repeat_restarts = 0
+        self._questions_spoken = 0
+        self._questions_interrupted = 0
         self._failed = False
         self._left = False
         # Counts the question lines started. Speech remembers the count it began in: a transcript from an earlier one
@@ -163,7 +165,7 @@ class InterviewCall:
         if self._state == _State.opening:
             self._state = _State.listening
         self._question_started()
-        await self._speak(call.question_text, interruptible=True)
+        await self._speak(call.question_text, interruptible=True, question=True)
 
     def on_user_text(self, text: str, speech_ended_at: float | None = None) -> None:
         """A final transcript of the candidate's speech (`speech_ended_at`: when it ended, wall clock, when LiveKit says).
@@ -215,11 +217,14 @@ class InterviewCall:
     def counts(self) -> dict[str, int]:
         """Numbers for the call's usage line, never what was said: wait phrases heard, question lines a repeat request
         restarted (stopped by it, or cut short by the request itself), and speech discarded (over the question's first
-        moments, or while a turn ran)."""
+        moments, or while a turn ran), question lines spoken, and the ones the candidate cut short (a line a repeat
+        restarted is in both this and `repeat_restarts`)."""
         return {
             "wait_phrases": self._wait_phrases,
             "repeat_restarts": self._repeat_restarts,
             "discarded_speech": self._discarded_total,
+            "questions_spoken": self._questions_spoken,
+            "questions_interrupted": self._questions_interrupted,
         }
 
     async def on_disconnect(self) -> None:
@@ -345,7 +350,7 @@ class InterviewCall:
                 self._state = _State.completed if completed else _State.listening
                 self._question_started()
                 if text:
-                    played = await self._speak(text, interruptible=True)
+                    played = await self._speak(text, interruptible=True, question=not completed)
                 if completed:
                     # Played to the end, or cut short by the candidate: the interview is over either way. The client
                     # sees the agent leave and opens the feedback page.
@@ -365,7 +370,7 @@ class InterviewCall:
                 # A newer question line (a second repeat said over "Sure.") speaks the question itself; this one must
                 # not add a second copy. A lead-in the candidate cut short still gets its question.
                 if played is not None and line == self._question_epoch:
-                    await self._speak(question_text, interruptible=True)
+                    await self._speak(question_text, interruptible=True, question=True)
             case Outage(code=code):
                 logger.error("live_turn_outage", code=code)
                 await self._outage()
@@ -373,8 +378,10 @@ class InterviewCall:
                 await self._outage()
         return played
 
-    async def _speak(self, text: str, *, interruptible: bool) -> Played | None:
-        """None when the call is over or the line could not be spoken (that is the outage path)."""
+    async def _speak(self, text: str, *, interruptible: bool, question: bool = False) -> Played | None:
+        """None when the call is over or the line could not be spoken (that is the outage path). A `question` line is
+        counted once, after it returns: as interrupted when the candidate cut it short, unless the call ended (LiveKit
+        also interrupts the speech it is closing, and that is a leave, not a barge-in)."""
         if self._state == _State.closed:
             return None
         line = self._question_epoch
@@ -384,6 +391,9 @@ class InterviewCall:
             logger.exception("live_speech_failed")
             await self._outage()
             return None
+        if question:
+            self._questions_spoken += 1
+            self._questions_interrupted += played.interrupted and self._state != _State.closed
         if played.interrupted and line == self._question_epoch:
             self._line_cut_short = True
         return played

@@ -2,7 +2,7 @@
 
 Reads the numbers-only lines the worker writes to `logs/app.log`: one `live_turn_timing` per turn and one
 `live_call_usage` per call (which also holds U8c1's counts: `wait_phrases`, `repeat_restarts`, `turn_detector_timeouts`,
-`turn_detector_fallbacks`, `discarded_speech`),
+`turn_detector_fallbacks`, `discarded_speech`, and U8c2's `questions_spoken`, `questions_interrupted`),
 plus the `llm_call` lines the worker's turns wrote (no request id: they ran in the worker,
 not in an API request). Nothing read here holds what anyone said.
 
@@ -51,7 +51,10 @@ class TurnTakingCounts(NamedTuple):
     """Summed over the calls that logged `live_call_usage` (U8c1): wait phrases heard, question lines a repeat request
     restarted, times LiveKit's end-of-turn model timed out, times its cloud detector failed (and fell back), and speech
     discarded (over a question's first moments, or while a turn ran: an answer cut off by an early end of turn shows
-    here). A call logged before a field existed adds 0."""
+    here). A call logged before a field existed adds 0.
+
+    U8c2: `questions_spoken` is the question lines the agent spoke and `questions_interrupted` the ones the candidate cut
+    short; a line cut short and then repeated is also in `repeat_restarts`."""
 
     calls: int
     wait_phrases: int
@@ -59,6 +62,8 @@ class TurnTakingCounts(NamedTuple):
     turn_detector_timeouts: int
     turn_detector_fallbacks: int = 0
     discarded_speech: int = 0
+    questions_spoken: int = 0
+    questions_interrupted: int = 0
 
 
 @dataclass(frozen=True)
@@ -136,6 +141,8 @@ def _counts(events: list[LogEvent]) -> TurnTakingCounts | None:
         total("turn_detector_timeouts"),
         total("turn_detector_fallbacks"),
         total("discarded_speech"),
+        total("questions_spoken"),
+        total("questions_interrupted"),
     )
 
 
@@ -223,6 +230,12 @@ def render(summary: LiveSummary) -> str:
             ),
         ]
     if counts := summary.counts:
+        share = (
+            f"interrupted questions {counts.questions_interrupted} of {counts.questions_spoken} "
+            f"({int(100 * counts.questions_interrupted / counts.questions_spoken + 0.5)}%)"
+            if counts.questions_spoken
+            else "interrupted questions n/a"
+        )
         lines += [
             "",
             (
@@ -232,6 +245,7 @@ def render(summary: LiveSummary) -> str:
                 f"cloud detector fallbacks {counts.turn_detector_fallbacks}, "
                 f"discarded speech {counts.discarded_speech}"
             ),
+            f"  {share}, over the calls that logged it (one repeated after being cut short is also in repeat restarts)",
         ]
     return "\n".join(lines)
 

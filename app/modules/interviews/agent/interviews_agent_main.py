@@ -15,6 +15,7 @@ the job without saving anything.
 import asyncio
 import sys
 import time
+from typing import Any
 
 from livekit.agents import (
     Agent,
@@ -44,6 +45,7 @@ from .interviews_agent_livekit import (
     InterviewerAgent,
     JobRoom,
     SessionSpeaker,
+    TurnDetectorFailures,
     attach_events,
     call_usage_fields,
     count_turn_detector_failures,
@@ -56,6 +58,18 @@ from .interviews_agent_livekit import (
 )
 
 logger = get_logger("app.live_agent")
+
+
+def call_usage_log_fields(
+    usage_fields: dict[str, Any], call: InterviewCall, timeouts: TurnDetectorFailures
+) -> dict[str, Any]:
+    """The fields of the call's one `live_call_usage` line: numbers and model names only, never what was said."""
+    return {
+        **usage_fields,
+        **call.counts(),
+        "turn_detector_timeouts": timeouts.timeouts,
+        "turn_detector_fallbacks": timeouts.fallbacks,
+    }
 
 
 def missing_settings(ai: AiSettings) -> list[str]:
@@ -124,10 +138,7 @@ async def run_call(ctx: JobContext, turns: LiveTurnService, agent_settings: Live
         try:
             logger.info(
                 "live_call_usage",
-                **call_usage_fields(session.usage, time.time() - joined_at),
-                **call.counts(),
-                turn_detector_timeouts=timeouts.timeouts,
-                turn_detector_fallbacks=timeouts.fallbacks,
+                **call_usage_log_fields(call_usage_fields(session.usage, time.time() - joined_at), call, timeouts),
             )
         except Exception:
             logger.warning("live_call_usage_failed", exc_info=True)
