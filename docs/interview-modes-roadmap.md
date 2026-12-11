@@ -115,43 +115,68 @@ question is asked in order, answers are saved as usual, and no LLM runs during t
 
 **Decide first:**
 - **Where pasted questions live** (default): stored at start as the interview's own question rows (`InterviewQuestion`),
-  in order, so the room, the transcript and the speech clips read them like generated ones. A `mode` column on the
-  session (`generated` or `custom`, plain string like `status`) says where the next question comes from.
-- **The turn in custom mode** (default: read only). The service skips decide and write: after an answer is saved, the
-  next pasted question becomes current; after the last one the interview completes. No follow-ups. The reaction is
-  empty (the live call keeps its instant acknowledgement line).
-- **Setup fields** (default): the candidate gives the questions plus role and level (the same choices as today), so the
-  non-null columns stay valid and C3's feedback has its context. `interview_type` is stored as `mixed` (not shown for
-  custom interviews). No job description, no résumé.
+  in order, all at once, `kind` main, `main_number` = position, `source` the existing `stored` value (changed in
+  `/create-plan C1`: `mode` is the one marker of a custom interview), so the room, the transcript and the speech clips read them like generated ones. A `mode`
+  column on the session (`generated` or `custom`, plain string like `status`) says where the next question comes from.
+- **The turn in custom mode** (default: reuse the stored-questions path). `AnswerService` already runs sessions whose
+  questions were stored up front without decide or write (`stored_next`, `uses_interviewer`); C1 reuses it. One gap
+  found in the code: on the last stored question `stored_next` is None, so today the interviewer (an LLM) runs. In
+  custom mode `uses_interviewer` is false on every turn and the last answer completes the interview. No follow-ups.
+- **The reaction** (default, changed by `/slice C1`; was "empty"): the existing predefined lines (`pick_reaction`, no
+  LLM), as the stored path does today. Moving on gets an acknowledgement, and the last answer gets a closing line, which
+  the live call speaks before it ends. An empty reaction would leave the live call silent at the end and need a new
+  branch.
+- **Setup fields** (decided 2026-12-11, the maintainer): the questions, role and level (today's choices), and one
+  `interview_type` choice for the whole list, `behavioral` or `technical` (`mixed` refused). That choice is also every
+  pasted question's `category`, which picks the reactions now and the feedback criteria in C3 (`CATEGORY_CRITERIA`).
+  A mixed list is scored against one set of criteria. No job description, no résumé, `use_profile` false.
+- **The create route** (default): its own route and schema, `POST /api/v1/interviews/custom` with
+  `CustomInterviewCreateIn` (`extra="forbid"`; `questions: list[str]`), returning the same `SessionOut` with 201. The
+  generated `InterviewCreateIn` and its route are unchanged. The client splits lines (C2); the API trims each item and
+  drops empty ones.
+- **No model, trace or retrieval at start** (default): a custom start makes no summary, retrieval or first-question
+  call and opens no Langfuse trace, so pasted text never leaves the server at start. Answer turns keep today's
+  `answer-turn` trace, as the stored path does.
 - **Count and limits** (default): the count is the number of pasted questions, 1 to `MAX_QUESTION_COUNT` (10); each
-  question 1 to 500 characters after trimming, blank lines dropped. A paste over the limits is a 422 that says which
-  limit.
-- **Feedback for custom interviews** (default): not offered until C3; the feedback route answers 409 with a clear code
-  for a custom interview.
+  question 1 to 500 characters after trimming. A paste over the limits is a 422 that says which limit.
+  `duration_minutes` is null.
+- **What the API returns** (default): `SessionOut` and `InterviewListItemOut` gain `mode`, so C2 can label custom
+  interviews and hide feedback.
+- **Feedback for custom interviews** (default): not offered until C3. The feedback route answers 409 with its own code
+  (a new `ConflictError` subclass in `core/errors.py`) for a custom interview.
 - **One active interview per user** still applies (the existing unique index); a custom interview counts.
 
 **Done when:**
-- tests show a custom interview is created with its questions in order, `question_count` equals their number, and the
-  limits give 422s
-- tests show each answer moves to the next pasted question with no LLM call (a fake model that fails if called), and
-  the last answer completes the interview
-- a test shows the live agent's `voice_turn` runs a custom interview the same way (fake speaker), and the speech-clip
-  route speaks a pasted question
-- a migration adds `mode` (default `generated` for old rows); the generated turn's tests pass unchanged
-- the feedback route answers 409 for a custom interview (test)
-- no eval: the generated path's prompts and calls are unchanged (if a feature `ai/` file changes, the interviewer evals
+- tests show a custom interview is created with its questions in order, each with the chosen category, `question_count` equals their number, and the limits (count, length, empty list, `mixed`, unknown fields)
+  give 422s
+- tests show the start makes no model call and opens no trace (a fake model and tracer that fail if called)
+- tests show each answer, the last one included, moves to the next pasted question with no LLM call (a fake model that
+  fails if called), plain and streamed; the last answer completes the interview with a closing reaction
+- a test shows the live agent's `voice_turn` runs a custom interview the same way (fake speaker) and speaks the closing,
+  and the speech-clip route speaks a pasted question
+- a migration adds `mode` (server default `generated` for old rows); session detail and list return `mode`; the
+  generated turn's tests and the older stored-questions tests pass unchanged
+- the feedback route answers 409 with its own code for a custom interview (test)
+- no eval: no prompt, model call or feature `ai/` file changes (the spec confirms it; if one does, the interviewer evals
   run against `docs/evals/baselines.md`)
+- `uv run pytest`, ruff and `alembic check` pass
 
-**Not included:** follow-ups or reactions in custom mode (P2), reordering or editing questions after start, saving a
-question list to reuse, sharing lists between users, feedback (C3), the page (C2).
+**Not included:** follow-ups or LLM-written reactions in custom mode (P2), a category per question, reordering or editing
+questions after start, saving a question list to reuse, sharing lists between users, time-based custom interviews,
+feedback (C3), the page (C2).
+
+**Changed 2026-12-11:** hardened with `/slice C1`. The code already has a stored-questions turn path, so C1 reuses it
+and closes the gap where its last answer runs the LLM. The reaction is the predefined line, not empty, so the live call
+has a closing. The maintainer chose one behavioral or technical choice per list as every question's category. Also
+added: its own create route and schema, `mode` in the API, no model or trace at start, and the feedback 409's own code.
 
 ### C2: Custom Interviewer page
 
-**Goal:** a "Custom Interviewer" item in the sidebar opens a page where the candidate pastes questions, picks role and
-level, and starts the interview in either room.
+**Goal:** a "Custom Interviewer" item in the sidebar opens a page where the candidate pastes questions, picks role,
+level and behavioral or technical, and starts the interview in either room.
 
 **What the user sees:** a new sidebar item and page; one question per line in a text area, a live count ("4 questions"),
-role and level, then the usual lobby with Join and Join live. History and the dashboard mark custom interviews.
+role, level and behavioral or technical (C1), then the usual lobby with Join and Join live. History and the dashboard mark custom interviews.
 
 **Needs:** C1.
 
@@ -239,7 +264,7 @@ Later slices, only if the first ones show a need.
 
 ## Progress
 
-- [ ] T1: Time-based interviews
+- [x] T1: Time-based interviews
 - [ ] C1: Custom interviews in the backend
 - [ ] C2: Custom Interviewer page
 - [ ] C3: Feedback on custom interviews
