@@ -9,6 +9,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -16,6 +17,7 @@ from app.core.pagination import Page
 
 from ..constants.interviews_constants import (
     CATEGORY_CRITERIA,
+    DURATION_MINUTES_CHOICES,
     JOB_DESCRIPTION_MAX_LENGTH,
     JOB_PASTE_MAX_CHARS,
     JOB_URL_MAX_LENGTH,
@@ -87,8 +89,9 @@ class InterviewCreateIn(BaseModel):
     role: JobRole
     level: Level
     interview_type: InterviewType
-    # strict: reject "3" and 2.5 instead of coercing them.
-    question_count: int = Field(ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT, strict=True)
+    # Exactly one length field (checked below). strict: reject "3", 2.5 and 10.0 instead of coercing them.
+    duration_minutes: int | None = Field(default=None, strict=True)
+    question_count: int | None = Field(default=None, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT, strict=True)
     # Untrusted text a later story puts into prompts: trimmed, bounded, blank stored as null.
     job_description: Annotated[
         str | None,
@@ -97,6 +100,19 @@ class InterviewCreateIn(BaseModel):
     ] = None
     # Opt-in: send the stored résumé profile to the model on main questions. strict: "true" and 1 are refused.
     use_profile: bool = Field(default=False, strict=True)
+
+    @field_validator("duration_minutes")
+    @classmethod
+    def _minutes_are_a_choice(cls, v: int | None) -> int | None:
+        if v is not None and v not in DURATION_MINUTES_CHOICES:
+            raise ValueError(f"duration_minutes must be one of {DURATION_MINUTES_CHOICES}")
+        return v
+
+    @model_validator(mode="after")
+    def _exactly_one_length(self) -> Self:
+        if (self.duration_minutes is None) == (self.question_count is None):
+            raise ValueError("send exactly one of duration_minutes and question_count")
+        return self
 
 
 class SessionOut(BaseModel):
@@ -107,6 +123,7 @@ class SessionOut(BaseModel):
     level: Level
     interview_type: InterviewType
     question_count: int
+    duration_minutes: int | None
     job_description: str | None
     use_profile: bool
     status: SessionStatus
@@ -141,6 +158,7 @@ class InterviewListItemOut(BaseModel):
     interview_type: InterviewType
     status: SessionStatus
     question_count: int
+    duration_minutes: int | None
     # Main questions finished, 0..question_count; follow-ups don't count ("answered 2 of 5").
     answered_count: int
     created_at: datetime

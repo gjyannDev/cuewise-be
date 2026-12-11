@@ -436,11 +436,11 @@ def test_integrity_passes_for_a_well_formed_follow_up_thread(app_logs):
     assert report.count("ok ") >= 4
 
 
-def test_integrity_fails_on_a_third_follow_up_under_one_main_question(app_logs):
+def test_integrity_fails_on_a_second_follow_up_under_one_main_question(app_logs):
     parent = uuid.UUID(int=101)
-    questions = [question(1), *(question(n, "follow_up", main=1, parent=parent) for n in (2, 3, 4))]
+    questions = [question(1), *(question(n, "follow_up", main=1, parent=parent) for n in (2, 3))]
 
-    assert "FAIL at most 2 follow-ups per main question: main 1 has 3" in report_for(app_logs, questions)
+    assert "FAIL at most 1 follow-ups per main question: main 1 has 2" in report_for(app_logs, questions)
 
 
 def test_integrity_fails_on_a_follow_up_without_a_parent_or_with_another_category(app_logs):

@@ -53,6 +53,8 @@ class InterviewSession(UUIDPrimaryKeyMixin, Base):
     level: Mapped[str] = mapped_column(String(32))
     interview_type: Mapped[str] = mapped_column(String(32))
     question_count: Mapped[int]
+    # Minutes the candidate chose (5/10/15); null when the interview was started with a question count.
+    duration_minutes: Mapped[int | None]
     job_description: Mapped[str | None] = mapped_column(String(JOB_DESCRIPTION_MAX_LENGTH))
     # Made once at start when the job description is long; sent instead of it on every call. Never returned by the API.
     job_description_summary: Mapped[str | None] = mapped_column(String(SUMMARY_MAX_LENGTH))

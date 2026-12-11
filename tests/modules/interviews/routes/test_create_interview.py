@@ -89,6 +89,7 @@ def test_start_creates_saved_session_and_returns_only_the_first_question(start_i
         "level",
         "interview_type",
         "question_count",
+        "duration_minutes",
         "job_description",
         "use_profile",
         "status",
@@ -147,6 +148,14 @@ def test_mixed_session_starts_with_a_behavioral_question(start_interview, make_u
         pytest.param({"question_count": 2.5}, id="count-fraction"),
         pytest.param({"question_count": "3"}, id="count-string"),
         pytest.param({"question_count": None}, id="count-missing"),
+        # time-based setup (T1): exactly one of duration_minutes / question_count, minutes strict and from the choices.
+        pytest.param({"question_count": None, "duration_minutes": 7}, id="minutes-not-a-choice"),
+        pytest.param({"question_count": None, "duration_minutes": 0}, id="minutes-0"),
+        pytest.param({"question_count": None, "duration_minutes": -5}, id="minutes-negative"),
+        pytest.param({"question_count": None, "duration_minutes": 20}, id="minutes-20"),
+        pytest.param({"question_count": None, "duration_minutes": 10.0}, id="minutes-float"),
+        pytest.param({"question_count": None, "duration_minutes": "10"}, id="minutes-string"),
+        pytest.param({"duration_minutes": 10}, id="minutes-and-count"),
         pytest.param({"role": None}, id="role-missing"),
         pytest.param({"status": "abandoned"}, id="server-field-status"),
         pytest.param({"user_id": str(uuid.uuid4())}, id="server-field-user-id"),
@@ -165,6 +174,32 @@ def test_invalid_setup_is_422_and_creates_nothing(start_interview, make_user, db
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "VALIDATION_ERROR"
     assert _sessions(db) == []
+
+
+@pytest.mark.parametrize(("minutes", "count"), [(5, 3), (10, 6), (15, 10)])
+def test_minutes_are_turned_into_main_questions_and_both_are_saved(
+    start_interview, make_user, db, minutes, count
+):  # AC2, EC1, EC10
+    user = make_user()
+
+    r = start_interview(user, question_count=None, duration_minutes=minutes)
+
+    assert r.status_code == 201
+    session = r.json()["session"]
+    assert (session["question_count"], session["duration_minutes"]) == (count, minutes)
+    row = _sessions(db, user)[0]
+    assert (row.question_count, row.duration_minutes) == (count, minutes)
+
+
+def test_question_count_alone_keeps_today_and_stores_no_minutes(start_interview, make_user, db):  # AC3, EC7
+    user = make_user()
+
+    r = start_interview(user, question_count=3)
+
+    assert r.status_code == 201
+    assert r.json()["session"]["question_count"] == 3
+    assert r.json()["session"]["duration_minutes"] is None
+    assert _sessions(db, user)[0].duration_minutes is None
 
 
 @pytest.mark.parametrize(

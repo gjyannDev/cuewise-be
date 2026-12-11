@@ -54,6 +54,7 @@ class InterviewsController:
                 interview_type=InterviewType(s.interview_type),
                 status=SessionStatus(s.status),
                 question_count=s.question_count,
+                duration_minutes=s.duration_minutes,
                 answered_count=answered,
                 created_at=s.created_at,
             )

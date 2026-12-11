@@ -28,6 +28,9 @@ from ..constants.interviews_constants import (
     LIVE_REPEAT_PHRASES,
     LIVE_WAIT_PHRASES,
     MAX_FOLLOW_UPS,
+    MAX_QUESTION_COUNT,
+    MIN_QUESTION_COUNT,
+    MINUTES_PER_MAIN_QUESTION,
     NEXT_STEPS_COUNT,
     QUOTE_MAX_LENGTH,
     QUOTE_MIN_LENGTH,
@@ -408,6 +411,12 @@ def answered_main_questions(status: SessionStatus, question_count: int, current_
     if current_main_number is None:
         return 0
     return max(0, min(current_main_number - 1, question_count))
+
+
+def question_count_for_minutes(minutes: int, rate: float = MINUTES_PER_MAIN_QUESTION) -> int:
+    """Main questions that fit `minutes` at `rate` minutes each (a main question and its follow-up), rounded down and
+    kept between the smallest and largest interview."""
+    return max(MIN_QUESTION_COUNT, min(MAX_QUESTION_COUNT, math.floor(minutes / rate)))
 
 
 def _plain_words(text: str) -> str:

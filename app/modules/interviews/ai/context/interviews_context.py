@@ -370,7 +370,7 @@ class FollowUpDecision:
         for turn in turns[start:]:
             history.append(ChatMessage(role="assistant", content=turn.question))
             history.append(ChatMessage(role="user", content=neutralize_app_tags(turn.answer)))
-        left = MAX_FOLLOW_UPS - (len(turns) - 1 - start)
+        left = max(0, MAX_FOLLOW_UPS - (len(turns) - 1 - start))
         status = _status_block(
             [f"Follow-ups left for this question: {left} of {MAX_FOLLOW_UPS}."], ledger, "Earlier questions:"
         )

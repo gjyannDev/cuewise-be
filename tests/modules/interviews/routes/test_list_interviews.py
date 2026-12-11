@@ -18,6 +18,7 @@ ITEM_FIELDS = {
     "interview_type",
     "status",
     "question_count",
+    "duration_minutes",
     "answered_count",
     "created_at",
 }
@@ -67,11 +68,22 @@ def test_an_item_has_only_the_table_fields(client, make_user, auth_header, start
         "interview_type": "behavioral",
         "status": "in_progress",
         "question_count": 3,
+        "duration_minutes": None,
         "answered_count": 0,
         "created_at": created["created_at"],
     }
     assert "Acme" not in r.text
     assert "user_id" not in r.text
+
+
+def test_minutes_are_listed_and_a_count_interview_has_none(client, make_user, auth_header, start_interview):  # AC4, EC8
+    owner = make_user()
+    start_interview(owner, question_count=4)
+    start_interview(owner, question_count=None, duration_minutes=10)
+
+    items = history(client, auth_header, owner).json()["items"]
+
+    assert [(i["question_count"], i["duration_minutes"]) for i in items] == [(6, 10), (4, None)]
 
 
 def test_only_the_callers_interviews_are_listed_and_counted(

@@ -247,12 +247,12 @@ def test_the_next_main_question_number_counts_main_questions_only():
 
 def test_a_follow_up_write_call_states_the_follow_up_and_its_gap():
     data = inputs(0, mode=FollowUpAction.follow_up, gap=FollowUpGap.no_tradeoff)._replace(
-        turns=[turn(1), turn(2), fu(2, 1)]
+        turns=[turn(1), turn(2)]
     )
 
     status = window(data).messages[-1].content
 
-    assert "Write follow-up 2 of at most 2 on question 2 of 10." in status
+    assert "Write follow-up 1 of at most 1 on question 2 of 10." in status
     assert "no_tradeoff" in status and "You are about to ask" not in status
 
 
@@ -297,15 +297,24 @@ def test_the_decide_call_sends_the_current_thread_whole_and_older_questions_as_n
     assert built.messages[1].content == "Question 2 about topic 2?"
     assert built.messages[4].content.startswith("It was fast.")
     status = built.messages[-1].content
-    assert "Follow-ups left for this question: 1 of 2." in status
+    assert "Follow-ups left for this question: 0 of 1." in status
     assert "Question 1 about topic 1?" in status and "Explained B-trees" in status
     assert "Answer 1 text." not in text_of(built.messages)
 
 
 def test_the_decide_status_says_when_no_follow_ups_are_left():  # EC1
+    data = inputs(0)._replace(turns=[turn(1), fu(1, 1)])
+
+    assert "Follow-ups left for this question: 0 of 1." in decide(data).messages[-1].content
+
+
+def test_the_decide_status_never_goes_below_zero_for_an_old_thread_over_the_cap():  # EC14
     data = inputs(0)._replace(turns=[turn(1), fu(1, 1), fu(1, 2)])
 
-    assert "Follow-ups left for this question: 0 of 2." in decide(data).messages[-1].content
+    status = decide(data).messages[-1].content
+
+    assert "Follow-ups left for this question: 0 of 1." in status
+    assert "-1" not in status
 
 
 def test_untrusted_text_stays_in_user_messages_in_the_decide_call():  # AC11, EC10

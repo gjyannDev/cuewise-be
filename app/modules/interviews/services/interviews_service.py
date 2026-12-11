@@ -44,7 +44,7 @@ from ..utils.interviews_session_utils import (
     InterviewSetup,
     owned_session,
 )
-from ..utils.interviews_utils import answered_main_questions
+from ..utils.interviews_utils import answered_main_questions, question_count_for_minutes
 
 
 class InterviewState(NamedTuple):
@@ -97,8 +97,12 @@ class InterviewsService:
         )
 
     def start(self, user: User, data: InterviewCreateIn) -> InterviewState:
+        # The schema guarantees exactly one of the two; minutes become main questions here, the one place that rule lives.
+        question_count = (
+            question_count_for_minutes(data.duration_minutes) if data.duration_minutes is not None else data.question_count
+        )
         session = InterviewSession(
-            id=uuid.uuid7(), user_id=user.id, **data.model_dump()
+            id=uuid.uuid7(), user_id=user.id, **(data.model_dump() | {"question_count": question_count})
         )
         # Every later log line of this request (summary, retrieval, first question) names the new interview.
         bind_log_context(session=str(session.id))
@@ -111,7 +115,7 @@ class InterviewsService:
             data.role,
             data.level,
             data.interview_type,
-            data.question_count,
+            question_count,
             data.job_description,
             profile=profile,
         )

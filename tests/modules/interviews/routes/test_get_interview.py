@@ -21,6 +21,23 @@ def test_owner_gets_session_and_first_question(client, auth_header, started):  #
     assert r.json() == created
 
 
+@pytest.mark.parametrize(
+    ("overrides", "minutes", "count"),
+    [({"question_count": None, "duration_minutes": 10}, 10, 6), ({"question_count": 4}, None, 4)],
+    ids=["minutes", "count"],
+)
+def test_detail_returns_the_minutes_or_null(client, auth_header, start_interview, make_user, overrides, minutes, count):
+    # AC4, EC8: an interview made with a question count has no minutes, in the detail response as in the list
+    owner = make_user()
+    created = start_interview(owner, **overrides).json()
+
+    r = client.get(f"{INTERVIEWS}/{created['session']['id']}", headers=auth_header(owner))
+
+    assert r.status_code == 200
+    session = r.json()["session"]
+    assert (session["question_count"], session["duration_minutes"]) == (count, minutes)
+
+
 def test_abandoned_session_is_still_readable(client, auth_header, start_interview, started):  # AC10, EC13
     owner, created = started
     start_interview(owner)

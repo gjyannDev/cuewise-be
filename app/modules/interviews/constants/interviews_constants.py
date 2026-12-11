@@ -161,6 +161,9 @@ GENERAL_ROLE = "general"
 
 MIN_QUESTION_COUNT = 1
 MAX_QUESTION_COUNT = 10
+# Time-based setup: the minutes a candidate can pick, and the minutes one main question takes (its one follow-up included).
+DURATION_MINUTES_CHOICES = (5, 10, 15)
+MINUTES_PER_MAIN_QUESTION = 1.5
 FIRST_POSITION = 1
 # Bounded now because a later story puts this untrusted text into LLM prompts.
 JOB_DESCRIPTION_MAX_LENGTH = 2000
@@ -174,7 +177,7 @@ MAX_REPLY_ATTEMPTS = 2
 MIN_SECONDS_FOR_RETRY = 5.0
 
 # --- Follow-ups: the model decides, the code enforces these (starting values, tuned from the logged latencies) ---
-MAX_FOLLOW_UPS = 2
+MAX_FOLLOW_UPS = 1
 # The decide call never runs longer than this, so a slow one can't eat the time of the question the user sees.
 DECIDE_MAX_SECONDS = 10.0
 # Below this much time left on the turn, no write call is started: the turn ends in the retryable error.

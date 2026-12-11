@@ -73,7 +73,7 @@ watch
 checks (database, and log vs database)
   ok   positions run 1..N without gaps
   FAIL main questions are numbered 1..K: found [1, 3]
-  ok   at most 2 follow-ups per main question
+  ok   at most 1 follow-ups per main question
   ok   every follow-up has a main parent with the same main number and category
   ok   log action matches the stored question kind
   ok   log source matches the stored question source
