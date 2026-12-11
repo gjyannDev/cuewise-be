@@ -238,6 +238,24 @@ async def test_the_completing_turn_has_no_question(live_turns, started):  # EC10
     assert last.question_text is None
 
 
+async def test_a_custom_interview_runs_to_its_closing_with_no_model_call(live_turns, make_user, start_custom, db, llm):
+    # C1 AC5, EC16: the live call needs no custom branch of its own
+    created = start_custom(make_user(), questions=["First?", "Second?"]).json()
+    call = opened(live_turns, created)
+
+    events = await run_turn(live_turns, call)
+
+    assert isinstance(events[0], Acknowledge)
+    *_, moved = events
+    assert isinstance(moved, SpeakAfterSave) and moved.completed is False
+    assert moved.question_text == "Second?" and moved.text.endswith("Second?")
+    final = await run_turn(live_turns, opened(live_turns, created))
+    *_, closing = final
+    assert isinstance(closing, SpeakAfterSave) and closing.completed is True and closing.question_text is None
+    assert db.get(InterviewSession, call.session_id).status == "completed"
+    assert [p.calls for p in (llm.fake, llm.decide, llm.write, llm.score)] == [[], [], [], []]
+
+
 async def test_a_lost_race_gives_the_moved_question_alone(live_turns, started, answer):  # EC3
     owner, created = started
     call = opened(live_turns, created)

@@ -92,6 +92,7 @@ def test_start_creates_saved_session_and_returns_only_the_first_question(start_i
         "duration_minutes",
         "job_description",
         "use_profile",
+        "mode",
         "status",
         "created_at",
     }

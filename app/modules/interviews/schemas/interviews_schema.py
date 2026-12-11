@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, NamedTuple, Self
+from typing import Annotated, Literal, NamedTuple, Self
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -17,6 +17,8 @@ from app.core.pagination import Page
 
 from ..constants.interviews_constants import (
     CATEGORY_CRITERIA,
+    CUSTOM_QUESTION_MAX_LENGTH,
+    CUSTOM_QUESTIONS_MAX_ITEMS,
     DURATION_MINUTES_CHOICES,
     JOB_DESCRIPTION_MAX_LENGTH,
     JOB_PASTE_MAX_CHARS,
@@ -28,6 +30,7 @@ from ..constants.interviews_constants import (
     SCORE_MIN,
     Criterion,
     FeedbackStatus,
+    InterviewMode,
     InterviewType,
     JobRole,
     JobTextFormat,
@@ -115,6 +118,39 @@ class InterviewCreateIn(BaseModel):
         return self
 
 
+def _clean_questions(questions: list[str]) -> list[str]:
+    # The messages name the limit, never the pasted text (it is untrusted and personal).
+    kept = [q for q in questions if q]
+    if not MIN_QUESTION_COUNT <= len(kept) <= MAX_QUESTION_COUNT:
+        raise ValueError(f"send {MIN_QUESTION_COUNT} to {MAX_QUESTION_COUNT} questions")
+    return kept
+
+
+class CustomInterviewCreateIn(BaseModel):
+    """An interview made of the candidate's own questions. One category for the whole list (no `mixed`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: JobRole
+    level: Level
+    interview_type: Literal[InterviewType.behavioral, InterviewType.technical]
+    # Each item is trimmed and bounded (its index shows in a 422); blanks are dropped, then the count is checked. The raw
+    # list is capped first, so blank padding is refused without work. A NUL character is refused too: Postgres can't
+    # store it, so it would otherwise surface as a 500.
+    questions: Annotated[
+        list[
+            Annotated[
+                str,
+                StringConstraints(
+                    strict=True, strip_whitespace=True, max_length=CUSTOM_QUESTION_MAX_LENGTH, pattern=r"^[^\x00]*$"
+                ),
+            ]
+        ],
+        Field(max_length=CUSTOM_QUESTIONS_MAX_ITEMS),
+        AfterValidator(_clean_questions),
+    ]
+
+
 class SessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -126,6 +162,7 @@ class SessionOut(BaseModel):
     duration_minutes: int | None
     job_description: str | None
     use_profile: bool
+    mode: InterviewMode
     status: SessionStatus
     created_at: datetime
 
@@ -156,6 +193,7 @@ class InterviewListItemOut(BaseModel):
     role: JobRole
     level: Level
     interview_type: InterviewType
+    mode: InterviewMode
     status: SessionStatus
     question_count: int
     duration_minutes: int | None

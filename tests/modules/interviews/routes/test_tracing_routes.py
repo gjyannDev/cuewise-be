@@ -51,6 +51,13 @@ def test_start_opens_one_trace_with_user_session_and_setup(start_interview, make
     assert traces.attrs == [{"user_id": str(owner.id), "session_id": created["session"]["id"]}]
 
 
+def test_a_custom_start_opens_no_trace(start_custom, make_user, traces):  # AC3, EC11
+    r = start_custom(make_user())
+
+    assert r.status_code == 201
+    assert traces.spans == [] and traces.attrs == []
+
+
 def test_answer_opens_one_trace_with_the_answer_as_input(start_interview, make_user, answer, traces):  # AC2
     owner = make_user()
     created = start_interview(owner).json()

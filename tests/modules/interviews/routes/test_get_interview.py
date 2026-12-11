@@ -38,6 +38,14 @@ def test_detail_returns_the_minutes_or_null(client, auth_header, start_interview
     assert (session["question_count"], session["duration_minutes"]) == (count, minutes)
 
 
+def test_a_generated_interview_reads_mode_generated(client, auth_header, started):  # AC6, EC19
+    owner, created = started
+
+    r = client.get(f"{INTERVIEWS}/{created['session']['id']}", headers=auth_header(owner))
+
+    assert created["session"]["mode"] == r.json()["session"]["mode"] == "generated"
+
+
 def test_abandoned_session_is_still_readable(client, auth_header, start_interview, started):  # AC10, EC13
     owner, created = started
     start_interview(owner)

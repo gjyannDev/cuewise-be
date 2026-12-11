@@ -93,6 +93,23 @@ def start_interview(client, auth_header):
 
 
 @pytest.fixture
+def start_custom(client, auth_header):
+    """POST a custom interview (the candidate's own questions) for `user`; any field can be overridden."""
+
+    def _start(user, **overrides):
+        body = {
+            "role": "backend",
+            "level": "junior",
+            "interview_type": "behavioral",
+            "questions": ["Tell me about a bug you fixed.", "Why do you want this job?", "Describe a conflict."],
+        }
+        body = {k: v for k, v in (body | overrides).items() if v is not None}
+        return client.post("/api/v1/interviews/custom", json=body, headers=auth_header(user))
+
+    return _start
+
+
+@pytest.fixture
 def answer(client, auth_header):
     """POST an answer; `question_id` defaults to whatever the caller passes, body fields can be overridden."""
 

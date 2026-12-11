@@ -16,6 +16,7 @@ from app.ai.llm.llm_contract import LLMResult
 from app.ai.prompts.prompts_context import ContextManager
 from app.ai.tracing.tracing_tracer import Tracer
 from app.core.errors import (
+    CustomFeedbackUnavailableError,
     FeedbackFailedError,
     FeedbackInProgressError,
     FeedbackNotFoundError,
@@ -40,8 +41,10 @@ from ..ai.calls.interviews_feedback_turn import (
 )
 from ..ai.context.interviews_context import FeedbackScoreInputs, FeedbackWriteInputs
 from ..constants.interviews_constants import (
+    CUSTOM_FEEDBACK_UNAVAILABLE_MESSAGE,
     FEEDBACK_RUBRIC_VERSION,
     FeedbackStatus,
+    InterviewMode,
     InterviewType,
     JobRole,
     Level,
@@ -134,6 +137,9 @@ class FeedbackService:
         claimed."""
         bind_log_context(session=str(session_id))
         session = owned_session(self.repo, user, session_id)
+        # Temporary guard: C3 adds feedback for custom interviews and deletes this check.
+        if session.mode == InterviewMode.custom:
+            raise CustomFeedbackUnavailableError(CUSTOM_FEEDBACK_UNAVAILABLE_MESSAGE)
         if session.status != SessionStatus.completed:
             raise InterviewNotCompletedError("Feedback is available once the interview is completed")
         interview = _Interview(

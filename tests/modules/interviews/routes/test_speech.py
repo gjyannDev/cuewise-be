@@ -62,6 +62,17 @@ def test_the_owner_hears_the_current_question_as_its_stored_text(speak, started,
     assert tts.fake is not None and tts.fake.calls == [q1["text"]]
 
 
+def test_a_pasted_question_is_spoken_like_a_generated_one(speak, start_custom, make_user, tts):  # C1 AC5, EC17
+    owner = make_user()
+    created = start_custom(owner, questions=["Walk me through your last release?"]).json()
+    tts.script(b"ID3pasted-audio")
+
+    r = speak(owner, created["session"]["id"], created["current_question"]["id"])
+
+    assert r.status_code == 200 and r.content == b"ID3pasted-audio"
+    assert tts.fake is not None and tts.fake.calls == ["Walk me through your last release?"]
+
+
 def test_the_media_type_is_whatever_the_synthesizer_reported(speak, started, tts):
     owner, session_id, q1 = started
     tts.script(b"OggS-clip", content_type="audio/ogg")

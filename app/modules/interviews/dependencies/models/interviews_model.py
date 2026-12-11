@@ -24,6 +24,7 @@ from ...constants.interviews_constants import (
     JOB_DESCRIPTION_MAX_LENGTH,
     NOTE_MAX_LENGTH,
     SUMMARY_MAX_LENGTH,
+    InterviewMode,
     QuestionKind,
     QuestionSource,
     SessionStatus,
@@ -65,6 +66,12 @@ class InterviewSession(UUIDPrimaryKeyMixin, Base):
         String(32),
         default=SessionStatus.in_progress,
         server_default=SessionStatus.in_progress.value,
+    )
+    # Who wrote the questions (InterviewMode). The server default makes rows from before this column read generated.
+    mode: Mapped[str] = mapped_column(
+        String(16),
+        default=InterviewMode.generated,
+        server_default=InterviewMode.generated.value,
     )
     # The question awaiting an answer; only ever moved by the compare-and-swap in the repository.
     current_position: Mapped[int] = mapped_column(default=FIRST_POSITION, server_default=str(FIRST_POSITION))

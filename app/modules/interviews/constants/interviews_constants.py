@@ -38,6 +38,13 @@ class SessionStatus(StrEnum):
     completed = "completed"
 
 
+class InterviewMode(StrEnum):
+    """Who wrote the interview's questions: the interviewer (generated) or the candidate's pasted list (custom)."""
+
+    generated = "generated"
+    custom = "custom"
+
+
 class HistorySortColumn(StrEnum):
     """The history columns GET /interviews sorts by; the values are the response's field names."""
 
@@ -161,6 +168,10 @@ GENERAL_ROLE = "general"
 
 MIN_QUESTION_COUNT = 1
 MAX_QUESTION_COUNT = 10
+# Custom interviews: the candidate's own pasted questions. The raw list is capped before cleaning, so blank padding
+# can't make the server do much work.
+CUSTOM_QUESTION_MAX_LENGTH = 500
+CUSTOM_QUESTIONS_MAX_ITEMS = 50
 # Time-based setup: the minutes a candidate can pick, and the minutes one main question takes (its one follow-up included).
 DURATION_MINUTES_CHOICES = (5, 10, 15)
 MINUTES_PER_MAIN_QUESTION = 1.5
@@ -251,6 +262,8 @@ PROFILE_REQUIRED_MESSAGE = (
     "This interview is set to use your résumé, but you haven't uploaded one yet. Upload a résumé first, "
     "or start the interview without it."
 )
+# Feedback on a custom interview (the candidate's own questions) isn't built yet (C3).
+CUSTOM_FEEDBACK_UNAVAILABLE_MESSAGE = "Feedback isn't available for interviews made from your own questions yet."
 
 
 class JobTextFormat(StrEnum):

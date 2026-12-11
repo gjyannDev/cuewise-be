@@ -7,6 +7,7 @@ from app.modules.auth.models.auth_model import User
 
 from ..constants.interviews_constants import (
     HistorySortColumn,
+    InterviewMode,
     InterviewType,
     JobRole,
     Level,
@@ -15,6 +16,7 @@ from ..constants.interviews_constants import (
 )
 from ..dependencies.models.interviews_model import InterviewQuestion
 from ..schemas.interviews_schema import (
+    CustomInterviewCreateIn,
     InterviewCreateIn,
     InterviewListItemOut,
     InterviewListOut,
@@ -34,6 +36,9 @@ class InterviewsController:
     def start(self, user: User, data: InterviewCreateIn) -> InterviewOut:
         return interview_out(self.service.start(user, data))
 
+    def start_custom(self, user: User, data: CustomInterviewCreateIn) -> InterviewOut:
+        return interview_out(self.service.start_custom(user, data))
+
     def get(self, user: User, session_id: uuid.UUID) -> InterviewOut:
         return interview_out(self.service.get(user, session_id))
 
@@ -52,6 +57,7 @@ class InterviewsController:
                 role=JobRole(s.role),
                 level=Level(s.level),
                 interview_type=InterviewType(s.interview_type),
+                mode=InterviewMode(s.mode),
                 status=SessionStatus(s.status),
                 question_count=s.question_count,
                 duration_minutes=s.duration_minutes,

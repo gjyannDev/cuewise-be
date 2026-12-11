@@ -27,6 +27,9 @@ from ..constants.interviews_constants import (
     PROFILE_REQUIRED_MESSAGE,
     SUMMARY_THRESHOLD,
     HistorySortColumn,
+    InterviewMode,
+    QuestionKind,
+    QuestionSource,
     SessionStatus,
     SortDirection,
 )
@@ -37,7 +40,7 @@ from ..dependencies.models.interviews_model import (
     InterviewSession,
 )
 from ..repositories.interviews_repository import InterviewsRepository
-from ..schemas.interviews_schema import InterviewCreateIn
+from ..schemas.interviews_schema import CustomInterviewCreateIn, InterviewCreateIn
 from ..services.interviews_retrieval_service import RetrievalService
 from ..utils.interviews_profile_utils import profile_query_text
 from ..utils.interviews_session_utils import (
@@ -152,6 +155,33 @@ class InterviewsService:
             first = llm_question(written, written.results, FIRST_POSITION, 1)
             self.repo.start(session, [first], note_refs)
             return InterviewState(session, first)
+
+    def start_custom(self, user: User, data: CustomInterviewCreateIn) -> InterviewState:
+        """Store the candidate's own questions as the interview. No model, trace, retrieval or interviewer: the turn
+        service walks the stored rows (it never calls the model for a custom interview)."""
+        session = InterviewSession(
+            id=uuid.uuid7(),
+            user_id=user.id,
+            role=data.role,
+            level=data.level,
+            interview_type=data.interview_type,
+            mode=InterviewMode.custom,
+            question_count=len(data.questions),
+        )
+        bind_log_context(session=str(session.id))
+        questions = [
+            InterviewQuestion(
+                position=n,
+                main_number=n,
+                text=text,
+                category=data.interview_type,
+                kind=QuestionKind.main,
+                source=QuestionSource.stored,
+            )
+            for n, text in enumerate(data.questions, start=FIRST_POSITION)
+        ]
+        self.repo.start(session, questions)
+        return InterviewState(session, questions[0])
 
     def get(self, user: User, session_id: uuid.UUID) -> InterviewState:
         session = owned_session(self.repo, user, session_id)

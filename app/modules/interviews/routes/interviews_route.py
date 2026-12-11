@@ -41,6 +41,7 @@ from ..dependencies.interviews_voice_dependencies import (
 from ..schemas.interviews_schema import (
     AnswerIn,
     AnswerOut,
+    CustomInterviewCreateIn,
     FeedbackOut,
     InterviewCreateIn,
     InterviewListOut,
@@ -104,6 +105,19 @@ def start_interview(
     ctrl: InterviewsControllerDep,
 ) -> InterviewOut:
     return ctrl.start(user, data)
+
+
+@router.post(
+    "/custom",
+    status_code=status.HTTP_201_CREATED,
+)
+def start_custom_interview(
+    data: CustomInterviewCreateIn,
+    user: Annotated[User, require_permissions(Permission.interviews_create)],
+    ctrl: InterviewsControllerDep,
+) -> InterviewOut:
+    """Start an interview from the candidate's own questions (1 to 10). No model runs, now or on any turn."""
+    return ctrl.start_custom(user, data)
 
 
 @router.post(
@@ -258,7 +272,8 @@ def generate_feedback(
     """Score and write the feedback on a completed interview, once; the request waits for it (several seconds).
 
     201: generated now (or too few answers to assess: `enough_evidence` false, no scores). 200: already generated,
-    the same body. 409 `INTERVIEW_NOT_COMPLETED` or `FEEDBACK_IN_PROGRESS`. 502 `FEEDBACK_FAILED`: no scores could be
+    the same body. 409 `INTERVIEW_NOT_COMPLETED`, `FEEDBACK_IN_PROGRESS`, or `CUSTOM_FEEDBACK_UNAVAILABLE` (an interview
+    made from the candidate's own questions, in any status, until C3). 502 `FEEDBACK_FAILED`: no scores could be
     produced, POST again to retry."""
     feedback, created = ctrl.generate(user, session_id)
     if not created:

@@ -42,6 +42,7 @@ from ..ai.turn.interviews_turn_types import (
 )
 from ..constants.interviews_constants import (
     INTERVIEWER_UNAVAILABLE_MESSAGE,
+    InterviewMode,
     InterviewType,
     JobRole,
     Level,
@@ -81,6 +82,8 @@ class TurnContext(NamedTuple):
     thread: Thread
     last_main: bool
     stored_next: InterviewQuestion | None
+    # A custom interview: the candidate's own questions, stored up front. Read from the session's mode once, here.
+    custom: bool
     previous_reaction: str | None
     # The candidate's answer, saved with the rest of the turn (its note is filled in by the decide call).
     answer: InterviewMessage
@@ -226,6 +229,7 @@ class AnswerService:
             last_main=thread.main_number == setup.question_count,
             # Pre-slice-2 sessions stored every question up front: no LLM, no follow-ups, the stored order.
             stored_next=self.repo.get_question(session.id, position + 1),
+            custom=session.mode == InterviewMode.custom,
             previous_reaction=next(
                 (m.content for m in reversed(saved) if m.role == MessageRole.interviewer),
                 None,
@@ -242,8 +246,9 @@ class AnswerService:
         return ctx
 
     def uses_interviewer(self, ctx: TurnContext) -> bool:
-        """False when the session's questions were all stored up front (older sessions): no decide, no write."""
-        return ctx.stored_next is None
+        """False when the session's questions were all stored up front (older sessions, custom interviews): no decide,
+        no write."""
+        return not ctx.custom and ctx.stored_next is None
 
     def turn_inputs(self, ctx: TurnContext) -> InterviewerInputs:
         return interviewer_inputs(ctx.setup, ctx.history)
@@ -273,7 +278,13 @@ class AnswerService:
         setup, thread, position = ctx.setup, ctx.thread, ctx.position
         answer = ctx.answer
         new_question: InterviewQuestion | None = None
-        if ctx.stored_next is not None:
+        if ctx.custom:
+            # Its own branch: a custom interview's last answer completes it, with no model (the legacy branch below
+            # sends its last question to the interviewer).
+            completes = ctx.stored_next is None
+            action = TurnAction.complete if completes else TurnAction.next_question
+            log_turn_summary(decision="skipped", action=action, source="custom")
+        elif ctx.stored_next is not None:
             completes = False
             log_turn_summary(decision="skipped", action=TurnAction.next_question, source="stored")
         else:
