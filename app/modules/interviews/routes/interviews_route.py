@@ -272,8 +272,7 @@ def generate_feedback(
     """Score and write the feedback on a completed interview, once; the request waits for it (several seconds).
 
     201: generated now (or too few answers to assess: `enough_evidence` false, no scores). 200: already generated,
-    the same body. 409 `INTERVIEW_NOT_COMPLETED`, `FEEDBACK_IN_PROGRESS`, or `CUSTOM_FEEDBACK_UNAVAILABLE` (an interview
-    made from the candidate's own questions, in any status, until C3). 502 `FEEDBACK_FAILED`: no scores could be
+    the same body. 409 `INTERVIEW_NOT_COMPLETED` or `FEEDBACK_IN_PROGRESS`. 502 `FEEDBACK_FAILED`: no scores could be
     produced, POST again to retry."""
     feedback, created = ctrl.generate(user, session_id)
     if not created:

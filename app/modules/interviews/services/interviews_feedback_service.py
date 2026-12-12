@@ -16,7 +16,6 @@ from app.ai.llm.llm_contract import LLMResult
 from app.ai.prompts.prompts_context import ContextManager
 from app.ai.tracing.tracing_tracer import Tracer
 from app.core.errors import (
-    CustomFeedbackUnavailableError,
     FeedbackFailedError,
     FeedbackInProgressError,
     FeedbackNotFoundError,
@@ -41,7 +40,6 @@ from ..ai.calls.interviews_feedback_turn import (
 )
 from ..ai.context.interviews_context import FeedbackScoreInputs, FeedbackWriteInputs
 from ..constants.interviews_constants import (
-    CUSTOM_FEEDBACK_UNAVAILABLE_MESSAGE,
     FEEDBACK_RUBRIC_VERSION,
     FeedbackStatus,
     InterviewMode,
@@ -66,6 +64,8 @@ class _Interview(NamedTuple):
     # The effective one: the stored summary when there is one, else the original.
     job_description: str | None
     summary_used: bool
+    # A custom interview's feedback calls are traced without their text (the pasted questions are private).
+    redact: bool
 
 
 class _Claim(NamedTuple):
@@ -137,9 +137,6 @@ class FeedbackService:
         claimed."""
         bind_log_context(session=str(session_id))
         session = owned_session(self.repo, user, session_id)
-        # Temporary guard: C3 adds feedback for custom interviews and deletes this check.
-        if session.mode == InterviewMode.custom:
-            raise CustomFeedbackUnavailableError(CUSTOM_FEEDBACK_UNAVAILABLE_MESSAGE)
         if session.status != SessionStatus.completed:
             raise InterviewNotCompletedError("Feedback is available once the interview is completed")
         interview = _Interview(
@@ -149,6 +146,7 @@ class FeedbackService:
             InterviewType(session.interview_type),
             session.job_description_summary or session.job_description,
             session.job_description_summary is not None,
+            session.mode == InterviewMode.custom,
         )
         existing = self.repo.get_feedback(session.id)
         if existing is not None and existing.status == FeedbackStatus.generated:
@@ -226,6 +224,7 @@ class FeedbackService:
                     interview.job_description,
                     threads,
                     interview.summary_used,
+                    interview.redact,
                 ),
                 deadline,
             )
@@ -257,7 +256,9 @@ class FeedbackService:
 
         written = self.generator.write(
             session_id,
-            FeedbackWriteInputs(interview.role, interview.level, interview.interview_type, overall, stored),
+            FeedbackWriteInputs(
+                interview.role, interview.level, interview.interview_type, overall, stored, interview.redact
+            ),
             [q.main_number for q in stored.questions],
             deadline,
         )

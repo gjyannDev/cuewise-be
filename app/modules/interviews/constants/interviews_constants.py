@@ -262,8 +262,6 @@ PROFILE_REQUIRED_MESSAGE = (
     "This interview is set to use your résumé, but you haven't uploaded one yet. Upload a résumé first, "
     "or start the interview without it."
 )
-# Feedback on a custom interview (the candidate's own questions) isn't built yet (C3).
-CUSTOM_FEEDBACK_UNAVAILABLE_MESSAGE = "Feedback isn't available for interviews made from your own questions yet."
 
 
 class JobTextFormat(StrEnum):

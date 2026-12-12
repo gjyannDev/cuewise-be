@@ -50,7 +50,7 @@ def test_a_served_label_is_picked_up_in_the_background_and_the_refresh_stops_on_
     registry = prompt_registry()
     client = FakeClient()
     client.prompts["interviews/feedback_write"] = LangfusePrompt(
-        "interviews/feedback_write", 7, registry.text("feedback_write_v1")
+        "interviews/feedback_write", 7, registry.text("feedback_write_v2")
     )
     tracer = Tracer(client, propagate=lambda **_: nullcontext())
     monkeypatch.setattr(main, "build_tracer", lambda _settings, environment: tracer)
@@ -64,7 +64,7 @@ def test_a_served_label_is_picked_up_in_the_background_and_the_refresh_stops_on_
             time.sleep(0.01)
 
         resolved = store.resolve("interviews/feedback_write")
-        assert (resolved.source, resolved.version) == ("langfuse", "feedback_write_v1")
+        assert (resolved.source, resolved.version) == ("langfuse", "feedback_write_v2")
         assert {call["label"] for call in client.prompt_calls} == {"production"}
         thread = store._thread
         assert thread is not None and thread.is_alive()

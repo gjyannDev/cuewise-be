@@ -24,7 +24,7 @@ from app.ai.prompts.prompts_context import (
     ContextManager,
     ContextTooLargeError,
 )
-from app.ai.tracing.tracing_tracer import Tracer
+from app.ai.tracing.tracing_tracer import REDACT_LABEL, Tracer
 from app.modules.interviews.ai.calls.interviews_feedback import (
     ScoreResult,
     WriteText,
@@ -212,6 +212,7 @@ class FeedbackGenerator:
                 temperature=self.score_temperature,
                 parse=lambda text: parse_score_reply(text, inputs.threads),
                 schema=ModelScore,
+                redact=inputs.redact,
             )
             parsed = attempts.parsed
             assert parsed is None or isinstance(parsed, ScoreResult)
@@ -256,6 +257,7 @@ class FeedbackGenerator:
                 max_tokens=self.write_max_tokens,
                 temperature=None,
                 parse=lambda text: parse_write_reply(text, main_numbers),
+                redact=inputs.redact,
             )
             parsed = attempts.parsed
             assert parsed is None or isinstance(parsed, WriteText)
@@ -285,6 +287,7 @@ class FeedbackGenerator:
         max_tokens: int,
         temperature: float | None,
         parse: Callable[[str], T],
+        redact: bool,
         schema: type[BaseModel] | None = None,
     ) -> _Attempts:
         """`schema` set: a structured call (the model fills it; `parse` still checks the text); else plain text."""
@@ -307,6 +310,7 @@ class FeedbackGenerator:
                     "prompt_source": built.source,
                     "attempt": attempt,
                     "budget_left_ms": budget_left_ms,
+                    **({REDACT_LABEL: True} if redact else {}),
                 },
                 "prompt_link": built.link,
             }

@@ -281,8 +281,8 @@ def _llm_by_default(llm):
 
 # A phrase only the decide prompt has (its role line, before the first placeholder), read from the prompt file.
 _DECISION_MARKER = prompt_registry().text("follow_up_decision_v1").splitlines()[1].split("{{")[0]
-_SCORE_MARKER = prompt_registry().text("feedback_score_v2").splitlines()[1].split("{{")[0]
-_WRITE_MARKER = prompt_registry().text("feedback_write_v1").splitlines()[1].split("{{")[0]
+_SCORE_MARKER = prompt_registry().text("feedback_score_v3").splitlines()[1].split("{{")[0]
+_WRITE_MARKER = prompt_registry().text("feedback_write_v2").splitlines()[1].split("{{")[0]
 _SUMMARY_MARKER = prompt_registry().text("job_description_summary_v2").splitlines()[1].split("{{")[0]
 
 

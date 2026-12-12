@@ -7,13 +7,14 @@ limits, `retry_skipped:no_time`, the failure codes and the Tracer steps are unch
 
 import json
 import uuid
+from contextlib import nullcontext
 
 from google.api_core import exceptions as gx
 from pydantic import PrivateAttr
 
 from app.ai.ai_config import ai_settings
 from app.ai.tracing.tracing_chat import TracerHandle
-from app.ai.tracing.tracing_tracer import Tracer
+from app.ai.tracing.tracing_tracer import REDACT_LABEL, REDACTED, Tracer
 from app.modules.interviews.ai.calls.interviews_feedback import (
     FeedbackThread,
     ThreadTurn,
@@ -41,6 +42,7 @@ from app.modules.interviews.constants.interviews_constants import (
     QuestionKind,
 )
 from tests.ai.tracing.test_tracing import FakeClient
+from tests.fake_langfuse import FakeLangfuse
 from tests.fakes.fakes_chat import FakeChatModel, fake_reply
 
 B = QuestionCategory.behavioral
@@ -95,7 +97,9 @@ def generator(model, clock=None, tracer=None) -> FeedbackGenerator:
 
 
 def score_inputs() -> FeedbackScoreInputs:
-    return FeedbackScoreInputs(JobRole.backend, Level.junior, InterviewType.behavioral, None, THREADS)
+    return FeedbackScoreInputs(
+        JobRole.backend, Level.junior, InterviewType.behavioral, None, THREADS, summary_used=False, redact=False
+    )
 
 
 def score(model, *, seconds=60.0, clock=None, tracer=None):
@@ -109,7 +113,7 @@ def write(model, *, seconds=60.0):
     assert scored.result is not None
     stored = stored_scores(THREADS, scored.result.questions)
     inputs = FeedbackWriteInputs(
-        JobRole.backend, Level.junior, InterviewType.behavioral, compute_overall(scored.result.questions), stored
+        JobRole.backend, Level.junior, InterviewType.behavioral, compute_overall(scored.result.questions), stored, False
     )
     return gen.write(uuid.uuid7(), inputs, [1, 2], gen.deadline(seconds))
 
@@ -230,3 +234,87 @@ def test_generations_carry_the_feedback_labels():  # FR10, AC10
     assert (metadata["task"], metadata["attempt"]) == (FEEDBACK_SCORE_TASK, 1)
     assert "prompt_version" in metadata and metadata["budget_left_ms"] == 60000
     assert FEEDBACK_WRITE_TASK != FEEDBACK_SCORE_TASK
+
+
+# --- C3: a custom interview's feedback calls are redacted (FR6, EC9) ---
+
+
+def traced(*replies: str) -> tuple[FakeChatModel, FakeLangfuse]:
+    """A chat model with the tracer riding on it as the factory attaches it, over a fake Langfuse client."""
+    langfuse = FakeLangfuse()
+    model = FakeChatModel(list(replies))
+    model.callbacks = [TracerHandle(Tracer(langfuse, propagate=lambda **_: nullcontext()))]
+    return model, langfuse
+
+
+def generations(langfuse: FakeLangfuse) -> list[dict]:
+    return [o for o in langfuse.observations if o.get("as_type") == "generation"]
+
+
+def write_inputs(redact: bool = False) -> FeedbackWriteInputs:
+    scored = generator(FakeChatModel([score_json()])).score(uuid.uuid7(), score_inputs(), generator(None).deadline(60))
+    assert scored.result is not None
+    return FeedbackWriteInputs(
+        JobRole.backend,
+        Level.junior,
+        InterviewType.behavioral,
+        compute_overall(scored.result.questions),
+        stored_scores(THREADS, scored.result.questions),
+        redact,
+    )
+
+
+def assert_redacted(generation: dict, version_prefix: str) -> None:
+    assert generation["input"] == REDACTED and generation["output"] == REDACTED
+    assert generation["metadata"][REDACT_LABEL] is True and generation["metadata"]["prompt_version"].startswith(version_prefix)
+    assert QUOTE not in repr(generation) and "Main question 1?" not in repr(generation) and "led the" not in repr(generation)
+
+
+def test_a_redacted_score_call_stores_no_text_but_keeps_its_metadata():  # FR6
+    model, langfuse = traced(score_json())
+    gen = generator(model)
+
+    scored = gen.score(uuid.uuid7(), score_inputs()._replace(redact=True), gen.deadline(60))
+
+    assert scored.result is not None
+    [generation] = generations(langfuse)
+    assert_redacted(generation, "feedback_score")
+    assert generation["metadata"]["task"] == FEEDBACK_SCORE_TASK and generation["metadata"]["attempt"] == 1
+
+
+def test_a_redacted_write_call_stores_no_text_but_keeps_its_metadata():  # FR6
+    model, langfuse = traced(write_text())
+    gen = generator(model)
+
+    written = gen.write(uuid.uuid7(), write_inputs(redact=True), [1, 2], gen.deadline(60))
+
+    assert written.text is not None
+    [generation] = generations(langfuse)
+    assert_redacted(generation, "feedback_write")
+    assert generation["metadata"]["task"] == FEEDBACK_WRITE_TASK
+
+
+def test_the_default_feedback_calls_are_traced_in_full():  # EC9: a generated interview
+    model, langfuse = traced(score_json())
+    gen = generator(model)
+    gen.score(uuid.uuid7(), score_inputs(), gen.deadline(60))
+    write_model, write_langfuse = traced(write_text())
+    write_gen = generator(write_model)
+    write_gen.write(uuid.uuid7(), write_inputs(), [1, 2], write_gen.deadline(60))
+
+    for generation in generations(langfuse) + generations(write_langfuse):
+        assert generation["input"] != REDACTED and generation["output"] != REDACTED
+        assert REDACT_LABEL not in generation["metadata"]
+
+
+def test_a_retried_redacted_score_call_redacts_both_attempts():  # FR6
+    model, langfuse = traced("not json", score_json())
+    gen = generator(model)
+
+    scored = gen.score(uuid.uuid7(), score_inputs()._replace(redact=True), gen.deadline(60))
+
+    assert scored.result is not None and len(scored.results) == 2
+    attempts = generations(langfuse)
+    assert len(attempts) == 2
+    for generation in attempts:
+        assert_redacted(generation, "feedback_score")

@@ -4,7 +4,7 @@ a fake clock, a fake wall clock, captured logs). Interviews are inserted as stor
 import json
 import logging
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -14,7 +14,8 @@ from sqlalchemy import func, select, update
 from app.ai.ai_config import ai_settings
 from app.ai.llm.llm_contract import LLMServerError
 from app.ai.prompts.prompts_context import ContextManager, Task
-from app.ai.tracing.tracing_tracer import Tracer
+from app.ai.tracing.tracing_chat import TracerHandle
+from app.ai.tracing.tracing_tracer import REDACT_LABEL, REDACTED, Tracer
 from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.modules.interviews.ai.calls.interviews_feedback import WriteText
@@ -52,6 +53,7 @@ from app.modules.interviews.dependencies.models.interviews_model import (
 from app.modules.interviews.repositories.interviews_repository import (
     InterviewsRepository,
 )
+from tests.fake_langfuse import FakeLangfuse
 from tests.fakes.fakes_provider import FakeProvider
 
 B, T = QuestionCategory.behavioral, QuestionCategory.technical
@@ -87,7 +89,18 @@ def wall():
 def interview(db):
     """Insert a stored interview: one main question per answer, optional follow-ups {main_number: [answers]}."""
 
-    def _make(user, answers=(ANSWER, ANSWER), *, status="completed", categories=None, follow_ups=None, jd=None):
+    def _make(
+        user,
+        answers=(ANSWER, ANSWER),
+        *,
+        status="completed",
+        categories=None,
+        follow_ups=None,
+        jd=None,
+        mode="generated",
+        question_texts=None,
+    ):
+        """`answers` entries may be None: a question the candidate never answered (no message row)."""
         follow_ups = follow_ups or {}
         categories = categories or [B] * len(answers)
         interview_type = "mixed" if len(set(categories)) > 1 else categories[0].value
@@ -100,12 +113,14 @@ def interview(db):
             question_count=len(answers),
             job_description=jd,
             status=status,
+            mode=mode,
         )
         db.add(session)
         db.flush()
         position = 0
         for number, (answer, category) in enumerate(zip(answers, categories, strict=True), start=1):
-            asked = [(QuestionKind.main, f"Main question {number}?", answer)]
+            text = question_texts[number - 1] if question_texts else f"Main question {number}?"
+            asked = [(QuestionKind.main, text, answer)]
             asked += [(QuestionKind.follow_up, f"Follow-up on {number}?", a) for a in follow_ups.get(number, [])]
             main_id = None
             for kind, text, reply in asked:
@@ -123,9 +138,12 @@ def interview(db):
                 main_id = main_id or question.id
                 db.add(question)
                 db.flush()
-                db.add(
-                    InterviewMessage(session_id=session.id, question_id=question.id, role=MessageRole.candidate, content=reply)
-                )
+                if reply is not None:
+                    db.add(
+                        InterviewMessage(
+                            session_id=session.id, question_id=question.id, role=MessageRole.candidate, content=reply
+                        )
+                    )
         session.current_position = position
         db.commit()
         return session.id
@@ -244,7 +262,7 @@ def test_a_completed_interview_gets_scored_written_and_stored(client, auth_heade
     stored = row(db, session_id)
     assert stored.status == FeedbackStatus.generated and stored.text_source == TextSource.llm
     assert stored.score_model == "fake-model" and stored.score_prompt_tokens and stored.write_prompt_tokens
-    assert stored.score_prompt_version == "feedback_score_v2" and stored.write_prompt_version == "feedback_write_v1"
+    assert stored.score_prompt_version == "feedback_score_v3" and stored.write_prompt_version == "feedback_write_v2"
     assert stored.finished_at is not None and stored.failure_reason is None
 
 
@@ -707,8 +725,8 @@ def test_the_trace_shows_a_score_step_and_a_write_step_with_their_checks(client,
     assert score["metadata"]["rubric_version"] == FEEDBACK_RUBRIC_VERSION and "budget_left_ms" in score["metadata"]
     assert score["output"]["outcome"] == "ok" and score["output"]["attempts"] == ["ok"]
     assert score["output"]["scores"] == {"q1": {c.value: 3 for c in CATEGORY_CRITERIA[B]}, "q2": {c.value: 3 for c in CATEGORY_CRITERIA[B]}}
-    assert score["output"]["prompt_version"] == "feedback_score_v2" and score["output"]["estimated_input_tokens"] > 0
-    assert write["output"] == {"outcome": "ok", "prompt_version": "feedback_write_v1", "attempts": ["ok"], "text_source": "llm"}
+    assert score["output"]["prompt_version"] == "feedback_score_v3" and score["output"]["estimated_input_tokens"] > 0
+    assert write["output"] == {"outcome": "ok", "prompt_version": "feedback_write_v2", "attempts": ["ok"], "text_source": "llm"}
     assert [(c["name"], c["as_type"], c["output"]) for c in recording.checks] == [
         ("check-score-reply", "guardrail", {"passed": True, "verdict": "ok"}),
         ("check-write-reply", "guardrail", {"passed": True, "verdict": "ok"}),
@@ -745,6 +763,165 @@ def test_a_failed_score_step_is_an_error_in_the_trace(client, auth_header, owner
     assert (score["level"], score["status_message"]) == ("ERROR", "invalid_reply:not_json")
     assert score["output"]["hint"] == hint_for("invalid_reply:not_json")
     assert recording.outputs[0]["outcome"] == "failed"
+
+
+# --- custom interviews (C3: FR1, FR2, FR6, FR7; EC1-EC6, EC9-EC11, EC14) ---
+
+PASTED = [
+    "ZQQUESTION one: how do you keep retries safe?",
+    "ZQQUESTION two: tell me about a queue you built.",
+    "ZQQUESTION three: what would you change?",
+]
+PASTED_ANSWER = f"{ANSWER} ZQANSWER"
+
+
+def custom_interview(interview, owner, **kwargs):
+    kwargs.setdefault("answers", (PASTED_ANSWER, PASTED_ANSWER))
+    return interview(owner, mode="custom", question_texts=PASTED[: len(kwargs["answers"])], **kwargs)
+
+
+def assert_no_pasted_text(*parts, answers=True, questions=True):
+    text = "\n".join(str(p) for p in parts)
+    assert ("ZQANSWER" not in text or not answers) and ("ZQQUESTION" not in text or not questions)
+
+
+def test_a_completed_custom_interview_gets_feedback_on_its_pasted_questions(
+    client, auth_header, owner, interview, happy, app_logs, recording, db
+):  # EC1, AC1, AC6
+    session_id = custom_interview(interview, owner)
+
+    r = post(client, auth_header, owner, session_id)
+
+    assert r.status_code == 201
+    body = r.json()
+    assert body["status"] == "generated" and body["overall"] == 3.0
+    assert [q["question"] for q in body["questions"]] == PASTED[:2]
+    assert set(body["questions"][0]["scores"]) == {c.value for c in CATEGORY_CRITERIA[B]}
+    assert len(happy.score.calls) == 1 and len(happy.write.calls) == 1
+    assert row(db, session_id).status == FeedbackStatus.generated
+    logs = "\n".join(rec.getMessage() for rec in app_logs.records)
+    trace = json.dumps([recording.traces, recording.steps, recording.checks, recording.outputs], default=str)
+    assert_no_pasted_text(logs, trace)  # the response itself shows the questions to their owner, by design
+    assert "ZQANSWER" not in r.text
+
+
+def test_an_in_progress_custom_interview_is_409_and_runs_nothing(client, auth_header, owner, interview, llm, db):  # EC2
+    r = post(client, auth_header, owner, custom_interview(interview, owner, status="in_progress"))
+
+    assert r.status_code == 409 and r.json()["error"]["code"] == "INTERVIEW_NOT_COMPLETED"
+    assert rows(db) == 0 and rows_of(llm) == 0
+
+
+def test_another_users_custom_interview_is_404_on_post_and_get(client, auth_header, make_user, owner, interview, llm, db):  # EC3
+    session_id = custom_interview(interview, owner)
+    other = make_user(email="other@example.com")
+
+    assert post(client, auth_header, other, session_id).status_code == 404
+    assert client.get(url(session_id), headers=auth_header(other)).status_code == 404
+    assert rows(db) == 0 and rows_of(llm) == 0
+
+
+def test_a_second_post_for_a_custom_interview_returns_the_stored_result(client, auth_header, owner, interview, happy, db):  # EC4
+    session_id = custom_interview(interview, owner)
+    first = post(client, auth_header, owner, session_id)
+
+    again = post(client, auth_header, owner, session_id)
+
+    assert again.status_code == 200 and again.json() == first.json()
+    assert len(happy.score.calls) == 1 and len(happy.write.calls) == 1 and rows(db) == 1
+
+
+def test_a_custom_interview_with_mostly_empty_answers_is_insufficient(
+    client, auth_header, owner, interview, llm, app_logs, recording
+):  # EC5, AC6
+    session_id = custom_interview(interview, owner, answers=(PASTED_ANSWER, SHORT, SHORT), categories=[B, B, B])
+
+    r = post(client, auth_header, owner, session_id)
+
+    assert r.status_code == 201 and r.json()["enough_evidence"] is False and r.json()["questions"] == []
+    assert rows_of(llm) == 0
+    logs = "\n".join(rec.getMessage() for rec in app_logs.records)
+    trace = json.dumps([recording.traces, recording.steps, recording.checks, recording.outputs], default=str)
+    assert_no_pasted_text(r.text, logs, trace)
+
+
+@pytest.mark.parametrize("mode", ["custom", "generated"])
+def test_an_unanswered_question_fails_the_same_way_for_custom_and_generated(client, auth_header, owner, interview, llm, db, mode):  # EC6
+    # The parser needs one verified quote per thread and an unanswered thread has no text to quote, so the score call
+    # fails for either mode (a limit of the feedback pipeline since U3b1, not of C3): parity is what is pinned here.
+    llm.script_score(score_json(categories=(B, B, B)), score_json(categories=(B, B, B)))
+    session_id = interview(owner, answers=(ANSWER, ANSWER, None), categories=[B, B, B], mode=mode)
+
+    r = post(client, auth_header, owner, session_id)
+
+    assert r.status_code == 502 and r.json()["error"]["code"] == "FEEDBACK_FAILED"
+    assert row(db, session_id).failure_reason == "invalid_reply:quote_not_found"
+
+
+def test_a_failed_score_for_a_custom_interview_is_a_generic_502_with_no_pasted_text(
+    client, auth_header, owner, interview, llm, app_logs, recording, db
+):  # EC10, AC6
+    llm.script_score("not json", "not json")
+    session_id = custom_interview(interview, owner)
+
+    r = post(client, auth_header, owner, session_id)
+
+    assert r.status_code == 502 and row(db, session_id).status == FeedbackStatus.failed
+    logs = "\n".join(rec.getMessage() for rec in app_logs.records)
+    trace = json.dumps([recording.traces, recording.steps, recording.checks, recording.outputs], default=str)
+    assert_no_pasted_text(r.text, logs, trace)
+
+
+def test_a_failing_write_for_a_custom_interview_falls_back_to_the_template(client, auth_header, owner, interview, llm, db):  # EC11
+    llm.script_score(score_json())
+    llm.script_write("not the format", "still not the format")
+    session_id = custom_interview(interview, owner)
+
+    r = post(client, auth_header, owner, session_id)
+
+    assert r.status_code == 201 and row(db, session_id).text_source == TextSource.template
+
+
+@pytest.mark.parametrize("mode", ["custom", "generated"])
+def test_only_a_custom_interviews_feedback_generations_are_redacted(client, auth_header, owner, interview, happy, mode):  # EC9, AC5
+    langfuse = FakeLangfuse()
+    happy.chat.callbacks = [TracerHandle(Tracer(langfuse, propagate=lambda **_: nullcontext()))]
+    session_id = interview(owner, mode=mode)
+
+    assert post(client, auth_header, owner, session_id).status_code == 201
+
+    generations = [o for o in langfuse.observations if o.get("as_type") == "generation"]
+    assert [g["metadata"]["task"] for g in generations] == [FEEDBACK_SCORE_TASK, FEEDBACK_WRITE_TASK]
+    for generation in generations:
+        redacted = mode == "custom"
+        assert (generation["input"] == REDACTED) is redacted and (generation["output"] == REDACTED) is redacted
+        assert generation["metadata"].get(REDACT_LABEL, False) is redacted
+        assert generation["metadata"]["prompt_version"] in {"feedback_score_v3", "feedback_write_v2"}
+
+
+def test_a_feedback_row_stored_on_the_old_versions_is_returned_unchanged(client, auth_header, owner, interview, llm, db):  # EC14
+    session_id = custom_interview(interview, owner)
+    db.add(
+        InterviewFeedback(
+            id=uuid.uuid7(),
+            session_id=session_id,
+            status=FeedbackStatus.generated,
+            enough_evidence=False,
+            rubric_version=FEEDBACK_RUBRIC_VERSION,
+            started_at=START,
+            score_prompt_version="feedback_score_v2",
+            write_prompt_version="feedback_write_v1",
+        )
+    )
+    db.commit()
+
+    posted = post(client, auth_header, owner, session_id)
+    got = client.get(url(session_id), headers=auth_header(owner))
+
+    assert posted.status_code == 200 and got.status_code == 200 and posted.json() == got.json()
+    assert rows_of(llm) == 0
+    stored = row(db, session_id)
+    assert (stored.score_prompt_version, stored.write_prompt_version) == ("feedback_score_v2", "feedback_write_v1")
 
 
 # --- storage (AC19, EC24) ---

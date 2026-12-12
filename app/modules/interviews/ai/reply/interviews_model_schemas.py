@@ -43,7 +43,7 @@ class ModelQuestionScore(BaseModel):
 
 
 class ModelScore(BaseModel):
-    """The feedback score call's reply (feedback_score_v2), same shape as `_RawScoreReply` with every field required.
+    """The feedback score call's reply (feedback_score_v3), same shape as `_RawScoreReply` with every field required.
     Nested, with a map for `scores`: Gemini's JSON-schema mode has to take it (checked by the feedback eval). Extra
     top-level keys are ignored, not refused, as `_RawScoreReply` ignores a stated `overall`: the code computes it."""
 

@@ -52,12 +52,6 @@ class InterviewNotCompletedError(ConflictError):
     code = "INTERVIEW_NOT_COMPLETED"
 
 
-class CustomFeedbackUnavailableError(ConflictError):
-    """Feedback for an interview made of the candidate's own questions isn't built yet (C3)."""
-
-    code = "CUSTOM_FEEDBACK_UNAVAILABLE"
-
-
 class FeedbackInProgressError(ConflictError):
     code = "FEEDBACK_IN_PROGRESS"
 

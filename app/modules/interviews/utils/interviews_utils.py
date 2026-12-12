@@ -101,7 +101,7 @@ def build_transcript(
 # Matches an opening or closing tag the app uses to fence data, in any case, so untrusted text can't close its own
 # block or fake the app's status block.
 APP_TAG = re.compile(
-    r"<\s*/?\s*(job_description|interview_status|question_thread|answer|feedback_scores|reference_notes|candidate_profile)\s*>",
+    r"<\s*/?\s*(job_description|interview_status|question_thread|question|answer|feedback_scores|reference_notes|candidate_profile)\s*>",
     re.IGNORECASE,
 )
 

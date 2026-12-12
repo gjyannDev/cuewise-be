@@ -417,7 +417,10 @@ class FeedbackScoreInputs(NamedTuple):
     # The effective one: the stored summary when there is one, else the original.
     job_description: str | None
     threads: Sequence[FeedbackThread]
-    summary_used: bool = False
+    summary_used: bool
+    # True for a custom interview: its pasted questions and the answers must not reach Langfuse. Required, so a new
+    # caller has to decide: a forgotten flag would trace private text.
+    redact: bool
 
 
 class FeedbackWriteInputs(NamedTuple):
@@ -429,6 +432,8 @@ class FeedbackWriteInputs(NamedTuple):
     # Computed by the code; the model is told it, never asked for it.
     overall: float
     result: StoredResult
+    # True for a custom interview: its pasted question texts must not reach Langfuse. Required, like the score's.
+    redact: bool
 
 
 class FeedbackScore:
@@ -463,7 +468,15 @@ class FeedbackScore:
                 if len(answer) > self.cap:
                     answer = answer[: self.cap] + TRUNCATION_MARKER
                     truncated += 1
-                lines += [f"{label}: {neutralize_app_tags(turn.question)}", "<answer>", answer, "</answer>"]
+                lines += [
+                    f"{label}:",
+                    "<question>",
+                    neutralize_app_tags(turn.question),
+                    "</question>",
+                    "<answer>",
+                    answer,
+                    "</answer>",
+                ]
             lines.append("</question_thread>")
             parts.append("\n".join(lines))
         parts.append(f"Score all {len(inputs.threads)} question threads above.")
@@ -495,7 +508,12 @@ class FeedbackWrite:
         lines = ["<feedback_scores>", f"Overall: {inputs.overall:.1f} out of 5 (computed by the app)"]
         questions = inputs.result.questions
         for q in questions:
-            lines.append(f"Main question {q.main_number} ({q.category.value}): {neutralize_app_tags(q.question)}")
+            lines += [
+                f"Main question {q.main_number} ({q.category.value}):",
+                "<question>",
+                neutralize_app_tags(q.question),
+                "</question>",
+            ]
             lines.append("Scores: " + ", ".join(f"{c.value} {value}" for c, value in q.scores.items()))
             lines += [
                 f'- {e.criterion.value}: "{neutralize_app_tags(e.quote)}" ({neutralize_app_tags(e.reason)})'

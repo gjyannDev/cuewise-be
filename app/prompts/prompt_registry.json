@@ -39,6 +39,27 @@
         "score_max",
         "score_min"
       ],
+      "status": "archived",
+      "route": "interviews/feedback_score"
+    },
+    "feedback_score_v3": {
+      "file": "feedback_score_v3.md",
+      "sha256": "3d73de21c78c1f3010eb76b51dae53fa88dbe64d501303e986858892e9012275",
+      "date": "2026-12-12",
+      "note": "Each question sits inside <question> tags and is data like the answers (pasted questions in custom interviews).",
+      "variables": [
+        "criteria",
+        "interview_type",
+        "level",
+        "level_group",
+        "quote_max",
+        "quote_min",
+        "reason_max",
+        "role",
+        "rubric",
+        "score_max",
+        "score_min"
+      ],
       "status": "live",
       "route": "interviews/feedback_score"
     },
@@ -47,6 +68,26 @@
       "sha256": "ab14d40d9c40d614064343418ffbfc2eddbc066da0288b7f9309242e16e83b8f",
       "date": "2026-11-06",
       "note": "Writes the coaching text from the stored scores and evidence, never from the answers.",
+      "variables": [
+        "improvements_count",
+        "interview_type",
+        "item_max",
+        "level",
+        "next_steps_count",
+        "note_max",
+        "role",
+        "strengths_count",
+        "summary_max",
+        "tone"
+      ],
+      "status": "archived",
+      "route": "interviews/feedback_write"
+    },
+    "feedback_write_v2": {
+      "file": "feedback_write_v2.md",
+      "sha256": "0be78cbedd855c86f704537dc7730b291846ff9efd1c77a7816e9e609241e1e9",
+      "date": "2026-12-12",
+      "note": "Each main question's text sits inside <question> tags and is data like the quotes.",
       "variables": [
         "improvements_count",
         "interview_type",
@@ -428,8 +469,8 @@
     "interviews/full_history": "interviewer_v1",
     "interviews/follow_up_decision": "follow_up_decision_v1",
     "interviews/job_description_summary": "job_description_summary_v2",
-    "interviews/feedback_score": "feedback_score_v2",
-    "interviews/feedback_write": "feedback_write_v1",
+    "interviews/feedback_score": "feedback_score_v3",
+    "interviews/feedback_write": "feedback_write_v2",
     "profile/profile_extract": "profile_extract_v1"
   },
   "experiment_routes": [

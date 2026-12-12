@@ -1,13 +1,17 @@
 """POST /api/v1/interviews/custom: an interview made of the candidate's own pasted questions (spec: c1-custom-backend)."""
 
+import json
 import uuid
 
 import pytest
 from sqlalchemy import func, select
 
+from app.modules.interviews.ai.calls.interviews_feedback import WriteText
 from app.modules.interviews.constants.interviews_constants import (
+    CATEGORY_CRITERIA,
     CLOSING_REACTIONS,
     REACTION_POOLS,
+    QuestionCategory,
 )
 from app.modules.interviews.dependencies.models.interviews_knowledge_model import (
     InterviewSessionChunk,
@@ -219,28 +223,52 @@ def test_a_stale_question_id_is_409(custom, answer):  # AC4, EC15
     assert r.json()["error"]["code"] == "QUESTION_NOT_CURRENT"
 
 
-# --- Feedback is refused for a custom interview until C3 ---
+# --- Feedback for a custom interview (C3 lifted C1's refusal) ---
 
 
 def _feedback(client, auth_header, user, session_id):
     return client.post(f"{INTERVIEWS}/{session_id}/feedback", headers=auth_header(user))
 
 
-@pytest.mark.parametrize("finish", [False, True], ids=["in-progress", "completed"])
-def test_feedback_for_a_custom_interview_is_409_and_runs_nothing(
-    client, auth_header, start_custom, make_user, answer, llm, db, finish
-):  # AC7, EC18
+def test_a_finished_custom_interview_gets_feedback_on_its_pasted_questions(
+    client, auth_header, start_custom, make_user, answer, llm, db
+):  # C3 AC1, EC1 (replaces C1's refusal)
+    quote = "moved the billing retries onto a queue"
+    text = f"At my last job I {quote} so customers were never charged twice, and support tickets dropped by half."
+    scores = {c.value: 3 for c in CATEGORY_CRITERIA[QuestionCategory.technical]}
+    llm.script_score(
+        json.dumps(
+            {
+                "enough_evidence": True,
+                "questions": [
+                    {
+                        "main_number": 1,
+                        "scores": scores,
+                        "evidence": [{"criterion": "correctness", "quote": quote, "reason": "Names the change."}],
+                    }
+                ],
+            }
+        )
+    )
+    llm.script_write(
+        WriteText(
+            "You gave a clear answer.",
+            ("You named the change.", "You gave a result."),
+            ("Add the trade-offs.", "Keep it shorter."),
+            ("Practise it out loud.",),
+            {1: "Good; add a number."},
+        ).render()
+    )
     owner = make_user()
-    body = start_custom(owner, questions=["Only?"]).json()
-    if finish:
-        answer(owner, body["session"]["id"], body["current_question"]["id"])
+    body = start_custom(owner, interview_type="technical", questions=["Only pasted question?"]).json()
+    answer(owner, body["session"]["id"], body["current_question"]["id"], text)
 
     r = _feedback(client, auth_header, owner, body["session"]["id"])
 
-    assert r.status_code == 409
-    assert r.json()["error"]["code"] == "CUSTOM_FEEDBACK_UNAVAILABLE"
-    assert db.scalar(select(func.count()).select_from(InterviewFeedback)) == 0
-    _no_llm_call(llm)
+    assert r.status_code == 201
+    assert [q["question"] for q in r.json()["questions"]] == ["Only pasted question?"]
+    assert set(r.json()["questions"][0]["scores"]) == set(scores)
+    assert db.scalar(select(func.count()).select_from(InterviewFeedback)) == 1
 
 
 def test_feedback_for_another_users_custom_interview_is_404(client, auth_header, custom, make_user):  # AC7, EC18
