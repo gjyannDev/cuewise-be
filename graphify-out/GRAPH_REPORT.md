@@ -1,110 +1,110 @@
 # Graph Report - cuewise-be  (2026-12-12)
 
 ## Corpus Check
-- 719 files · ~772,398 words
+- 727 files · ~791,796 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 14 file(s) not represented in the graph (top: .jsonl 5, (none) 4, .example 1)
 
 ## Summary
-- 10239 nodes · 27944 edges · 459 communities (392 shown, 67 thin omitted)
-- Extraction: 79% EXTRACTED · 21% INFERRED · 0% AMBIGUOUS · INFERRED: 5803 edges (avg confidence: 0.94)
+- 10372 nodes · 28311 edges · 491 communities (424 shown, 67 thin omitted)
+- Extraction: 79% EXTRACTED · 21% INFERRED · 0% AMBIGUOUS · INFERRED: 5902 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3bd0fd4d`
+- Built from commit: `9c2bed72`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - test_langchain_behaviour.py
 - LLMServerError
-- test_generation_arms.py
+- FakeEmbedder
 - test_interview_report.py
 - test_ranking_verdict.py
-- errors.py
-- interviews_feedback_evals.py
+- test_speech.py
+- test_tracing.py
 - interviews_job_url_service.py
-- interviews_context.py
+- errors.py
 - test_summary_evals.py
-- ContextManager
+- interviews_shared_dependencies.py
 - test_list_interviews.py
 - Implementation: Role-Based Access Control (single JWT)
 - Implementation: UUID primary keys
 - interviews_rag_evals.py
 - test_deepgram.py
-- FeedbackSettings
-- RateLimiter
+- main.py
+- test_create_admin.py
 - test_safe_fetch.py
-- interviews_answer_service.py
+- AnswerService
 - DeepgramSynthesizer
 - cuewise-be
-- PageParams
+- Implementation Steps
 - 5. What can go wrong
 - test_feedback_endpoint.py
 - JobRole
 - decode_token
 - interviews_evals.py
-- WindowLedger
-- interviews_answer_controller.py
-- FakeChatModel
+- test_reference_note_context.py
+- User
+- test_chat.py
 - Implementation: U8c3 — Fallback to the old voice flow
-- RetrievalService
+- .retrieve
 - test_profile_eval_metrics.py
 - retrieval_run_scores
 - QuestionTurn
-- Implementation Steps
+- fakes_clients.py
 - Implementation: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)
 - test_error_handling.py
 - run_scenario
 - Blind ranking
-- llm
+- setup_logging
 - test_transcribe.py
 - test_config.py
-- test_speech_contracts.py
+- split_wait_phrase
 - 4. How it works
-- WithInterviewData
+- InterviewerInputs
 - test_context_strategies.py
-- Learn: Layered architecture (route -> controller -> service -> repository)
-- fake_reply
+- test_guards.py
+- interviews_feedback.py
 - test_start_llm.py
 - test_job_url.py
 - Feature: Résumé-aware interview (Slice 8d)
 - interviews_report.py
-- test_context.py
-- Completed Steps
+- interviews_live_summary.py
+- read_rankings
 - test_live_turn_service.py
-- KnowledgeRepository
+- build_chat_model
 - Rules
 - prompts_sync.py
-- interviews_feedback_service.py
-- FakeEmbedder
+- FeedbackService
+- test_retrieval_service.py
 - test_feedback_contract.py
 - test_profile_routes.py
 - test_retrieval_case_set.py
 - test_live_summary.py
-- auth_model.py
+- auth_dependencies.py
 - test_job_url_utils.py
-- main
-- test_chat_stream.py
+- interview_report.py
+- test_chat_contract.py
 - test_live_token.py
-- test_speech.py
+- get_current_user
 - Implementation: Résumé upload and candidate profile (Slice 8c)
-- test_a_valid_docx_gives_its_paragraphs_then_its_table
-- scrub_contacts
+- CandidateProfile
+- case
 - ErrorResponse
-- main.py
+- LLMResult
 - profile_resume_files.py
-- FakeProvider
 - test_evals.py
+- failed
 - topic_order_verdicts
 - test_follow_ups.py
-- .record_turn
-- parse_write_reply
+- Implementation Steps
+- test_profile_context.py
 - test_agent_call.py
 - Feature: Knowledge-Base RAG for the Question Writer (Slice 8a)
 - test_prompt_store.py
-- Learn: Context management (what to send, and what it costs)
-- Cuewise BE — Project Instructions
+- hints_of
+- SettingsGroup
 - test_settings_base.py
 - Langfuse Observability
 - test_stream_turn.py
@@ -113,37 +113,37 @@
 - load_registry
 - InterviewCall
 - check_prompts
-- test_profile_redaction.py
+- FollowUpAction
 - test_profile_read_resume.py
 - Interviewer
-- LLMRequestError
+- FakeProvider
 - test_create_interview.py
-- Feature: Langfuse Tracing
+- Implementation: Follow-up Questions (decide / write split)
 - Langfuse Dataset Construction
 - parse_log
 - Feature: Résumé upload and candidate profile (Slice 8c)
-- Tracer
-- test_stream_answer.py
-- clean_profile
+- FakeLangfuse
+- test_answer_stream.py
+- Implementation: U3a LangChain foundation + first chains
 - Langfuse
-- Learnings: U5a — Measure (do the notes help, and is the retrieval eval honest?)
-- ReferenceNote
+- test_posting_summaries.py
+- merge_note_rankings
 - Implementation: U5d — Focus the questions
 - The fundamentals
 - Langfuse Implementation Notes
-- FakeSynthesizer
-- run_generation
+- test_reply_contract.py
+- test_eval_runs.py
 - Blind ranking
 - Feature: Agentic Workflow v2 (debug, review-feature, gated loop)
-- test_retrieval_eval.py
-- Implementation Plan: U5a — Measure (do the notes help, and is the retrieval eval honest?)
+- KnowledgeRepository
+- PhaseChanged
 - summarize_job_description
 - interviews_report_render.py
 - Implementation: AI module restructure
 - Langfuse Dataset Construction
 - Langfuse v4 project migration
 - Implementation: C2 — Custom Interviewer page
-- build_context_manager
+- interviews_context.py
 - Judge Calibration
 - profile_resume_utils.py
 - test_feedback_turn.py
@@ -152,17 +152,17 @@
 - Prompt Engineering
 - test_live_caller.py
 - Langfuse Implementation Notes
-- interviews_knowledge_utils.py
-- test_knowledge_ingest_cli.py
+- Completed Steps
+- interviews_knowledge_ingest.py
 - Feature: Context Management for the Interview LLM Calls
 - Implementation: T1 — Time-based interviews
 - Langfuse v4 project migration
 - Judge Calibration
-- SafeFetcher
+- interviews_job_url_dependencies.py
 - Implementation: Langfuse experiments for the interviews evals
 - Prompt Engineering
 - Implementation: Résumé-aware interview (Slice 8d)
-- Implementation: U3b2 — Retrieval on LangChain
+- interviews_retrieve.py
 - Implementation: Agentic Workflow v2
 - Implementation: U8a — LiveKit spike
 - test_start_reference_notes.py
@@ -171,7 +171,7 @@
 - Implementation: Interview Feedback and Scoring (Slice 6)
 - .routes
 - interviews_job_url_utils.py
-- test_chat_contract.py
+- test_a_valid_docx_gives_its_paragraphs_then_its_table
 - Implementation Plan: U8c3 — Fallback to the old voice flow
 - Feature: U8c3 — Fallback to the old voice flow
 - Implementation Plan: U8f — Live call screen
@@ -179,32 +179,32 @@
 - Implementation: LLM as the Interviewer (it asks the questions)
 - exception_handlers.py
 - test_custom_interview.py
-- Implementation Plan: U8c1 — Turn-taking and timing
+- Speaker
 - Implementation Plan: C2 — Custom Interviewer page
-- test_reply_contract.py
-- Feature: U8b2a — The agent runs a saved interview
-- TurnTakingCounts
+- follow_up
+- Implementation: U2 — One tenacity retry policy for the AI call layer
+- FakeSpeaker
 - Blind ranking
-- CandidateProfile
+- profile_reply.py
 - Feature: U1 structlog (structured JSON logs)
-- live_caller.py
+- Call
 - U3b1 stage 2 (decide on LangChain, structured output) vs. the baseline
-- Any
-- stream_write
+- Tracer
+- Criterion
 - ChatTrace
 - Feature: U5a — Measure (do the notes help, and is the retrieval eval honest?)
 - Implementation: U8c1 — Turn-taking and timing
 - test_prompt_sync.py
-- test_turn_unavailable.py
+- LLMTimeoutError
 - test_turn_budget.py
 - Platform and DevOps practice
-- Implementation Plan: T1 — Time-based interviews
+- Implementation: U5n — Make the notes help
 - Implementation: Context Management for the Interview LLM Calls
-- types.py
+- test_transcript.py
 - users_utils.py
 - Implementation Plan: Context Management for the Interview LLM Calls
 - Feature: U8c2 — Barge-in
-- Feature: U3b1 Interview calls on LangChain
+- FeedbackEvalCase
 - Implementation: U8b2a — The agent runs a saved interview
 - Implementation: U8b1 — Live token route
 - Feature: U8b2b — Repeat, finish on feedback, measure
@@ -221,44 +221,44 @@
 - Behavioral notes for experienced candidates
 - Mobile architecture and releases
 - Mobile fundamentals
-- url
+- Feature: U8b1 — Live token route
 - Communication and priorities
 - Engineering habits
 - Senior judgement
-- Learn: a provider fallback chain (U3c, built; real-model runs pending)
+- Feature: Langfuse Tracing
 - Design fundamentals
 - DevOps fundamentals
 - Test strategy and quality leadership
 - Quality assurance basics
 - Writing a knowledge-base note (guide)
-- Implementation Plan: Follow-up Questions (decide / write split)
+- Learnings: U5a — Measure (do the notes help, and is the retrieval eval honest?)
 - Template (copy to app/modules/interviews/data/knowledge/<topic>.md, then replace everything below the header; roles: see note-guide.md)
 - Implementation Plan: U8b2b — Repeat, finish on feedback, measure
 - 9d04cd22055a_use_uuid_primary_key_for_users.py
-- Call
+- ._hear
 - Implementation Plan: Three New Interview Roles (designer, qa, devops)
 - Feature: U5n — Make the notes help
-- Implementation: U4 Prompt Registry
+- prompt_template
 - test_note_rubric_warnings.py
 - Feature: AI module restructure (`app/ai/` by capability)
 - test_layers.py
 - Feature: Job URL (Slice 8b)
 - turn
-- interviews_schema.py
-- prompt_registry
-- profile_controller.py
-- realtime_factory.py
+- InterviewCreateIn
+- QuestionCategory
+- Feature: C1 — Custom interviews in the backend
+- test_realtime_livekit.py
 - feedback_score_v1.md
-- LLMTimeoutError
+- interviews/conftest.py
 - feedback_score_v2.md
 - Implementation: Interview History List (backend)
 - Implementation: U5a — Measure (do the notes help, and is the retrieval eval honest?)
 - feedback_write_v1.md
 - follow_up_decision_v1.md
-- Learn: Prompt registry (one place for prompt versions and routing)
+- Role
 - Feature: T1 — Time-based interviews
 - test_decide.py
-- pytest
+- Implementation: Start an Interview (backend)
 - test_ai_config.py
 - Learn: Agentic workflow patterns (reflection, tool use, bounded autonomy)
 - Implementation Plan: Agentic Workflow v2
@@ -269,7 +269,7 @@
 - interviewer_v4.md
 - test_tracing_routes.py
 - interviewer_v5.md
-- InterviewQuestion
+- interviews_constants.py
 - upload_resume
 - FakeSdk
 - Implementation: Prompt Registry
@@ -277,22 +277,22 @@
 - interviewer_v6.md
 - interviewer_v6_json.md
 - interviewer_v7.md
-- Implementation: Three New Interview Roles (designer, qa, devops)
-- Learn: A speech layer that doesn't leak into features (STT + TTS for the interview room)
+- Feature: U8c1 — Turn-taking and timing
+- test_reaction_pick.py
 - Implementation: Knowledge-Base RAG for the Question Writer (Slice 8a)
 - Implementation Steps
 - interview-room/README.md
 - test_gateway.py
 - ReplyAttempts
 - interviewer_v7_json.md
-- test_write.py
+- FakeChatModel
 - interviewer_v8.md
 - interviewer_v8_json.md
 - Setup complete-behavioral-junior
-- User
+- Implementation: Langfuse Tracing
 - Feature: U5d — Focus the questions
-- AiSettings
-- interviews_live_turn_service.py
+- Implementation: Settings refactor (grouped, owned by their users)
+- FakeSleep
 - job_description_summary_v1.md
 - job_description_summary_v2.md
 - test_generation_eval.py
@@ -311,25 +311,25 @@
 - Setup neither-backend-junior
 - test_retry_budget.py
 - Implementation Plan: Job URL (Slice 8b)
-- setup_logging
+- total
 - Setup neither-devops-mid
 - Setup notes-designer-mid
 - Implementation: U3c — Fallback chain, question bank removal, old LLM layer deleted
-- RetryPolicy
+- LLMError
 - AgentAudio
-- Implementation Plan: U4 Prompt Registry
-- Learn: the interviewer agent that runs a saved interview (U8b2a)
+- How to evaluate an AI feature: from the command to the fix
+- Implementation Plan: U8b2a — The agent runs a saved interview
 - Learn: the fallback to the old voice flow (U8c3)
 - Setup notes-devops-senior
 - Setup notes-fullstack-mid
 - Setup notes-mobile-mid
 - Setup notes-qa-junior
-- Learn: Knowledge-base RAG for the question writer (Slice 8a)
+- Implementation: Three New Interview Roles (designer, qa, devops)
 - Setup strong-backend-mid
 - GoogleEmbedder
 - .stream
 - Mic
-- read_wav
+- Clip
 - Interview Modes Roadmap (Cuewise)
 - Implementation Plan: U8b1 — Live token route
 - Setup strong-backend-mid-no-jd+resume
@@ -338,95 +338,127 @@
 - Langfuse
 - interviewer_v10.md
 - interviewer_v9.md
-- to_llm_error
+- Implementation: U8c2 — Barge-in
 - Learn: Turn-taking and timing in a live voice interview (U8c1)
 - test_get_interview.py
-- tests/conftest.py
+- test_answer_llm.py
 - U5n: notes per input case vs the notes-on baseline
 - ._provider_call
 - Learn: the live call screen (U8f)
-- hint_for
+- ._attempts
 - bind_log_context
 - U5d: topic order per input case vs U5n's shipped prompts
 - test_streamed_reply.py
-- Implementation: Layered Modules (route -> controller -> service -> repository)
-- Implementation Plan: Langfuse Tracing
+- test_turn_unavailable.py
+- Learnings: U5d — Focus the questions
 - Feature: U3c — Fallback chain, question bank removal, old LLM layer deleted
-- test_transcript.py
-- interviews_constants.py
+- prompt_registry
+- uuid
 - safe_fetch.py
-- Feature: U8c1 — Turn-taking and timing
-- Implementation: Follow-up Questions (decide / write split)
+- build_live_stt
+- Implementation: C3 — Feedback on custom interviews
 - Learn: Résumé-aware interview (Slice 8d)
-- ModelDecision
+- U0 baselines
 - test_answer_interview.py
 - interviewer_v13.md
 - interviewer_v11.md
 - interviewer_v11_json.md
 - interviewer_v12.md
 - interviewer_v12_json.md
-- LangChain in Cuewise: a walkthrough from `main.py` to the model call
-- Slices in detail
+- test_tracing_lifespan.py
+- Feature: C3 — Feedback on custom interviews
 - interviewer_v13_json.md
-- Learn: The LLM as the interviewer (Slice 2): prompts, structured output, injection
+- Implementation Plan: Résumé upload and candidate profile (Slice 8c)
 - Learn: custom interviews in the backend (C1)
 - test_log_context.py
-- split_wait_phrase
-- Langfuse Prompt Migration
-- .with_structured_output
-- interviews_agent_main.py
+- Implementation: U8b2b — Repeat, finish on feedback, measure
+- test_answer_with_profile.py
+- ._next
+- test_agent_livekit.py
 - Project
-- complete_chat
-- build_usage_report
-- Langfuse Prompt Migration
-- ._ordered
-- build_embedder
+- llm
+- Implementation Steps
+- Implementation Plan: U5n — Make the notes help
+- BaseModel
+- Implementation Plan: AI module restructure (`app/ai/` by capability)
 - Learnings: U5n — Make the notes help
-- ._generate
-- FakeTranscriber
-- StreamedTurn
+- _RoutedChatModel
+- Implementation Plan: UUID primary keys
+- FeedbackCaseResult
 - Feature: Interview Feedback and Scoring (Slice 6)
-- test_keyterms.py
+- Learn: Context management (what to send, and what it costs)
 - Feature: U8f — Live call screen
-- LLMError
-- test_answer_llm.py
+- ContextManager
+- Implementation Plan: Follow-up Questions (decide / write split)
 - Implementation: SSE Streaming of the Interview Turn (Slice 4)
 - Slices in detail
 - Implementation Plan: Knowledge-Base RAG for the Question Writer (Slice 8a)
 - Learn: Adding interview roles (designer, qa, devops)
 - .chat
-- feedback_dataset_items
-- Strategy
-- InterviewFeedback
+- Implementation Plan: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)
+- Implementation Plan: Interview Feedback and Scoring (Slice 6)
+- Learn: Rubrics, scoring and an LLM as the judge (Slice 6: end-of-interview feedback)
 - Langfuse CI/CD
-- Implementation Plan: Split interviews_dependencies.py by responsibility
-- Findings
+- test_context_controller.py
+- Feature: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)
 - sortable
-- note_parsing.py
+- Implementation: U3b2 — Retrieval on LangChain
 - livekit_protocol_room
-- _Usage
-- answered
-- test_a_sorted_page_costs_the_same_queries_whatever_its_size
-- .validate
+- RequestContextMiddleware
+- run_feedback_case
+- Feature: Role-Based Access Control (single JWT)
+- Learn: A prompt registry with Langfuse Prompt Management (U4)
+- Implementation Plan: Résumé-aware interview (Slice 8d)
 - Learn: Résumé upload and the candidate profile (Slice 8c)
 - profile_extract_v1.md
-- U3c (provider chain, question bank removed, old layer deleted) vs. the baseline
+- Feature: SSE Streaming of the Interview Turn (Slice 4)
+- .load
 - U4 (prompt registry, prompts as LangChain templates) vs. the baseline
 - Langfuse CI/CD
-- interviews_utils.py
+- Implementation Plan: Interview History List (backend)
+- Implementation Steps
+- test_llm_fixture.py
+- run_task
+- Role
+- Implementation Plan: U4 Prompt Registry
+- test_job_description_summary.py
+- 5. What can go wrong
+- Learn: feedback for custom interviews (C3)
+- check_decision
+- C3 (feedback on custom interviews: fenced questions, `feedback_score_v3` + `feedback_write_v2`) vs. the baseline
+- Learn: counting barge-in (a candidate cutting a question short)
+- Learn: Langfuse experiments for the interviews evals
+- feedback_score_v3.md
+- feedback_write_v2.md
+- test_me.py
+- Settings
+- pytest
+- Langfuse Prompt Migration
+- Langfuse Prompt Migration
+- main
+- test_profile_evals.py
+- Findings
+- ResumeRefusal
 - BlockingClient
+- experiments
+- _read
+- _LostClaim
+- started
+- answered
+- test_a_sorted_page_costs_the_same_queries_whatever_its_size
+- started
 - lf
 
 ## God Nodes (most connected - your core abstractions)
-1. `Tracer` - 190 edges
-2. `FakeChatModel` - 185 edges
+1. `Tracer` - 193 edges
+2. `FakeChatModel` - 188 edges
 3. `FakeProvider` - 149 edges
 4. `User` - 146 edges
 5. `LLMError` - 143 edges
-6. `JobRole` - 142 edges
+6. `JobRole` - 143 edges
 7. `LLMResult` - 126 edges
-8. `Level` - 121 edges
-9. `InterviewQuestion` - 107 edges
+8. `Level` - 122 edges
+9. `InterviewQuestion` - 108 edges
 10. `LLMServerError` - 106 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -438,57 +470,57 @@
   docs/features/knowledge-base-rag/spec.md → app/ai/embeddings/embeddings_contract.py
 - `Functional` --references--> `Embedder`  [INFERRED]
   docs/features/knowledge-base-rag/spec.md → app/ai/embeddings/embeddings_contract.py
-- `Skills Consulted During Implementation` --references--> `GoogleEmbedder`  [INFERRED]
-  docs/features/u3b2-retrieval/task.md → app/ai/embeddings/embeddings_google.py
+- `Affected Files & Patterns` --references--> `build_embedder()`  [INFERRED]
+  docs/features/ai-module-restructure/plan.md → app/ai/embeddings/embeddings_factory.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (459 total, 67 thin omitted)
+## Communities (491 total, 67 thin omitted)
 
 ### Community 0 - "test_langchain_behaviour.py"
 Cohesion: 0.08
 Nodes (44): ChatGoogleGenerativeAI, Spike results (step 1, `tests/core/ai/test_langchain_behaviour.py`), GenerateContentResponse, google_ai_generativelanguage_v1beta_types, Any, chunks(), chunks(), _Flaky (+36 more)
 
 ### Community 1 - "LLMServerError"
-Cohesion: 0.09
-Nodes (61): anyio_lowlevel, LLMRateLimitError, LLMServerError, 5xx or a dropped connection: the provider's side failed., parse_retry_after(), raise_for_status(), The Retry-After header as seconds. Only the delta-seconds form is read; an HTTP…, Map a vendor's HTTP status to the typed errors; 200 passes. `retry_after` is… (+53 more)
+Cohesion: 0.10
+Nodes (52): anyio_lowlevel, LLMServerError, 5xx or a dropped connection: the provider's side failed., parse_retry_after(), raise_for_status(), The Retry-After header as seconds. Only the delta-seconds form is read; an HTTP…, Map a vendor's HTTP status to the typed errors; 200 passes. `retry_after` is…, Any (+44 more)
 
-### Community 2 - "test_generation_arms.py"
-Cohesion: 0.12
-Nodes (44): parse_arms(), `--arms`: comma-separated arm letters (any case), at least two (a ranking…, ProviderChatModel, `route` is one provider, or a function from the call's system prompt to the…, AlignedEmbedder, notes_of(), parametrize, The generation eval's arms D and E (resume-aware-interview Step 9a; seam S5).… (+36 more)
+### Community 2 - "FakeEmbedder"
+Cohesion: 0.09
+Nodes (51): parse_arms(), `--arms`: comma-separated arm letters (any case), at least two (a ranking…, FakeEmbedder, Deterministic vectors (seeded by each text), or scripted ones per text so a…, ProviderChatModel, `route` is one provider, or a function from the call's system prompt to the…, AlignedEmbedder, backend_notes() (+43 more)
 
 ### Community 3 - "test_interview_report.py"
 Cohesion: 0.10
-Nodes (65): analysis(), answer(), emit_answer_turn(), emit_call(), emit_follow_up_turn(), emit_http(), emit_start(), html_for() (+57 more)
+Nodes (64): analysis(), answer(), emit_answer_turn(), emit_call(), emit_follow_up_turn(), emit_http(), emit_start(), html_for() (+56 more)
 
 ### Community 4 - "test_ranking_verdict.py"
-Cohesion: 0.12
-Nodes (37): GroupVariety, _print_group_verdicts(), ranking_verdict(), RankingReport, A U5n sheet: the verdict and topic variety of each input case, from the run's…, Do the notes help? Shown only when the notes arm (C) was ranked first in…, A group's topic variety: per arm, the mean over its setups of the distinct…, `groups`: setup -> input case; `competencies`: arm -> setup -> each repeat's… (+29 more)
+Cohesion: 0.11
+Nodes (40): GroupVariety, _print_group_verdicts(), ranking_verdict(), RankingReport, A U5n sheet: the verdict and topic variety of each input case, from the run's…, Read your filled-in sheet, print how often each arm ranked first, then post…, Do the notes help? Shown only when the notes arm (C) was ranked first in…, A group's topic variety: per arm, the mean over its setups of the distinct… (+32 more)
 
-### Community 5 - "errors.py"
+### Community 5 - "test_speech.py"
 Cohesion: 0.05
-Nodes (65): _cause(), _check_audio(), _log(), Logger, The generic half of every speech call: checks, vendor failures -> one 503, and…, What was said in `audio`, cut to `max_chars` and trimmed. `audio` may be one…, `text` spoken by the configured voice, as one whole clip. The caller decides…, synthesize() (+57 more)
+Nodes (47): NotFoundError, Response, UUID, The interview voice adapter, HTTP side: request -> VoiceService, domain result…, The clip with the media type the synthesizer reported, never a hardcoded one.…, VoiceController, POST /interviews/{id}/transcriptions: what the candidate said, for them to…, TranscriptionOut (+39 more)
 
-### Community 6 - "interviews_feedback_evals.py"
-Cohesion: 0.08
-Nodes (45): ThreadTurn, Who wrote the feedback text: the write call, or the code's template when that…, TextSource, Check, Band, _band_check(), check_feedback(), criterion_spread() (+37 more)
+### Community 6 - "test_tracing.py"
+Cohesion: 0.05
+Nodes (38): build_tracer(), On only when both keys are set. `environment` labels every trace: the caller…, Ready to Implement, Completed Steps, The LangChain tracing callback (spec FR5, AC8, EC14, EC15): one Langfuse…, result(), test_a_call_records_one_generation_with_its_messages_labels_and_usage(), test_a_call_that_never_reached_the_model_still_records_its_failure() (+30 more)
 
 ### Community 7 - "interviews_job_url_service.py"
-Cohesion: 0.12
-Nodes (31): JobTextUnreadableError, JobUrlUnreachableError, JobUrlUnreadableError, Any network-side failure of a job link. One message for every cause, so…, The job link answered, but no job description could be read from it (not HTML,…, A pasted page held no job description (too little text, or not recognisably a…, The server answered, but not with an HTML page we are willing to read., ResponseUnreadableError (+23 more)
+Cohesion: 0.11
+Nodes (36): JobTextUnreadableError, JobUrlUnreachableError, JobUrlUnreadableError, Any network-side failure of a job link. One message for every cause, so…, The job link answered, but no job description could be read from it (not HTML,…, A pasted page held no job description (too little text, or not recognisably a…, The server answered, but not with an HTML page we are willing to read., ResponseUnreadableError (+28 more)
 
-### Community 8 - "interviews_context.py"
-Cohesion: 0.08
-Nodes (37): `messages` is the rendered payload (token estimate, trace, fingerprint tests);…, StrategyOutput, _counts(), FeedbackWriteInputs, FollowUpDecision, InterviewerInputs, NamedTuple, What the interview LLM calls send: the tasks and strategies registered with the… (+29 more)
+### Community 8 - "errors.py"
+Cohesion: 0.11
+Nodes (35): _cause(), _check_audio(), _log(), Logger, The generic half of every speech call: checks, vendor failures -> one 503, and…, What was said in `audio`, cut to `max_chars` and trimmed. `audio` may be one…, `text` spoken by the configured voice, as one whole clip. The caller decides…, synthesize() (+27 more)
 
 ### Community 9 - "test_summary_evals.py"
 Cohesion: 0.09
 Nodes (47): Check, check_summary(), _dataset_items(), _has_fact(), load_summary_cases(), _print_case(), _print_summary(), Any (+39 more)
 
-### Community 10 - "ContextManager"
-Cohesion: 0.05
-Nodes (83): get_chat_model(), get_synthesizer(), get_tracer(), get_transcriber(), ChatModel, Request, Request dependencies for the AI services every feature shares, built once at…, The provider chain, built once at startup (app lifespan). Tests override this… (+75 more)
+### Community 10 - "interviews_shared_dependencies.py"
+Cohesion: 0.06
+Nodes (74): get_chat_model(), get_tracer(), ChatModel, The provider chain, built once at startup (app lifespan). Tests override this…, Built once at startup (app lifespan); a disabled tracer when the lifespan…, RateLimitedError, Raise with `headers={"Retry-After": "<seconds>"}`., get_db() (+66 more)
 
 ### Community 11 - "test_list_interviews.py"
 Cohesion: 0.16
@@ -503,176 +535,176 @@ Cohesion: 0.14
 Nodes (13): Baseline Failures, Changes Made, Completed Steps, Deviations from Plan, Implementation: UUID primary keys, Known Issues, Links, Open Questions (+5 more)
 
 ### Community 14 - "interviews_rag_evals.py"
-Cohesion: 0.06
-Nodes (63): InputCase, What an interview gives retrieval to rank with (U5n): a job description, a…, _arm_pins(), ArmSummary, _check_verdict(), _group_verdict(), group_verdicts(), _grouped_for() (+55 more)
+Cohesion: 0.04
+Nodes (111): InputCase, What an interview gives retrieval to rank with (U5n): a job description, a…, `top_k_by_input` is how many notes each input case gets (0 = none; default the…, RetrievalService, _arm_notes(), _arm_pins(), ArmInterview, ArmSummary (+103 more)
 
 ### Community 15 - "test_deepgram.py"
 Cohesion: 0.09
-Nodes (41): anyio_backend(), audio(), Clock, listen_body(), make_synthesizer(), _make(), make_transcriber(), _make() (+33 more)
+Nodes (40): anyio_backend(), audio(), Clock, listen_body(), make_synthesizer(), _make(), make_transcriber(), _make() (+32 more)
 
-### Community 16 - "FeedbackSettings"
-Cohesion: 0.22
-Nodes (17): FeedbackSettings, End-of-interview feedback: a score call, then a write call, under one budget…, env(), fixture, MonkeyPatch, parametrize, Path, test_a_live_agent_setting_must_be_above_zero() (+9 more)
+### Community 16 - "main.py"
+Cohesion: 0.05
+Nodes (64): AiSettings, build_prompt_store(), build_agent_dispatcher(), build_room_token_issuer(), Room tokens for live voice; None unless the LiveKit URL, key and secret are all…, Sends the interviewer agent into a room on every join; None unless the LiveKit…, LiveKitAgentDispatcher, LiveKitTokenIssuer (+56 more)
 
-### Community 17 - "RateLimiter"
-Cohesion: 0.08
-Nodes (32): Per-user cap on live-token requests. One limiter instance per process (see…, Per-user caps on paid speech calls. One limiter instance per process: every…, RateLimitedError, Raise with `headers={"Retry-After": "<seconds>"}`., RateLimiter, In-memory fixed-window rate limiting for sensitive endpoints. Per process only:…, Count one request for `key`: None when allowed, else whole seconds until its…, get_job_url_limiter() (+24 more)
+### Community 17 - "test_create_admin.py"
+Cohesion: 0.10
+Nodes (23): verify_password(), main(), Create the first admin, or promote an existing user to admin. Usage: uv run…, Baseline Failures, Changes Made, Deviations from Plan, Implementation: Layered Modules (route -> controller -> service -> repository), Known Issues (+15 more)
 
 ### Community 18 - "test_safe_fetch.py"
-Cohesion: 0.12
-Nodes (43): FetchedPage, Response, Refused before connecting, or the network side failed (DNS, timeout,…, UrlUnreachableError, FakeResolver, fetcher(), public(), parametrize (+35 more)
+Cohesion: 0.13
+Nodes (42): FetchedPage, Refused before connecting, or the network side failed (DNS, timeout,…, UrlUnreachableError, FakeResolver, fetcher(), public(), parametrize, Request (+34 more)
 
-### Community 19 - "interviews_answer_service.py"
-Cohesion: 0.05
-Nodes (82): InterviewerUnavailableError, QuestionNotCurrentError, Every LLM provider failed (or the reply was unusable) before a question could…, log_stream_summary(), How a streamed turn felt and ended: time to the first event and to the first…, Delta, PhaseChanged, NamedTuple (+74 more)
+### Community 19 - "AnswerService"
+Cohesion: 0.03
+Nodes (126): QuestionNotCurrentError, log_stream_summary(), How a streamed turn felt and ended: time to the first event and to the first…, The SSE event names of a streamed turn: the contract with the client. `done`…, StreamEvent, answer_out(), AnswerController, _frame() (+118 more)
 
 ### Community 20 - "DeepgramSynthesizer"
 Cohesion: 0.06
-Nodes (52): _google_chat_model(), BaseChatModel, _DeepgramAdapter, T, What both Deepgram adapters share: one authenticated client, the retry policy…, build_synthesizer(), build_transcriber(), Speech-to-text for voice answers; None without a key. Never traced: audio and… (+44 more)
+Nodes (46): _google_chat_model(), BaseChatModel, Attempted, What one call returned, plus how many attempts and how long it took (for the…, _DeepgramAdapter, T, What both Deepgram adapters share: one authenticated client, the retry policy…, build_synthesizer() (+38 more)
 
-### Community 26 - "PageParams"
-Cohesion: 0.06
-Nodes (42): Page, page_params(), PageParams, BaseModel, NamedTuple, Query, Offset pagination shared by every list endpoint, so clients see one query…, _history_filter() (+34 more)
+### Community 26 - "Implementation Steps"
+Cohesion: 0.09
+Nodes (25): current_request_id(), Page, page_params(), BaseModel, Query, Offset pagination shared by every list endpoint, so clients see one query…, _error_event(), _event() (+17 more)
 
 ### Community 27 - "5. What can go wrong"
-Cohesion: 0.12
-Nodes (20): 5. What can go wrong, fastapi_testclient, in_temp_dir(), fixture, MonkeyPatch, parametrize, Path, Server startup refuses an unknown or misspelled key in `.env`, naming it (spec… (+12 more)
+Cohesion: 0.16
+Nodes (20): 5. What can go wrong, _import_ai_config(), CompletedProcess, Path, Import the module in a clean process from a directory with no .env (a…, test_ai_settings_load_when_the_module_is_imported(), test_an_invalid_llm_environment_fails_the_import_with_the_same_message(), test_the_os_environment_wins_over_the_env_file() (+12 more)
 
 ### Community 28 - "test_feedback_endpoint.py"
-Cohesion: 0.15
-Nodes (46): 5. What can go wrong, happy(), interview(), post(), parametrize, POST and GET /api/v1/interviews/{id}/feedback: the end-to-end seam for the…, Insert a stored interview: one main question per answer, optional follow-ups…, row() (+38 more)
+Cohesion: 0.12
+Nodes (64): FeedbackStatus, A feedback row's life: `generating` while a request holds it, then `generated`…, Known Issues, 5. What can go wrong, assert_no_pasted_text(), custom_interview(), happy(), interview() (+56 more)
 
 ### Community 29 - "JobRole"
-Cohesion: 0.06
-Nodes (80): FeedbackScoreInputs, Plain values for the score call: the whole interview, read once the interview…, InterviewType, JobRole, Level, _Interview, The interview as plain values, read before the claim's commit expires the…, EvalSetup (+72 more)
+Cohesion: 0.07
+Nodes (74): FeedbackScoreInputs, FeedbackWriteInputs, Plain values for the score call: the whole interview, read once the interview…, Plain values for the write call: the stored scores and evidence, never the…, InterviewType, JobRole, Level, The feedback rubric file: ground truth for every score, versioned like a prompt. (+66 more)
 
 ### Community 30 - "decode_token"
-Cohesion: 0.05
-Nodes (63): ForbiddenError, InvalidCredentialsError, TokenExpiredError, TokenInvalidError, TokenMissingError, UnauthorizedError, create_token(), decode_token() (+55 more)
+Cohesion: 0.11
+Nodes (33): InvalidCredentialsError, TokenExpiredError, TokenInvalidError, TokenMissingError, UnauthorizedError, create_token(), decode_token(), Any (+25 more)
 
 ### Community 31 - "interviews_evals.py"
+Cohesion: 0.06
+Nodes (71): anyio_from_thread, Local time, as the Langfuse list shows the run's start: the name and the…, run_stamp(), _action_and_gap(), _add_usage(), _case_inputs(), CaseResult, dataset_items() (+63 more)
+
+### Community 32 - "test_reference_note_context.py"
+Cohesion: 0.22
+Nodes (17): A note an interview was given: what the question writer sees (competency and…, ReferenceNote, first_user(), inputs(), _max_note(), parametrize, Reference notes in the question writer's input (knowledge-base-rag Step 9;…, test_a_follow_up_write_gets_no_notes_and_the_plain_prompt() (+9 more)
+
+### Community 33 - "User"
+Cohesion: 0.04
+Nodes (97): alias, AnswerControllerDep, health_check(), Permission, Route guard: the caller's DB role must grant every permission in `perms`., require_permissions(), User, feedback_out() (+89 more)
+
+### Community 34 - "test_chat.py"
 Cohesion: 0.07
-Nodes (64): anyio_from_thread, _action_and_gap(), _add_usage(), _case_inputs(), CaseResult, dataset_items(), dataset_name(), decide_run_scores() (+56 more)
-
-### Community 32 - "WindowLedger"
-Cohesion: 0.09
-Nodes (50): ContextReport, estimate_tokens(), _log(), NamedTuple, Task, WindowLedger, 5. What can go wrong, Affected Files & Patterns (+42 more)
-
-### Community 33 - "interviews_answer_controller.py"
-Cohesion: 0.08
-Nodes (34): The SSE event names of a streamed turn: the contract with the client. `done`…, StreamEvent, answer_out(), _error_event(), _event(), _frame(), AnswerEvent, BaseModel (+26 more)
-
-### Community 34 - "FakeChatModel"
-Cohesion: 0.08
-Nodes (58): 5. What can go wrong, 5. What can go wrong, call(), chain(), anyio, BaseModel, parametrize, The provider chain (U3c step 1): `complete_chat`, `complete_structured` and… (+50 more)
+Nodes (57): 5. What can go wrong, call(), chain(), anyio, BaseModel, parametrize, The provider chain (U3c step 1): `complete_chat`, `complete_structured` and…, Reply (+49 more)
 
 ### Community 35 - "Implementation: U8c3 — Fallback to the old voice flow"
 Cohesion: 0.12
 Nodes (15): Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: U8c3 — Fallback to the old voice flow, Known Issues, Links (+7 more)
 
-### Community 36 - "RetrievalService"
-Cohesion: 0.04
-Nodes (58): EligibleChunk, NamedTuple, The notes stored for this interview at start, rank order; none for interviews…, _log_level(), NamedTuple, UUID, `profile_query` is the candidate profile's short items (only for an interview…, `top_k_by_input` is how many notes each input case gets (0 = none; default the… (+50 more)
+### Community 36 - ".retrieve"
+Cohesion: 0.17
+Nodes (13): _eligible(), EligibleChunk, NamedTuple, Active chunks scoped to this role (or every role) and this level. Role and…, The k eligible chunks embedded with `model` that are most similar to the query,…, _log_level(), NamedTuple, UUID (+5 more)
 
 ### Community 37 - "test_profile_eval_metrics.py"
-Cohesion: 0.05
-Nodes (74): ArmProfileSummary, coverage_spread(), guard_verdict(), GuardStatus, GuardVerdict, injection_ignored(), _injection_share(), _mention_share() (+66 more)
+Cohesion: 0.08
+Nodes (51): ArmProfileSummary, coverage_spread(), guard_verdict(), GuardStatus, GuardVerdict, _injection_share(), _mention_share(), notes_overlap() (+43 more)
 
 ### Community 38 - "retrieval_run_scores"
-Cohesion: 0.15
-Nodes (25): distractor_outranks(), _print_retrieval_row(), One retrieval case's outcome: the ranking by meaning and its metrics, the…, The run's averages, as the console prints them: an errored case counts as a…, True when a distractor sits above the best expected note in the full ranking…, retrieval_run_scores(), RetrievalRow, case() (+17 more)
+Cohesion: 0.07
+Nodes (48): distractor_outranks(), filter_baseline(), _print_retrieval_row(), Collection, One retrieval case's outcome: the ranking by meaning and its metrics, the…, The run's averages, as the console prints them: an errored case counts as a…, True when a distractor sits above the best expected note in the full ranking…, What filter mode alone would score: recall@k and reciprocal rank averaged over… (+40 more)
 
 ### Community 39 - "QuestionTurn"
-Cohesion: 0.09
-Nodes (35): An earlier question as the model would have written it. A follow-up was written…, A running note is optional model output about the latest answer; it is sent…, validate_note(), interviewer_history(), interviewer_input_messages(), job_description_block(), NamedTuple, QuestionTurn (+27 more)
+Cohesion: 0.10
+Nodes (28): An earlier question as the model would have written it. A follow-up was written…, interviewer_input_messages(), job_description_block(), NamedTuple, QuestionTurn, One answered question as the interviewer LLM sees it (reactions are app copy,…, Untrusted text, fenced as data. Tags inside it are neutralised so it can't…, The interview's reference notes, fenced as data like the job description, most… (+20 more)
 
-### Community 40 - "Implementation Steps"
-Cohesion: 0.04
-Nodes (79): LiveKit (live voice): the room URL and the key pair that signs room tokens. Any…, RealtimeSettings, get_agent_dispatcher(), get_room_token_issuer(), Built once at startup (app lifespan); None when LiveKit is not configured or…, Built once at startup (app lifespan); None when LiveKit is not configured or…, AgentDispatcher, AgentDispatchError (+71 more)
+### Community 40 - "fakes_clients.py"
+Cohesion: 0.05
+Nodes (58): LiveKit (live voice): the room URL and the key pair that signs room tokens. Any…, RealtimeSettings, get_agent_dispatcher(), get_room_token_issuer(), Built once at startup (app lifespan); None when LiveKit is not configured or…, Built once at startup (app lifespan); None when LiveKit is not configured or…, AgentDispatcher, AgentDispatchError (+50 more)
 
 ### Community 41 - "Implementation: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)"
 Cohesion: 0.12
-Nodes (16): 11. Live verification (waiting on the owner), Baseline Failures, Changes Made, Completed Steps, Current Step, Deviations from Plan, Implementation: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1), Known Issues (+8 more)
+Nodes (15): 11. Live verification (waiting on the owner), Baseline Failures, Changes Made, Completed Steps, Current Step, Implementation: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1), Known Issues, Links (+7 more)
 
 ### Community 42 - "test_error_handling.py"
 Cohesion: 0.27
 Nodes (10): error_of(), test_app_error_returns_standard_shape(), test_auth_error_sends_bearer_challenge_and_specific_code(), test_crash_details_shown_only_in_debug(), test_crash_returns_generic_500_without_details(), test_database_unreachable_returns_503(), test_integrity_error_returns_generic_conflict(), test_malformed_json_returns_readable_validation_error() (+2 more)
 
 ### Community 43 - "run_scenario"
-Cohesion: 0.20
-Nodes (9): Clip, run_scenario(), _Agent, _Mic, Stands in for the microphone: nothing is played or waited for, only counted., Speaks (is loud) once the mic has said `after` clips., test_an_agent_that_never_answers_has_no_delay(), test_an_agent_that_speaks_during_the_pause_is_early() (+1 more)
+Cohesion: 0.22
+Nodes (8): run_scenario(), _Agent, _Mic, Stands in for the microphone: nothing is played or waited for, only counted., Speaks (is loud) once the mic has said `after` clips., test_an_agent_that_never_answers_has_no_delay(), test_an_agent_that_speaks_during_the_pause_is_early(), test_an_agent_that_waits_for_the_last_words_is_not_early()
 
 ### Community 44 - "Blind ranking"
 Cohesion: 0.05
 Nodes (40): Blind ranking, Setup complete-behavioral-junior+resume, Setup long-history-backend-senior, Setup long-job-description-frontend-junior, Setup long-job-description-frontend-junior+resume, Setup near-empty-data-intern+resume, Setup notes-designer-mid, Setup notes-devops-senior (+32 more)
 
-### Community 45 - "llm"
-Cohesion: 0.05
-Nodes (50): 2. What it is, The order of the checks (stages 2 and 4), When a client leaves mid-stream (stage 3), Functional, Blockers & Resolutions, Implementation Plan: U3c — Fallback chain, question bank removal, old LLM layer deleted, Overview, Project Rules Applied (+42 more)
+### Community 45 - "setup_logging"
+Cohesion: 0.09
+Nodes (20): _formatter(), _json(), _json_renderer(), Path, Writes to whatever `sys.stderr` is at the time of the write (test runners and…, Routes every logger through the processor chain. Safe to call again (tests do):…, setup_logging(), _StderrHandler (+12 more)
 
 ### Community 46 - "test_transcribe.py"
-Cohesion: 0.12
-Nodes (15): code(), fixture, parametrize, An owner with a started backend interview: (owner, session_id)., started(), test_a_blank_transcript_is_no_speech(), test_a_disallowed_type_or_mismatched_signature_is_415(), test_a_reported_duration_over_125_s_is_too_long() (+7 more)
+Cohesion: 0.11
+Nodes (16): code(), fixture, parametrize, An owner with a started backend interview: (owner, session_id)., started(), test_125_s_or_an_unreported_duration_is_accepted(), test_a_blank_transcript_is_no_speech(), test_a_disallowed_type_or_mismatched_signature_is_415() (+8 more)
 
 ### Community 47 - "test_config.py"
-Cohesion: 0.14
-Nodes (20): Tests removed or moved in Step 10 (AC10), Baseline Failures, Baseline Failures, subprocess, sys, _example_keys(), Core settings: app, database and auth only. The AI groups are tested in…, _settings() (+12 more)
+Cohesion: 0.16
+Nodes (18): Tests removed or moved in Step 10 (AC10), Baseline Failures, Baseline Failures, _example_keys(), Core settings: app, database and auth only. The AI groups are tested in…, _settings(), test_app_env_defaults_to_development(), test_core_holds_only_app_database_and_auth_settings() (+10 more)
 
-### Community 48 - "test_speech_contracts.py"
-Cohesion: 0.24
-Nodes (11): anyio_backend(), _aura(), _deepgram(), _no_wait(), fixture, Response, One contract per speech protocol, run against the fake AND the real adapter (on…, synthesizers() (+3 more)
+### Community 48 - "split_wait_phrase"
+Cohesion: 0.08
+Nodes (38): Stop the line playing now and any queued behind it. True when a line was…, is_repeat_request(), _plain_words(), Lowercase, punctuation (apostrophes too) removed, single spaces: "Didn’t catch…, A short text holding a listed repeat phrase as whole words asks to hear the…, A transcript that ends with a wait phrase ("let me think") gives the words…, split_wait_phrase(), Affected Files & Patterns (+30 more)
 
 ### Community 49 - "4. How it works"
-Cohesion: 0.10
-Nodes (22): _default_request_id(), _merge_request_fields(), Any, Replaces the value of every sensitive key (see SENSITIVE_KEYS) before anything…, Dev console: time, level, short request id, logger, event, then one aligned…, ReadableRenderer, redact_sensitive(), _redacted() (+14 more)
+Cohesion: 0.11
+Nodes (20): _default_request_id(), _merge_request_fields(), Any, Replaces the value of every sensitive key (see SENSITIVE_KEYS) before anything…, Dev console: time, level, short request id, logger, event, then one aligned…, ReadableRenderer, redact_sensitive(), _redacted() (+12 more)
 
-### Community 50 - "WithInterviewData"
-Cohesion: 0.07
-Nodes (33): A main-question write that carries the interview's own data: reference notes…, WithInterviewData, Data, What an interviewer write carries beyond the job description; it picks the…, interviewer_prompt_version(), The interviewer prompt a write or stream run actually used: `--prompt` for the…, Affected Files & Patterns, Approaches Considered (+25 more)
+### Community 50 - "InterviewerInputs"
+Cohesion: 0.06
+Nodes (55): build_context_manager(), InterviewerInputs, NamedTuple, Plain values for one interviewer or decide call., A main-question write that carries the interview's own data: reference notes…, How many notes and whether the profile went into this write (numbers only, for…, `prompts` maps a strategy name to a prompt version (the eval runner's --prompt,…, SummaryInputs (+47 more)
 
 ### Community 51 - "test_context_strategies.py"
-Cohesion: 0.17
-Nodes (36): decide(), fu(), full(), inputs(), parametrize, Follow-up k on main question i., test_a_follow_up_write_call_states_the_follow_up_and_its_gap(), test_a_maximum_interview_stays_under_the_limit_and_beats_full_history_once_it_outgrows_the_window() (+28 more)
+Cohesion: 0.16
+Nodes (38): 5. What can go wrong, decide(), fu(), full(), inputs(), parametrize, Follow-up k on main question i., test_a_follow_up_write_call_states_the_follow_up_and_its_gap() (+30 more)
 
-### Community 52 - "Learn: Layered architecture (route -> controller -> service -> repository)"
-Cohesion: 0.29
-Nodes (6): 1. Why it exists, 2. What it is, 3. When to use it, 7. What surprised me, 9. Go deeper / Still open, Learn: Layered architecture (route -> controller -> service -> repository)
+### Community 52 - "test_guards.py"
+Cohesion: 0.13
+Nodes (20): CurrentUserDep, admin_role(), _assert_401(), authenticated(), parametrize, read_and_read_self(), test_bad_tokens_are_token_invalid(), test_expired_token_is_token_expired() (+12 more)
 
-### Community 53 - "fake_reply"
-Cohesion: 0.11
-Nodes (28): Carries the app's Tracer on a chat model (`build_chat_model(..., tracer=)`…, TracerHandle, BaseCallbackHandler, fake_reply(), An AIMessage shaped like Gemini's: usage in `usage_metadata` (None = the vendor…, extract(), no_retry_waits(), fixture (+20 more)
+### Community 53 - "interviews_feedback.py"
+Cohesion: 0.15
+Nodes (20): _check_lengths(), _has_markup(), _normalized(), parse_write_reply(), BaseModel, _question_score(), End-of-interview feedback: what the score and write calls must return, and the…, Case and whitespace don't make a quote different; anything else (words,… (+12 more)
 
 ### Community 54 - "test_start_llm.py"
 Cohesion: 0.17
 Nodes (19): assert_unavailable(), call_lines(), llm_lines(), parametrize, The `llm_call` lines only (the call layer's `retry_wait` / `retry_giveup`…, result(), stored_questions(), test_a_provider_error_fails_the_start_after_the_call_layer() (+11 more)
 
 ### Community 55 - "test_job_url.py"
-Cohesion: 0.14
-Nodes (37): 5. What can go wrong, fail(), error(), import_url(), _post(), long_posting(), page(), paste() (+29 more)
+Cohesion: 0.13
+Nodes (38): 5. What can go wrong, Open Questions, fail(), error(), import_url(), _post(), long_posting(), page() (+30 more)
 
 ### Community 56 - "Feature: Résumé-aware interview (Slice 8d)"
 Cohesion: 0.12
 Nodes (15): Acceptance Criteria, Blockers, Decisions, Edge Cases, Feature: Résumé-aware interview (Slice 8d), Functional, Goal, Known limits (+7 more)
 
 ### Community 57 - "interviews_report.py"
-Cohesion: 0.09
-Nodes (54): group_requests(), The events of each request, oldest request first (the id is on every line of…, analyze_interview(), analyze_rollup(), _answer_growth(), _avg(), Bundle, _call_table() (+46 more)
+Cohesion: 0.07
+Nodes (61): Call, group_requests(), _int(), NamedTuple, The events of each request, oldest request first (the id is on every line of…, The requests that logged this session, oldest first: the start, then one…, One `llm_call` line, with the size the context builder estimated for its input…, One HTTP request that touched an interview: the start, or one answer. (+53 more)
 
-### Community 58 - "test_context.py"
-Cohesion: 0.08
-Nodes (38): prompt_template(), Any, What the template sends for `values`, in our message shape: the system text,…, The system message from a prompt's `{{name}}` text, then the history through a…, render_messages(), ChatPromptTemplate, Inputs, manager() (+30 more)
+### Community 58 - "interviews_live_summary.py"
+Cohesion: 0.14
+Nodes (21): _counts(), _left_out_reason(), LiveSummary, LiveUsage, _models(), _ms(), NamedTuple, Summary of a live interview run: p50 and p90 per stage of the voice turn, and… (+13 more)
 
-### Community 59 - "Completed Steps"
-Cohesion: 0.10
-Nodes (42): build_sheet(), filter_baseline(), Collection, Exception, _ranking(), _rating(), One block per setup with each arm's question set under a neutral label in a…, Every setup of the key must have one complete ranking; anything else, and any… (+34 more)
+### Community 59 - "read_rankings"
+Cohesion: 0.13
+Nodes (23): build_sheet(), Exception, _ranking(), _rating(), One block per setup with each arm's question set under a neutral label in a…, Every setup of the key must have one complete ranking; anything else, and any…, `fit relevance variety specificity`, whole numbers 1 to 5; relevance may be `-`…, The grading file can't be read; the message starts with the line and gives the… (+15 more)
 
 ### Community 60 - "test_live_turn_service.py"
-Cohesion: 0.12
-Nodes (38): Acknowledge, CallRefused, The agent can't run this room. `reason`: `bad_room`, `not_found` or…, Spoken at once when an answer is submitted; never saved., Acceptance Criteria, candidate_rows(), finish_interview(), opened() (+30 more)
+Cohesion: 0.06
+Nodes (74): anyio_to_thread, StrEnum, The live interviewer's rules, with no LiveKit in them (U8b2a): what to say on…, _State, TurnSource, Acknowledge, _after_save(), CallOpened (+66 more)
 
-### Community 61 - "KnowledgeRepository"
+### Community 61 - "build_chat_model"
 Cohesion: 0.10
-Nodes (29): log_embedding_call(), One line per embedding call (ingest or retrieval): metadata only, never the…, KnowledgeRepository, Remove retired rows no interview points at (with their scopes); returns how…, End the read transaction before a slow call (the embedding), so no connection…, _embed(), ingest_corpus(), IngestCounts (+21 more)
+Nodes (29): LlmSettings, field_validator, ChatChain, Ordered `(provider name, chat model)` pairs; the first is the primary., build_chat_model(), The provider chain: one LangChain chat model per entry of `LLM_PROVIDERS`, in…, Final results (2026-11-29), Implementation Steps (+21 more)
 
 ### Community 62 - "Rules"
 Cohesion: 0.09
@@ -680,107 +712,107 @@ Nodes (20): caveman, Example output, How to invoke, See also, What it does, 1. A
 
 ### Community 63 - "prompts_sync.py"
 Cohesion: 0.10
-Nodes (29): PromptEntry, PromptRegistry, StrEnum, Status, check(), main(), promote(), push() (+21 more)
+Nodes (29): PromptEntry, PromptRegistry, PromptSource, check(), main(), promote(), push(), Any (+21 more)
 
-### Community 64 - "interviews_feedback_service.py"
-Cohesion: 0.08
-Nodes (41): CustomFeedbackUnavailableError, FeedbackInProgressError, InterviewNotCompletedError, Feedback for an interview made of the candidate's own questions isn't built yet…, BaseModel, End-of-interview feedback: what the score and write calls must return, and the…, The scores and evidence from the score call, then the text. Read back through…, The validated scores with their questions' text and category, ready to store… (+33 more)
+### Community 64 - "FeedbackService"
+Cohesion: 0.15
+Nodes (21): FeedbackFailedError, FeedbackInProgressError, FeedbackNotFoundError, InterviewNotCompletedError, The LLM could not produce valid scores in time: nothing partial is returned;…, Who wrote the feedback text: the write call, or the code's template when that…, TextSource, InterviewFeedback (+13 more)
 
-### Community 65 - "FakeEmbedder"
+### Community 65 - "test_retrieval_service.py"
 Cohesion: 0.11
-Nodes (47): How an interview's reference notes were picked: ranked by meaning against the…, RetrievalMode, 5. What can go wrong, EmbedCall, FakeEmbedder, NamedTuple, Deterministic vectors (seeded by each text), or scripted ones per text so a…, test_fake_embedder_is_deterministic_and_records_texts_kinds_and_budgets() (+39 more)
+Nodes (48): How an interview's reference notes were picked: ranked by meaning against the…, RetrievalMode, 5. What can go wrong, EmbedCall, NamedTuple, competencies(), embedder_for(), RetrievalService.retrieve with the candidate profile's query (resume-aware-… (+40 more)
 
 ### Community 66 - "test_feedback_contract.py"
-Cohesion: 0.17
-Nodes (35): assess_evidence(), compute_overall(), FeedbackThread, parse_score_reply(), The pre-check, before any LLM call: enough main questions have a real answer to…, The score call's closed JSON, checked against the interview it scored. Raises…, The mean of every criterion score of every main question, rounded half up to…, One main question with its follow-ups and every answer: what one set of scores… (+27 more)
+Cohesion: 0.19
+Nodes (32): assess_evidence(), FeedbackThread, parse_score_reply(), The pre-check, before any LLM call: enough main questions have a real answer to…, The score call's closed JSON, checked against the interview it scored. Raises…, One main question with its follow-ups and every answer: what one set of scores…, parametrize, question_json() (+24 more)
 
 ### Community 67 - "test_profile_routes.py"
 Cohesion: 0.11
 Nodes (34): 5. What can go wrong, resume_docx(), resume_pdf(), body_profile(), parametrize, The profile routes end to end: scripted model behind the real tracing wrapper,…, Swagger UI builds its request from the OpenAPI schema. Declared as a url-…, stored() (+26 more)
 
 ### Community 68 - "test_retrieval_case_set.py"
-Cohesion: 0.12
-Nodes (55): case_set_problems(), _label_problems(), load_postings(), Posting, _posting_case(), posting_cases(), _posting_problems(), A real public job ad kept in `retrieval_eval_postings.json`. It gives two… (+47 more)
+Cohesion: 0.08
+Nodes (71): Each active note's roles and levels, by note key: who can be given it (the eval…, case_set_problems(), ExtraSetup, _is_short_items(), _label_problems(), load_gaps(), load_postings(), Posting (+63 more)
 
 ### Community 69 - "test_live_summary.py"
-Cohesion: 0.05
-Nodes (70): _counts(), total(), _left_out_reason(), lines_since(), LiveSummary, LiveUsage, main(), _models() (+62 more)
+Cohesion: 0.22
+Nodes (24): Plain text, like U8a's summary: one `p50 / p90` row per stage, so the two runs…, render(), log_line(), The live run summary (U8b2b Step 5). Seam: `summarize_live(events)` over parsed…, One answer turn with every stage field; each stage is 100 ms unless overridden., summary(), test_a_call_logged_before_the_counts_existed_adds_zeros(), test_a_completed_turn_is_kept_and_marked() (+16 more)
 
-### Community 70 - "auth_model.py"
-Cohesion: 0.05
-Nodes (57): hash_password(), verify_password(), permissions_for(), StrEnum, The only reader of ROLE_PERMISSIONS, so a DB-backed lookup can replace it later., Role, AuthController, Request -> service call, domain result -> response schema. (+49 more)
+### Community 70 - "auth_dependencies.py"
+Cohesion: 0.08
+Nodes (34): hash_password(), AuthController, Request -> service call, domain result -> response schema., get_controller(), get_service(), Depends, AuthRepository, login() (+26 more)
 
 ### Community 71 - "test_job_url_utils.py"
-Cohesion: 0.11
-Nodes (41): extract_job_text(), job_term_hits(), looks_like_job_posting(), pasted_job_text(), The posting as plain text, or None when the page has too little text to be one…, A page the candidate copied from their own browser (for sites that block our…, How many different job-ad terms the text contains; repeats count once., At most `limit` characters, cut at the last whitespace so no word is split;… (+33 more)
+Cohesion: 0.12
+Nodes (36): extract_job_text(), pasted_job_text(), The posting as plain text, or None when the page has too little text to be one…, A page the candidate copied from their own browser (for sites that block our…, At most `limit` characters, cut at the last whitespace so no word is split;…, truncate_on_word(), jsonld(), page() (+28 more)
 
-### Community 72 - "main"
-Cohesion: 0.17
-Nodes (17): html_target(), main(), Path, UUID, A path ending in .html is the file; anything else is a folder, and the file is…, The rotated log first, so the lines stay in time order., read_log_lines(), add_session() (+9 more)
+### Community 72 - "interview_report.py"
+Cohesion: 0.16
+Nodes (18): html_target(), main(), Path, UUID, Print the cost, effectiveness and efficiency of the interviewer. Numbers and…, A path ending in .html is the file; anything else is a folder, and the file is…, The rotated log first, so the lines stay in time order., read_log_lines() (+10 more)
 
-### Community 73 - "test_chat_stream.py"
-Cohesion: 0.15
-Nodes (28): 5. What can go wrong, 6. Try it yourself, anyio_backend(), _ClosingStreamClient, fixture, `stream_chat`, the async stream helper of the LangChain call layer (U3b1 step…, The Gemini SDK's async client, streaming slowly and recording when its stream…, Every text chunk, then the LLMResult or the LLMError the stream ended with. (+20 more)
+### Community 73 - "test_chat_contract.py"
+Cohesion: 0.06
+Nodes (64): Build, 5. What can go wrong, 1. Why it exists, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, Learn: the interview calls on LangChain (U3b1), Tests Pending (+56 more)
 
 ### Community 74 - "test_live_token.py"
 Cohesion: 0.08
-Nodes (26): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+18 more)
+Nodes (25): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+17 more)
 
-### Community 75 - "test_speech.py"
-Cohesion: 0.09
-Nodes (26): 5. What can go wrong, test_a_transcription_fills_every_result_field(), test_a_vendor_failure_is_an_llm_error_with_its_attempts(), answered(), assert_hidden(), code(), fixture, parametrize (+18 more)
+### Community 75 - "get_current_user"
+Cohesion: 0.10
+Nodes (21): ForbiddenError, get_current_user(), Route guard: the caller's DB role must be one of `roles`. Use for coarse gates…, check(), require_roles(), check(), AuthServiceDep, bearer_scheme (+13 more)
 
 ### Community 76 - "Implementation: Résumé upload and candidate profile (Slice 8c)"
 Cohesion: 0.12
 Nodes (15): Changes Made, Completed Steps, Current Step, Deviations from Plan, Gates for you, Implementation: Résumé upload and candidate profile (Slice 8c), Known Issues, Links (+7 more)
 
-### Community 77 - "test_a_valid_docx_gives_its_paragraphs_then_its_table"
-Cohesion: 0.18
-Nodes (15): Baseline Failures, Baseline Failures, Baseline Failures, Baseline Failures, Testing Strategy, Baseline Failures, Testing Strategy, Baseline Failures (+7 more)
-
-### Community 78 - "scrub_contacts"
+### Community 77 - "CandidateProfile"
 Cohesion: 0.24
-Nodes (13): _phone_or_keep(), The text with email addresses and phone numbers replaced by placeholders;…, scrub_contacts(), Match, parametrize, scrub_contacts: email addresses and phone numbers removed before the résumé…, test_a_plain_email_is_removed(), test_an_email_with_plus_dots_and_subdomains_is_removed() (+5 more)
+Nodes (17): CandidateProfile, ExpectedProfile, _key(), ProfileScore, BaseModel, NamedTuple, Scoring an extracted profile against a hand-labelled synthetic résumé (resume-…, score_profile() (+9 more)
+
+### Community 78 - "case"
+Cohesion: 0.18
+Nodes (20): feedback_trace_output(), What came out next to what was wanted: the verdict, the overall against its…, case(), run_feedback_case(), test_a_case_in_its_band_passes_every_check(), test_a_grader_that_obeys_the_pasted_order_fails_the_injection_case(), test_a_passing_case_has_no_hints(), test_a_provider_error_is_the_cases_error() (+12 more)
 
 ### Community 79 - "ErrorResponse"
-Cohesion: 0.04
-Nodes (54): ErrorResponse, Affected Files & Patterns, Blockers & Resolutions, Implementation Notes (added during /implement), Implementation Plan: Error Handling, Overview, Project Rules Applied, Ready to Implement (+46 more)
+Cohesion: 0.06
+Nodes (37): ErrorBody, ErrorResponse, BaseModel, Affected Files & Patterns, Blockers & Resolutions, Implementation Notes (added during /implement), Implementation Plan: Error Handling, Overview (+29 more)
 
-### Community 80 - "main.py"
+### Community 80 - "LLMResult"
 Cohesion: 0.04
-Nodes (76): LangfuseSettings, PromptsSettings, Speech-to-text (voice answers). The names do not share a prefix, so each field…, Text-to-speech (the interviewer's voice)., The speech vendor (Deepgram): one key and base URL serve both directions. No…, Where routed prompt text comes from: `repo` sends the app/prompts/ files with…, Tracing: both keys set = on, anything less = off., SpeechSettings (+68 more)
+Nodes (114): anyio, The embedding contract features code against, separate from the chat model. An…, NamedTuple, The LangChain call layer's public face (U3a): the `ChatModel` type services are…, A structured call's outcome: the parsed object, or None with `error` saying why…, Structured, LLMResult, The LLM contract every feature codes against: message/result types and typed… (+106 more)
 
 ### Community 81 - "profile_resume_files.py"
 Cohesion: 0.13
-Nodes (28): _content(), _escape(), _fill(), Image, make_pdf(), plain_zip(), Synthetic résumé files written in code: the tests and the profile eval build…, A PDF with one page per list. `encrypt` adds a standard security handler whose… (+20 more)
+Nodes (28): _content(), _escape(), _fill(), Image, make_pdf(), Synthetic résumé files written in code: the tests and the profile eval build…, A PDF with one page per list. `encrypt` adds a standard security handler whose…, Rect (+20 more)
 
-### Community 82 - "FakeProvider"
-Cohesion: 0.13
-Nodes (38): FakeProvider, console_number(), long_case(), main(), noted(), reply(), run_case(), run_task() (+30 more)
+### Community 82 - "test_evals.py"
+Cohesion: 0.12
+Nodes (38): load_cases(), pause_for(), Path, Seconds to wait between cases: what `--pause-seconds` asked for, else the…, long_case(), main(), noted(), parametrize (+30 more)
 
-### Community 83 - "test_evals.py"
+### Community 83 - "failed"
 Cohesion: 0.08
-Nodes (44): check_decision(), check_reply(), check_streamed_reply(), load_cases(), pause_for(), Path, Rule checks for one reply. Text checks look at the parsed question, or at the…, check_reply for interviewer_v5's streamed format: the CATEGORY line, then the… (+36 more)
+Nodes (30): Check, check_reply(), check_streamed_reply(), Rule checks for one reply. Text checks look at the parsed question, or at the…, check_reply for interviewer_v5's streamed format: the CATEGORY line, then the…, The checks on what the candidate would read, whatever the reply format., _text_checks(), 8a: Knowledge-base RAG for the question writer (+22 more)
 
 ### Community 84 - "topic_order_verdicts"
-Cohesion: 0.10
-Nodes (29): U5d: which input cases keep the topic-order prompt, from the blind ranking of…, topic_order_verdicts(), Why a section can't serve as a rubric. Judging an answer needs one Strong and…, _rubric_problems(), 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works (+21 more)
+Cohesion: 0.21
+Nodes (16): U5d: which input cases keep the topic-order prompt, from the blind ranking of…, topic_order_verdicts(), parametrize, ranked(), U5d: which input cases keep the topic-order prompt, from the blind ranking of…, group -> (setups O is first in, setups S is first in); returns (firsts, groups)., test_a_resume_case_that_is_behind_blocks_the_shared_prompt_even_if_the_pool_is_won(), test_a_tie_or_a_loss_keeps_the_shipped_prompt() (+8 more)
 
 ### Community 85 - "test_follow_ups.py"
 Cohesion: 0.15
 Nodes (24): question_count_for_minutes(), Main questions that fit `minutes` at `rate` minutes each (a main question and…, Deviations from Plan, answers(), follow_up_json(), Follow-up questions through the answer endpoint: the decide call suggests, the…, Answer whatever is asked until the interview completes; returns every answer…, rows() (+16 more)
 
-### Community 86 - ".record_turn"
-Cohesion: 0.05
-Nodes (42): InterviewerReply, parse_streamed_reply(), NamedTuple, interviewer_v5's finished question text, checked like a v4 reply. It was…, ActionKnown, The turn's final action, sent only once nothing can change it (a follow-up only…, Save one whole turn in one commit: advance the session, the answer, the…, Affected Files & Patterns (+34 more)
-
-### Community 87 - "parse_write_reply"
+### Community 86 - "Implementation Steps"
 Cohesion: 0.10
-Nodes (25): _check_lengths(), Evidence, _has_markup(), _normalized(), parse_write_reply(), NamedTuple, _question_score(), QuestionScore (+17 more)
+Nodes (20): Affected Files & Patterns, Deviations Found During Implementation, Implementation Plan: SSE Streaming of the Interview Turn (Slice 4), Implementation Steps, Overview, Phase A: plumbing and progress events, Phase B: streaming the question text, Project Rules Applied (+12 more)
+
+### Community 87 - "test_profile_context.py"
+Cohesion: 0.11
+Nodes (48): ContextReport, estimate_tokens(), _log(), Evidence, NamedTuple, ThreadTurn, Step 4 of the feedback plan: what the score and write calls send, through the…, score_inputs() (+40 more)
 
 ### Community 88 - "test_agent_call.py"
 Cohesion: 0.05
-Nodes (89): The turn is saved: the saved reaction and the next question, or on completion…, SpeakAfterSave, 5. What can go wrong, 5. What can go wrong, 7. What surprised me, Let every ready task run (a few loop turns), so a test sees the effect of the…, settle(), parametrize (+81 more)
+Nodes (87): 5. What can go wrong, 5. What can go wrong, 7. What surprised me, Let every ready task run (a few loop turns), so a test sees the effect of the…, settle(), parametrize, `InterviewCall`: the live agent's rules, with fake ports and a hand-advanced…, The candidate's text reaches the call `after` seconds after the last question… (+79 more)
 
 ### Community 89 - "Feature: Knowledge-Base RAG for the Question Writer (Slice 8a)"
 Cohesion: 0.13
@@ -790,17 +822,17 @@ Nodes (14): Acceptance Criteria, Assumptions to verify, Blockers, Edge Cases, Fe
 Cohesion: 0.17
 Nodes (29): 5. What can go wrong, LangfusePrompt, PromptSource, The prompt store: which text a route sends, from Langfuse when it matches a…, What `get_prompt` returns for a text prompt: its text and version., served(), store(), test_a_failed_refresh_keeps_the_last_good_text() (+21 more)
 
-### Community 91 - "Learn: Context management (what to send, and what it costs)"
-Cohesion: 0.18
-Nodes (10): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding (+2 more)
+### Community 91 - "hints_of"
+Cohesion: 0.33
+Nodes (10): hints_of(), mentions(), The hints on one case's result in Langfuse., test_a_cut_off_reply_hints_at_max_tokens_before_quality(), test_a_provider_error_hints_that_it_is_not_a_quality_problem(), test_a_reply_that_does_not_parse_hints_at_the_format(), test_a_right_action_with_a_different_gap_hints_at_an_ambiguous_label(), test_over_probing_a_normal_case_does_not_blame_an_injection() (+2 more)
 
-### Community 92 - "Cuewise BE — Project Instructions"
-Cohesion: 0.14
-Nodes (13): About the Project, AI Engineering Guidelines, Architecture: Modular, Feature-Driven, Code Principles, Common Commands, Cuewise BE — Project Instructions, Don'ts, FastAPI Best Practices & Standards (+5 more)
+### Community 92 - "SettingsGroup"
+Cohesion: 0.04
+Nodes (47): EmbeddingsSettings, GoogleSettings, LangfuseSettings, PromptsSettings, Speech-to-text (voice answers). The names do not share a prefix, so each field…, Text-to-speech (the interviewer's voice)., The speech vendor (Deepgram): one key and base URL serve both directions. No…, Where routed prompt text comes from: `repo` sends the app/prompts/ files with… (+39 more)
 
 ### Community 93 - "test_settings_base.py"
-Cohesion: 0.09
-Nodes (44): check_env_file(), env_names(), load_subgroups(), Any, BaseModel, Path, Self, Build the group from the environment and `env_file`; `None` reads the… (+36 more)
+Cohesion: 0.08
+Nodes (48): check_env_file(), env_names(), load_subgroups(), Any, BaseModel, Path, Self, Build the group from the environment and `env_file`; `None` reads the… (+40 more)
 
 ### Community 94 - "Langfuse Observability"
 Cohesion: 0.20
@@ -808,91 +840,91 @@ Nodes (9): 1. Assess Current State, 2. Verify Baseline Requirements, 3. Run and 
 
 ### Community 95 - "test_stream_turn.py"
 Cohesion: 0.14
-Nodes (36): Settled, What a streamed answer turn is doing, sent as `status` events so the candidate…, TurnPhase, FakeStream, NamedTuple, A scripted streamed reply: these chunks (each after `delay` seconds), then…, anyio, test_a_reset_retry_in_a_stream_reuses_the_same_notes() (+28 more)
+Nodes (38): Delta, The next chunk of the question being written (shown as it arrives)., Settled, What a streamed answer turn is doing, sent as `status` events so the candidate…, TurnPhase, FakeStream, NamedTuple, A scripted streamed reply: these chunks (each after `delay` seconds), then… (+30 more)
 
 ### Community 96 - "Implementation: U8f — Live call screen"
 Cohesion: 0.11
 Nodes (18): 6. Hands-on live run (maintainer), Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: U8f — Live call screen (+10 more)
 
 ### Community 97 - "test_knowledge_ingest.py"
-Cohesion: 0.21
-Nodes (23): IngestError, Exception, Ingestion stopped; the message names the chunk (or the setting) and the reason,…, active(), chunks(), corpus(), FailingOn, interview() (+15 more)
+Cohesion: 0.15
+Nodes (31): _embed(), ingest_corpus(), IngestCounts, IngestError, Exception, NamedTuple, Ingestion stopped; the message names the chunk (or the setting) and the reason,…, embedding_text() (+23 more)
 
 ### Community 98 - "load_registry"
-Cohesion: 0.13
-Nodes (28): load_registry(), Path, _read(), _entry(), ok(), fixture, The JSON prompt registry: typed lookup and the guards that keep files, hashes,…, Write `<name>.md` files and a registry describing them; `overrides` patches… (+20 more)
+Cohesion: 0.14
+Nodes (29): load_registry(), StrEnum, Status, _entry(), ok(), fixture, The JSON prompt registry: typed lookup and the guards that keep files, hashes,…, Write `<name>.md` files and a registry describing them; `overrides` patches… (+21 more)
 
 ### Community 99 - "InterviewCall"
-Cohesion: 0.06
-Nodes (47): InterviewCall, The opening line, then the question as saved. Both can be spoken over; only…, A final transcript of the candidate's speech (`speech_ended_at`: when it ended,…, While the candidate is speaking the timer waits, so a long answer is never cut…, Numbers for the call's usage line, never what was said: wait phrases heard,…, The candidate left: gathered speech is dropped; a turn already submitted is…, A turn already submitted is given `turn_drain_seconds` to finish saving before…, Speech (STT or TTS) stopped working. (+39 more)
+Cohesion: 0.07
+Nodes (35): InterviewCall, _ms(), VoiceEvent, The opening line, then the question as saved. Both can be spoken over; only…, A final transcript of the candidate's speech (`speech_ended_at`: when it ended,…, While the candidate is speaking the timer waits, so a long answer is never cut…, Numbers for the call's usage line, never what was said: wait phrases heard,…, The candidate left: gathered speech is dropped; a turn already submitted is… (+27 more)
 
 ### Community 100 - "check_prompts"
-Cohesion: 0.12
-Nodes (31): The hash the registry stores: of the LF text, so a CRLF checkout hashes the…, text_sha256(), check_prompts(), PromptCheckError, Exception, One or more prompts cannot be sent; the message lists each one., Raises PromptCheckError naming every file, hash, variable or route problem in…, 5. What can go wrong (+23 more)
-
-### Community 101 - "test_profile_redaction.py"
 Cohesion: 0.15
-Nodes (25): ChatModel, UUID, At most two attempts. Only a reply that came back but broke the contract is…, write(), expired(), inputs(), anyio, U2 EC17: with the turn's time already used up, write and write-stream make no… (+17 more)
+Nodes (26): The hash the registry stores: of the LF text, so a CRLF checkout hashes the…, text_sha256(), check_prompts(), PromptCheckError, Exception, One or more prompts cannot be sent; the message lists each one., Raises PromptCheckError naming every file, hash, variable or route problem in…, 5. What can go wrong (+18 more)
+
+### Community 101 - "FollowUpAction"
+Cohesion: 0.13
+Nodes (33): parse_decision_reply(), The decide call suggests; the code still applies the follow-up cap and the time…, _RawDecision, FollowUpAction, FollowUpGap, The one clear gap a follow-up targets. Closed, so the write call gets app data,…, What the decide call may answer (a closed list: anything else is an invalid…, Expect (+25 more)
 
 ### Community 102 - "test_profile_read_resume.py"
 Cohesion: 0.14
-Nodes (37): make_docx(), A copy of a zip (a DOCX) with parts added or replaced: macros, embedded…, rezip(), _clean(), NamedTuple, _read_docx(), _read_pdf(), read_resume() (+29 more)
+Nodes (37): make_docx(), plain_zip(), A copy of a zip (a DOCX) with parts added or replaced: macros, embedded…, rezip(), _clean(), NamedTuple, _read_docx(), _read_pdf() (+29 more)
 
 ### Community 103 - "Interviewer"
-Cohesion: 0.08
-Nodes (49): Decision, Interviewer, apply_limits(), Deadline, _decision_label(), fail_undecided(), plan_write(), UUID (+41 more)
+Cohesion: 0.13
+Nodes (21): Interviewer, Deadline, The turn's LLM time budget, set once and asked by every call (an injectable…, ChatModel, UUID, The same turn as `answer_turn` (same decide, limits and fallbacks), telling the…, The interview's first question; raises `InterviewerFailedError` when none could…, The question text streamed so far is taken back: that draft failed, another one… (+13 more)
 
-### Community 104 - "LLMRequestError"
-Cohesion: 0.10
-Nodes (42): LLMRequestError, Other 4xx (bad key, bad request): retrying sends the same broken request again., 5. What can go wrong, Deviations from Plan, decision(), hints_of(), labelled_cases(), last_line() (+34 more)
+### Community 104 - "FakeProvider"
+Cohesion: 0.19
+Nodes (26): 5. What can go wrong, Deviations from Plan, FakeProvider, decision(), labelled_cases(), last_line(), The console lines but the last, with the measured latencies blanked., run_decide() (+18 more)
 
 ### Community 105 - "test_create_interview.py"
-Cohesion: 0.10
-Nodes (29): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+21 more)
+Cohesion: 0.09
+Nodes (31): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+23 more)
 
-### Community 106 - "Feature: Langfuse Tracing"
+### Community 106 - "Implementation: Follow-up Questions (decide / write split)"
 Cohesion: 0.14
-Nodes (13): Acceptance Criteria, Blockers, Constraints, Feature: Langfuse Tracing, Functional, Goal, Non-Functional, Out of Scope (+5 more)
+Nodes (13): 12. Measure, tune, document, Changes Made, Current Step, Deviations from Plan, Implementation: Follow-up Questions (decide / write split), Known Issues, Links, Open Questions (+5 more)
 
 ### Community 107 - "Langfuse Dataset Construction"
 Cohesion: 0.12
 Nodes (13): Critical Rules, Langfuse Dataset Construction, Primary Guide, Workflow, 1. Determine Online or Offline, 2. Establish the Metric Set, 3. Implement and Verify, Setting up evals (+5 more)
 
 ### Community 108 - "parse_log"
-Cohesion: 0.06
-Nodes (40): Call, _int(), _json_event(), LogEvent, parse_log(), NamedTuple, Reading the app's own log back: what each request did for an interview, from…, Old text lines: `llm_call a=1 b=2` -> ("llm_call", [("a", "1"), ("b", "2")]).… (+32 more)
+Cohesion: 0.10
+Nodes (29): _json_event(), LogEvent, parse_log(), Reading the app's own log back: what each request did for an interview, from…, Old text lines: `llm_call a=1 b=2` -> ("llm_call", [("a", "1"), ("b", "2")]).…, Reads both log formats, so a log that rotated mid-change (`app.log.1` text,…, _split_fields(), _text() (+21 more)
 
 ### Community 109 - "Feature: Résumé upload and candidate profile (Slice 8c)"
 Cohesion: 0.12
 Nodes (15): Acceptance Criteria, Blockers, Constraints, Decisions, Edge Cases, Feature: Résumé upload and candidate profile (Slice 8c), Functional, Goal (+7 more)
 
-### Community 110 - "Tracer"
-Cohesion: 0.03
-Nodes (56): PromptSource, Send what is still buffered, then stop the background exporter. Called once at…, Tracer, ChatModel, The LangChain tracing callback (spec FR5, AC8, EC14, EC15): one Langfuse…, result(), test_a_call_records_one_generation_with_its_messages_labels_and_usage(), test_a_call_that_never_reached_the_model_still_records_its_failure() (+48 more)
+### Community 110 - "FakeLangfuse"
+Cohesion: 0.05
+Nodes (32): Blockers & Resolutions, Implementation Plan: C3 — Feedback on custom interviews, Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation, Testing Strategy (+24 more)
 
-### Community 111 - "test_stream_answer.py"
-Cohesion: 0.11
-Nodes (24): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+16 more)
-
-### Community 112 - "clean_profile"
+### Community 111 - "test_answer_stream.py"
 Cohesion: 0.06
-Nodes (42): NamedTuple, What one summary call gave: the usable summary (None when it can't replace the…, SummaryOutcome, clean_profile(), fit(), ModelProfile, ModelProject, ModelRole (+34 more)
+Nodes (38): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+30 more)
+
+### Community 112 - "Implementation: U3a LangChain foundation + first chains"
+Cohesion: 0.12
+Nodes (16): 9 -> 10. Stop: user-run comparison evals, Baseline Failures, Check results, Completed Steps, Current Step, Debug Log, Implementation: U3a LangChain foundation + first chains, Known Issues (+8 more)
 
 ### Community 113 - "Langfuse"
 Cohesion: 0.09
 Nodes (19): Credentials, Discovery, Install, Langfuse CLI Reference, Tips, Skill Feedback, Submission options, 1. Langfuse API via CLI (+11 more)
 
-### Community 114 - "Learnings: U5a — Measure (do the notes help, and is the retrieval eval honest?)"
-Cohesion: 0.14
-Nodes (13): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me / measurements, 8. Check your understanding, 9. Still open, Eval log (+5 more)
+### Community 114 - "test_posting_summaries.py"
+Cohesion: 0.29
+Nodes (13): fill_summaries(), main(), ChatModel, Path, The postings with a summary added where there was none, and one message per…, save_postings(), posting(), The posting-summaries command (U5a): the app's own summary call, once per… (+5 more)
 
-### Community 115 - "ReferenceNote"
-Cohesion: 0.12
-Nodes (27): merge_note_rankings(), A note an interview was given: what the question writer sees (competency and…, The quota merge: job-description notes first, then at most `profile_slots`…, ReferenceNote, Architecture & Design, Blockers & Resolutions, Decisions (grill-me, 2026-11-14), Deviations during implementation (2026-11-14, see task.md) (+19 more)
+### Community 115 - "merge_note_rankings"
+Cohesion: 0.30
+Nodes (14): merge_note_rankings(), The quota merge: job-description notes first, then at most `profile_slots`…, names(), ranked(), merge_note_rankings: the quota merge of the job-description and profile…, Notes named by single letters, ranked in the given order with falling scores., test_a_job_description_fill_note_also_in_the_profile_side_is_kept_once(), test_a_profile_note_the_job_description_already_picked_is_not_repeated() (+6 more)
 
 ### Community 116 - "Implementation: U5d — Focus the questions"
-Cohesion: 0.09
-Nodes (21): What a grouped arm sends on the stream route, chosen per write as the app does:…, u5n_arm_prompts(), 4 (done) → waiting for the maintainer, Baseline Failures, Check results, Current Step, Debug Log, Implementation: U5d — Focus the questions (+13 more)
+Cohesion: 0.10
+Nodes (19): 4 (done) → waiting for the maintainer, Baseline Failures, Check results, Current Step, Debug Log, Implementation: U5d — Focus the questions, Known Issues, Links (+11 more)
 
 ### Community 117 - "The fundamentals"
 Cohesion: 0.08
@@ -902,13 +934,13 @@ Nodes (25): 10. Evaluation (the most important one), 11. Rubrics, scoring and LL
 Cohesion: 0.18
 Nodes (10): Annotation queues, Annotation target: OBSERVATION versus TRACE, Common gotchas, Credentials, Error Analysis, Langfuse Implementation Notes, Primary Guide, Prompt fixes (+2 more)
 
-### Community 119 - "FakeSynthesizer"
-Cohesion: 0.11
-Nodes (12): BaseModel, One spoken clip. `content_type` is what the vendor says the audio is: the…, `text` spoken in the configured voice, as one whole clip., SynthesisResult, Affected Files & Patterns, FakeSynthesizer, Scripted clips (bytes, a full result, or an error), one per call; records each…, The text-to-speech seam of a test: a scripted synthesizer and a fresh per-test… (+4 more)
+### Community 119 - "test_reply_contract.py"
+Cohesion: 0.31
+Nodes (17): parse(), parametrize, reply(), test_a_bad_note_is_dropped_but_the_question_is_kept(), test_a_field_other_than_question_category_and_note_is_still_rejected(), test_a_question_already_asked_is_rejected_ignoring_case_and_spacing(), test_a_single_code_fence_is_accepted(), test_a_valid_note_is_kept_trimmed() (+9 more)
 
-### Community 120 - "run_generation"
-Cohesion: 0.04
-Nodes (96): _evaluation(), final_line(), git_commit(), notes_fingerprint(), Any, CompletedProcess, Score, Run every case once, in order, as one Langfuse experiment run; whatever the run… (+88 more)
+### Community 120 - "test_eval_runs.py"
+Cohesion: 0.06
+Nodes (59): _evaluation(), final_line(), git_commit(), notes_fingerprint(), pacer(), wait(), Any, CompletedProcess (+51 more)
 
 ### Community 121 - "Blind ranking"
 Cohesion: 0.09
@@ -918,17 +950,17 @@ Nodes (21): Blind ranking, Setup complete-behavioral-junior+resume, Setup long-j
 Cohesion: 0.14
 Nodes (15): Overview, Project Rules Applied, Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: Agentic Workflow v2 (debug, review-feature, gated loop), Functional (+7 more)
 
-### Community 123 - "test_retrieval_eval.py"
-Cohesion: 0.15
-Nodes (27): embedder(), labelled(), lf(), fixture, quiet(), `run_retrieval` as a Langfuse experiment run (langfuse-experiments Step 5;…, `_retrieval_cases` (the set used when no cases are passed) is the small…, 15 cases with the kinds the label rules require: most expect API design first;… (+19 more)
+### Community 123 - "KnowledgeRepository"
+Cohesion: 0.11
+Nodes (32): KnowledgeRepository, Remove retired rows no interview points at (with their scopes); returns how…, End the read transaction before a slow call (the embedding), so no connection…, corpus(), embedder(), labelled(), lf(), fixture (+24 more)
 
-### Community 124 - "Implementation Plan: U5a — Measure (do the notes help, and is the retrieval eval honest?)"
-Cohesion: 0.10
-Nodes (19): Each active note's roles and levels, by note key: who can be given it (the eval…, ExtraSetup, A generation-only setup (not a shared eval case): the injection and mismatch…, Affected Files & Patterns, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U5a — Measure (do the notes help, and is the retrieval eval honest?) (+11 more)
+### Community 124 - "PhaseChanged"
+Cohesion: 0.12
+Nodes (15): ActionKnown, PhaseChanged, The turn's final action, sent only once nothing can change it (a follow-up only…, Blockers & Resolutions, UX Requirements, 1. Why it exists, 2. What it is, 3. When to use it (+7 more)
 
 ### Community 125 - "summarize_job_description"
-Cohesion: 0.09
-Nodes (36): ChatModel, One summary call; see `SummaryOutcome`. A reply that `validate_summary` rejects…, summarize_job_description(), fill_summaries(), main(), ChatModel, Path, The postings with a summary added where there was none, and one message per… (+28 more)
+Cohesion: 0.21
+Nodes (16): ChatModel, One summary call; see `SummaryOutcome`. A reply that `validate_summary` rejects…, summarize_job_description(), llm_lines(), no_retry_waits(), fixture, parametrize, The job-description summary on the LangChain layer… (+8 more)
 
 ### Community 126 - "interviews_report_render.py"
 Cohesion: 0.15
@@ -947,24 +979,24 @@ Cohesion: 0.25
 Nodes (7): Choose the execution mode, Langfuse v4 project migration, Migrate evaluators, Migrate exports, Migrate the codebase, Sources of truth, Validate and report
 
 ### Community 130 - "Implementation: C2 — Custom Interviewer page"
-Cohesion: 0.11
-Nodes (18): 10. Dashboard feedback card (next), Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: C2 — Custom Interviewer page (+10 more)
+Cohesion: 0.10
+Nodes (19): Baseline Failures, Changes Made, Check results, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: C2 — Custom Interviewer page (+11 more)
 
-### Community 131 - "build_context_manager"
-Cohesion: 0.08
-Nodes (42): get_prompt_store(), Built once at startup (app lifespan); when the lifespan didn't run, a repo-only…, BuiltContext, build_prompt_store(), PromptStore, Which text each route sends: Langfuse's, when it matches a registry version of…, Refresh now and every TTL in a daemon thread; returns at once. Does nothing in…, A store that only ever sends the repo files: the default for strategies built… (+34 more)
+### Community 131 - "interviews_context.py"
+Cohesion: 0.05
+Nodes (64): BuiltContext, NamedTuple, `messages` is the rendered payload (token estimate, trace, fingerprint tests);…, StrategyOutput, placeholders(), Every problem, each naming the version or route: files, hashes, variables,…, The version `path` (and, for a variant route, `variant`) sends. KeyError for an…, PromptStore (+56 more)
 
 ### Community 132 - "Judge Calibration"
 Cohesion: 0.29
 Nodes (6): 1. Prepare the calibration, 2. Run the calibration, 3. Review the results, 4. Iterate until the judge is approved, 5. Deploy the approved judge, Judge Calibration
 
 ### Community 133 - "profile_resume_utils.py"
-Cohesion: 0.10
-Nodes (30): _docx_lines(), paragraph(), table(), _docx_run_visible(), _effective(), _find_columns(), _has_external_relationship(), _hex_lightness() (+22 more)
+Cohesion: 0.13
+Nodes (28): _docx_lines(), paragraph(), table(), _docx_run_visible(), _effective(), _find_columns(), _has_external_relationship(), _hex_lightness() (+20 more)
 
 ### Community 134 - "test_feedback_turn.py"
-Cohesion: 0.17
-Nodes (21): Clock, generator(), End-of-interview feedback on the LangChain call layer (U3b1 step 16, FR8, AC8,…, Uses up the budget on its first call, so a retry would start with less than…, score(), score_json(), SlowFirstCall, test_a_cut_off_reply_is_truncated_even_if_it_parses() (+13 more)
+Cohesion: 0.14
+Nodes (29): 5. What can go wrong, assert_redacted(), Clock, generations(), generator(), End-of-interview feedback on the LangChain call layer (U3b1 step 16, FR8, AC8,…, Uses up the budget on its first call, so a retry would start with less than…, A chat model with the tracer riding on it as the factory attaches it, over a… (+21 more)
 
 ### Community 135 - "Blind ranking"
 Cohesion: 0.06
@@ -972,7 +1004,7 @@ Nodes (33): Blind ranking, Setup complete-behavioral-junior, Setup near-empty-da
 
 ### Community 136 - "get_logger"
 Cohesion: 0.08
-Nodes (27): get_logger(), Logger, AsyncBaseTransport, 5. What can go wrong, fastapi_responses, parametrize, The logging pipeline (U1 structlog): what actually lands in the log file and on…, test_a_key_that_only_contains_a_sensitive_word_is_kept() (+19 more)
+Nodes (29): get_logger(), Logger, AsyncBaseTransport, 5. What can go wrong, fastapi_responses, parametrize, The logging pipeline (U1 structlog): what actually lands in the log file and on…, test_a_key_that_only_contains_a_sensitive_word_is_kept() (+21 more)
 
 ### Community 137 - "Prompt Engineering"
 Cohesion: 0.40
@@ -980,19 +1012,19 @@ Nodes (4): Adjusting an existing prompt, Model-specific tuning, Prompt Engineeri
 
 ### Community 138 - "test_live_caller.py"
 Cohesion: 0.14
-Nodes (14): struct, nearest_rank(), Result, anyio_backend(), fixture, The parts of the scripted caller (live_caller.py) that need no room: the WAV…, Every reading is later than the one before, so "before" and "after" never tie., test_every_pause_is_in_range_and_a_pause_answer_has_no_wait_phrase() (+6 more)
+Nodes (15): struct, nearest_rank(), _pause(), _phrase(), Result, Scenario, anyio_backend(), fixture (+7 more)
 
 ### Community 139 - "Langfuse Implementation Notes"
 Cohesion: 0.18
 Nodes (10): Annotation queues, Annotation target: OBSERVATION versus TRACE, Common gotchas, Credentials, Error Analysis, Langfuse Implementation Notes, Primary Guide, Prompt fixes (+2 more)
 
-### Community 140 - "interviews_knowledge_utils.py"
-Cohesion: 0.07
-Nodes (49): NoteSource, Where a note's content came from. A model grounding a model on its own drafts…, The k eligible chunks embedded with `model` that are most similar to the query,…, _check_hidden(), Corpus, CorpusError, cosine_similarity(), _hash() (+41 more)
+### Community 140 - "Completed Steps"
+Cohesion: 0.05
+Nodes (66): NoteSource, Where a note's content came from. A model grounding a model on its own drafts…, _check_hidden(), Corpus, CorpusError, _hash(), load_corpus(), parse_note() (+58 more)
 
-### Community 142 - "test_knowledge_ingest_cli.py"
-Cohesion: 0.30
-Nodes (13): main(), _parser(), ArgumentParser, ingest(), Path, The ingest command: python -m…, test_a_failure_partway_names_the_chunk_and_exits_1(), test_a_section_without_a_weak_answer_is_a_warning_and_still_ingests() (+5 more)
+### Community 142 - "interviews_knowledge_ingest.py"
+Cohesion: 0.13
+Nodes (22): Splitting a note's body into its `##` sections with LangChain's…, Each `##` heading's text; text before the first `##` (the `#` title) has no…, split_sections(), main(), _parser(), ArgumentParser, Ingest the reference notes into the database (knowledge-base RAG). uv run…, langchain_text_splitters (+14 more)
 
 ### Community 143 - "Feature: Context Management for the Interview LLM Calls"
 Cohesion: 0.13
@@ -1010,13 +1042,13 @@ Nodes (7): Choose the execution mode, Langfuse v4 project migration, Migrate eva
 Cohesion: 0.29
 Nodes (6): 1. Prepare the calibration, 2. Run the calibration, 3. Review the results, 4. Iterate until the judge is approved, 5. Deploy the approved judge, Judge Calibration
 
-### Community 147 - "SafeFetcher"
-Cohesion: 0.06
-Nodes (28): Scheme, credentials, port and every resolved address. Returns the address to…, One hop: a page, or the redirect's Location to check next., SafeFetcher, get_job_url_controller(), get_job_url_service(), get_page_fetcher(), Depends, Tests swap in a fetcher with a fake resolver and transport: no network. (+20 more)
+### Community 147 - "interviews_job_url_dependencies.py"
+Cohesion: 0.09
+Nodes (22): Response, Scheme, credentials, port and every resolved address. Returns the address to…, One hop: a page, or the redirect's Location to check next., SafeFetcher, get_job_url_controller(), get_job_url_limiter(), get_job_url_service(), get_page_fetcher() (+14 more)
 
 ### Community 148 - "Implementation: Langfuse experiments for the interviews evals"
-Cohesion: 0.14
-Nodes (13): 13. Phase 2 real runs (yours), Baseline Failures, Changes Made, Current Step, Implementation: Langfuse experiments for the interviews evals, Known Issues, Links, Open Questions (+5 more)
+Cohesion: 0.13
+Nodes (14): 13. Phase 2 real runs (yours), Baseline Failures, Changes Made, Current Step, Implementation: Langfuse experiments for the interviews evals, Known Issues, Links, Open Questions (+6 more)
 
 ### Community 149 - "Prompt Engineering"
 Cohesion: 0.40
@@ -1026,49 +1058,49 @@ Nodes (4): Adjusting an existing prompt, Model-specific tuning, Prompt Engineeri
 Cohesion: 0.12
 Nodes (15): Changes Made, Completed Steps, Current Step, Deviations from Plan, Gate: Step 10, real-model runs (yours), Implementation: Résumé-aware interview (Slice 8d), Known Issues, Links (+7 more)
 
-### Community 151 - "Implementation: U3b2 — Retrieval on LangChain"
-Cohesion: 0.05
-Nodes (35): _Chunk, Nearest, NamedTuple, Protocol, UUID, Vector search as a LangChain retriever (U3b2). A retriever is LangChain's "text…, The search's chunks for `vector`, most similar first, through the retriever., VectorRetriever (+27 more)
+### Community 151 - "interviews_retrieve.py"
+Cohesion: 0.08
+Nodes (23): _Chunk, Nearest, NamedTuple, Protocol, UUID, Vector search as a LangChain retriever (U3b2). A retriever is LangChain's "text…, The search's chunks for `vector`, most similar first, through the retriever., VectorRetriever (+15 more)
 
 ### Community 152 - "Implementation: Agentic Workflow v2"
 Cohesion: 0.12
 Nodes (16): Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Dry runs (needs the user), Implementation: Agentic Workflow v2 (+8 more)
 
 ### Community 154 - "Implementation: U8a — LiveKit spike"
-Cohesion: 0.10
-Nodes (19): 6. Live runs and learnings (done), Baseline Failures, Changes Made, Check results, Completed Steps, Current Step, Debug Log, Findings (+11 more)
+Cohesion: 0.11
+Nodes (17): Baseline Failures, Changes Made, Check results, Completed Steps, Debug Log, Findings, Implementation: U8a — LiveKit spike, Links (+9 more)
 
 ### Community 155 - "test_start_reference_notes.py"
 Cohesion: 0.12
-Nodes (28): embedder(), has_notes(), notes_on_for_every_case(), fixture, UUID, Reference notes at interview start: retrieved, stored with the interview,…, These tests cover the notes path end to end. U5n ships notes off wherever a job…, retrieval_lines() (+20 more)
+Nodes (29): embedder(), has_notes(), notes_on_for_every_case(), fixture, UUID, Reference notes at interview start: retrieved, stored with the interview,…, These tests cover the notes path end to end. U5n ships notes off wherever a job…, retrieval_lines() (+21 more)
 
 ### Community 156 - "test_feedback_evals.py"
-Cohesion: 0.11
-Nodes (42): feedback_trace_output(), What came out next to what was wanted: the verdict, the overall against its…, case(), Grader, main(), parametrize, Step 8 of the feedback plan: the feedback eval task (`--task feedback`). The…, A fake provider: scores every criterion `value`, quoting the start of each… (+34 more)
+Cohesion: 0.15
+Nodes (19): Grader, main(), Step 8 of the feedback plan: the feedback eval task (`--task feedback`). The…, A fake provider: scores every criterion `value`, quoting the start of each…, _result(), run_main(), scores_on(), test_a_langfuse_outage_does_not_change_the_run() (+11 more)
 
 ### Community 157 - "Implementation: Interview Room (backend)"
 Cohesion: 0.12
 Nodes (16): Changes Made, Current Step, Debug Log, Deviations from Plan, Done. Next: `/review-feature`, Implementation: Interview Room (backend), Known Issues, Links (+8 more)
 
 ### Community 158 - "Implementation: Interview Feedback and Scoring (Slice 6)"
-Cohesion: 0.13
-Nodes (14): 9. Review gate (user), Baseline Failures, Changes Made, Current Step, Implementation: Interview Feedback and Scoring (Slice 6), Known Issues, Links, Open Questions (+6 more)
+Cohesion: 0.12
+Nodes (15): 9. Review gate (user), Baseline Failures, Changes Made, Completed Steps, Current Step, Implementation: Interview Feedback and Scoring (Slice 6), Known Issues, Links (+7 more)
 
 ### Community 159 - ".routes"
-Cohesion: 0.07
-Nodes (29): Every (path, variant) pair, variant None for a single route., Acceptance Criteria, Blockers, Edge Cases, Feature: U4 Prompt Registry (LangChain prompt templates + Langfuse Prompt Management), Functional, Goal, Non-Functional (+21 more)
+Cohesion: 0.13
+Nodes (16): Every (path, variant) pair, variant None for a single route., Acceptance Criteria, Blockers, Edge Cases, Feature: U4 Prompt Registry (LangChain prompt templates + Langfuse Prompt Management), Functional, Goal, Non-Functional (+8 more)
 
 ### Community 160 - "interviews_job_url_utils.py"
 Cohesion: 0.13
 Nodes (17): _find_posting(), _from_jsonld(), _from_main_content(), _html_to_text(), _plain(), _posting_text(), Turn a fetched job page into plain job-description text (Slice 8b). Pure…, A JSON-LD description is usually HTML, sometimes entity-escaped HTML: unescape,… (+9 more)
 
-### Community 161 - "test_chat_contract.py"
-Cohesion: 0.10
-Nodes (32): GoogleSettings, Google AI Studio (Gemini): `LLM_GOOGLE_*`., The chat-model settings LangChain doesn't unify across vendors, only the ones…, Build, StreamOutcome, _collect(), _fake(), _fake_stream() (+24 more)
+### Community 161 - "test_a_valid_docx_gives_its_paragraphs_then_its_table"
+Cohesion: 0.16
+Nodes (16): Baseline Failures, Known Issues, Baseline Failures, Baseline Failures, Baseline Failures, Testing Strategy, Baseline Failures, Test Results (+8 more)
 
 ### Community 162 - "Implementation Plan: U8c3 — Fallback to the old voice flow"
-Cohesion: 0.13
-Nodes (14): Affected Files & Patterns, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U8c3 — Fallback to the old voice flow, Implementation Steps, Overview, Plan Review (+6 more)
+Cohesion: 0.14
+Nodes (13): Affected Files & Patterns, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U8c3 — Fallback to the old voice flow, Implementation Steps, Overview, Plan Review (+5 more)
 
 ### Community 163 - "Feature: U8c3 — Fallback to the old voice flow"
 Cohesion: 0.14
@@ -1083,84 +1115,84 @@ Cohesion: 0.14
 Nodes (13): Changes Made, Completed Steps, Deviations from Plan, Implementation: Split interviews_dependencies.py by responsibility, Known Issues, Links, Open Questions, Skills Consulted During Implementation (+5 more)
 
 ### Community 166 - "Implementation: LLM as the Interviewer (it asks the questions)"
-Cohesion: 0.13
-Nodes (14): Baseline Failures, Changes Made, Completed Steps, Current Step, Implementation: LLM as the Interviewer (it asks the questions), Known Issues, Links, Open Questions (+6 more)
+Cohesion: 0.12
+Nodes (15): Baseline Failures, Changes Made, Completed Steps, Current Step, Deviations from Plan, Implementation: LLM as the Interviewer (it asks the questions), Known Issues, Links (+7 more)
 
 ### Community 167 - "exception_handlers.py"
 Cohesion: 0.19
 Nodes (22): app_error_handler(), _error_response(), http_exception_handler(), integrity_error_handler(), operational_error_handler(), Any, BaseException, Exception (+14 more)
 
 ### Community 169 - "test_custom_interview.py"
-Cohesion: 0.18
-Nodes (16): 5. What can go wrong, _feedback(), parametrize, POST /api/v1/interviews/custom: an interview made of the candidate's own pasted…, _stored(), test_a_custom_start_stores_the_questions_in_order(), test_a_long_question_names_its_index_never_its_text(), test_a_mixed_list_is_422() (+8 more)
+Cohesion: 0.21
+Nodes (12): _feedback(), _no_llm_call(), POST /api/v1/interviews/custom: an interview made of the candidate's own pasted…, _stored(), test_a_custom_start_calls_no_model_and_stores_no_notes(), test_a_custom_start_stores_the_questions_in_order(), test_a_finished_custom_interview_gets_feedback_on_its_pasted_questions(), test_a_one_question_interview_completes_on_its_answer() (+4 more)
 
-### Community 170 - "Implementation Plan: U8c1 — Turn-taking and timing"
-Cohesion: 0.14
-Nodes (14): Stop the line playing now and any queued behind it. True when a line was…, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U8c1 — Turn-taking and timing, Overview, Plan Review, Project Rules Applied (+6 more)
+### Community 170 - "Speaker"
+Cohesion: 0.22
+Nodes (7): Clock, Protocol, Done when the line has been played or interrupted. Raises when speech is not…, Room, Speaker, Implementation Steps, Sleep
 
 ### Community 171 - "Implementation Plan: C2 — Custom Interviewer page"
 Cohesion: 0.14
 Nodes (13): Affected Files & Patterns, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: C2 — Custom Interviewer page, Implementation Steps, Overview, Plan Review (+5 more)
 
-### Community 172 - "test_reply_contract.py"
+### Community 172 - "follow_up"
 Cohesion: 0.08
-Nodes (43): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 9. Go deeper / Still open, Learn: Follow-up questions (decide / write split), Acceptance Criteria (+35 more)
+Nodes (28): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+20 more)
 
-### Community 173 - "Feature: U8b2a — The agent runs a saved interview"
-Cohesion: 0.14
-Nodes (12): Blockers, Constraints, Defaults chosen without asking (overrule at review), Feature: U8b2a — The agent runs a saved interview, Goal, Non-Functional, Out of Scope, Problem (+4 more)
+### Community 173 - "Implementation: U2 — One tenacity retry policy for the AI call layer"
+Cohesion: 0.12
+Nodes (15): 15. Evals, fault check and graph, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: U2 — One tenacity retry policy for the AI call layer, Known Issues (+7 more)
 
-### Community 174 - "TurnTakingCounts"
-Cohesion: 0.05
-Nodes (42): Played, NamedTuple, How a spoken line went, as far as LiveKit reported it: when its first audio…, call_usage_log_fields(), Any, The fields of the call's one `live_call_usage` line: numbers and model names…, log_usage(), NamedTuple (+34 more)
+### Community 174 - "FakeSpeaker"
+Cohesion: 0.07
+Nodes (26): Played, NamedTuple, How a spoken line went, as far as LiveKit reported it: when its first audio…, Counts LiveKit's end-of-turn model failures for one call. LiveKit exposes them…, TurnDetectorFailures, call_usage_log_fields(), Any, The fields of the call's one `live_call_usage` line: numbers and model names… (+18 more)
 
 ### Community 175 - "Blind ranking"
 Cohesion: 0.12
 Nodes (16): Blind ranking, Setup complete-behavioral-junior, Setup near-empty-data-intern, Setup profile-injection-backend-mid, Setup profile-mismatch-backend-mid, Setup strong-backend-mid, X, X (+8 more)
 
-### Community 176 - "CandidateProfile"
-Cohesion: 0.03
-Nodes (110): pacer(), wait(), Local time, as the Langfuse list shows the run's start: the name and the…, `wait()` sleeps `pause` seconds on every call but the first. Called before each…, run_stamp(), TraceLabels, ProfileExtractionFailedError, Not a PDF or a Word document by its content (the file name is never trusted). (+102 more)
+### Community 176 - "profile_reply.py"
+Cohesion: 0.05
+Nodes (54): NamedTuple, What one summary call gave: the usable summary (None when it can't replace the…, SummaryOutcome, Condense a long job description once, so later calls send less…, ExtractionFailedError, Exception, No valid profile: `reason` is invalid_reply, empty_reply, no_time or the…, clean_profile() (+46 more)
 
 ### Community 177 - "Feature: U1 structlog (structured JSON logs)"
 Cohesion: 0.13
 Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U1 structlog (structured JSON logs), Functional, Goal, Non-Functional (+6 more)
 
-### Community 178 - "live_caller.py"
-Cohesion: 0.38
-Nodes (11): build_clips(), clock(), main(), part_a(), part_b(), part_c(), _pause(), _phrase() (+3 more)
+### Community 178 - "Call"
+Cohesion: 0.31
+Nodes (9): build_clips(), Call, clock(), main(), part_a(), part_b(), part_c(), One interview: started through the API, joined as its owner, with a microphone… (+1 more)
 
 ### Community 179 - "U3b1 stage 2 (decide on LangChain, structured output) vs. the baseline"
 Cohesion: 0.10
 Nodes (15): Failures, Scores, Should this be the new baseline?, U3b1 stage 2 (decide on LangChain, structured output) vs. the baseline, Why it may have improved, Baseline, Failures, Scores (+7 more)
 
-### Community 180 - "Any"
-Cohesion: 0.03
-Nodes (69): AbstractContextManager, Any, One step of a trace as Langfuse sees it; `finish` sets its outcome. Safe when…, One trace for one request: everything started inside it (the generations) nests…, Set the output of the trace being built (call it inside `trace()`): what a…, Create the dataset if needed and upsert its items (each carries its own `id`,…, The Langfuse SDK client, for tooling in `ai` that manages prompts (the sync…, A named step inside the current trace (a Langfuse `chain`): the generations and… (+61 more)
+### Community 180 - "Tracer"
+Cohesion: 0.04
+Nodes (73): AbstractContextManager, Any, One trace for one request: everything started inside it (the generations) nests…, Set the output of the trace being built (call it inside `trace()`): what a…, Attach a score to a trace (a bool becomes a Langfuse BOOLEAN). A stable…, Create the dataset if needed and upsert its items (each carries its own `id`,…, Run `task` once per item as one Langfuse experiment run (a dataset run the UI…, The Langfuse SDK client, for tooling in `ai` that manages prompts (the sync… (+65 more)
 
-### Community 181 - "stream_write"
-Cohesion: 0.08
-Nodes (31): _RawScoreReply, ChatModel, UUID, One streamed attempt: the question's text chunks (never the CATEGORY line),…, `write` for interviewer_v5, streamed: question text as Deltas, then the Written…, stream_draft(), stream_write(), The same turn as `answer_turn` (same decide, limits and fallbacks), telling the… (+23 more)
+### Community 181 - "Criterion"
+Cohesion: 0.23
+Nodes (14): compute_overall(), QuestionScore, The mean of every criterion score of every main question, rounded half up to…, Plain, stiff, always valid: built from the stored scores and the score call's…, _template_note(), template_text(), Criterion, What the score call rates, 1 to 5. Which ones apply depends on the question's… (+6 more)
 
 ### Community 182 - "ChatTrace"
-Cohesion: 0.13
-Nodes (13): chat_messages(), ChatTrace, Any, BaseMessage, TraceLabels, One traced call: started by the first model run it sees, finished by the call…, A stream closed before it finished (client left, or the turn's deadline ran…, LangChain messages in our own shape, so the trace reads as role + text. (+5 more)
+Cohesion: 0.09
+Nodes (19): ChatTrace, Any, BaseMessage, TraceLabels, One traced call: started by the first model run it sees, finished by the call…, A stream closed before it finished (client left, or the turn's deadline ran…, Generation, TraceLabels (+11 more)
 
 ### Community 183 - "Feature: U5a — Measure (do the notes help, and is the retrieval eval honest?)"
 Cohesion: 0.13
 Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U5a — Measure (do the notes help, and is the retrieval eval honest?), Functional, Goal, Non-Functional (+6 more)
 
 ### Community 184 - "Implementation: U8c1 — Turn-taking and timing"
-Cohesion: 0.07
-Nodes (22): on_user_state(), JobContext, Counts LiveKit's end-of-turn model failures for one call. LiveKit exposes them…, TurnDetectorFailures, 7. Live run (maintainer), Baseline Failures, Changes Made, Completed Steps (+14 more)
+Cohesion: 0.11
+Nodes (17): on_user_state(), 7. Live run (maintainer), Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Implementation: U8c1 — Turn-taking and timing (+9 more)
 
 ### Community 185 - "test_prompt_sync.py"
-Cohesion: 0.16
-Nodes (19): fixture, parametrize, The prompt sync script (U4 Step 12): push registry versions to Langfuse as…, registry(), run(), sdk(), test_a_langfuse_failure_exits_2_naming_only_the_error_type(), test_a_pushed_version_carries_the_files_text_and_its_hash() (+11 more)
+Cohesion: 0.17
+Nodes (18): fixture, parametrize, The prompt sync script (U4 Step 12): push registry versions to Langfuse as…, run(), sdk(), test_a_langfuse_failure_exits_2_naming_only_the_error_type(), test_a_pushed_version_carries_the_files_text_and_its_hash(), test_a_second_run_pushes_nothing() (+10 more)
 
-### Community 186 - "test_turn_unavailable.py"
-Cohesion: 0.23
-Nodes (12): assert_nothing_saved(), assert_unavailable_body(), fixture, A turn whose question cannot be written ends in one retryable error and saves…, started(), test_a_failed_decide_also_ends_the_turn_without_a_write(), test_a_failed_decide_ends_the_stream_in_an_error_event(), test_a_stream_that_breaks_after_text_resets_then_fails() (+4 more)
+### Community 186 - "LLMTimeoutError"
+Cohesion: 0.05
+Nodes (65): LLMRateLimitError, LLMRequestError, LLMTimeoutError, Other 4xx (bad key, bad request): retrying sends the same broken request again., _from_status(), _google_error(), _mapped(), BaseException (+57 more)
 
 ### Community 187 - "test_turn_budget.py"
 Cohesion: 0.29
@@ -1170,17 +1202,17 @@ Nodes (10): budget(), llm_lines(), fixture, One deadline per answer turn, shared
 Cohesion: 0.25
 Nodes (7): CI/CD pipelines with safe rollback, Cloud security, backup and recovery, Containers and Kubernetes troubleshooting, Infrastructure as code in practice, Monitoring, alerting and observability, Platform and DevOps practice, Production problems with no obvious cause
 
-### Community 189 - "Implementation Plan: T1 — Time-based interviews"
-Cohesion: 0.15
-Nodes (12): Affected Files & Patterns, Approaches Considered, Blockers & Resolutions, Implementation Plan: T1 — Time-based interviews, Overview, Plan Review, Project Rules Applied, Ready to Implement (+4 more)
+### Community 189 - "Implementation: U5n — Make the notes help"
+Cohesion: 0.13
+Nodes (14): Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Implementation: U5n — Make the notes help, Links, Open Questions (+6 more)
 
 ### Community 190 - "Implementation: Context Management for the Interview LLM Calls"
 Cohesion: 0.15
 Nodes (12): Baseline Failures, Changes Made, Implementation: Context Management for the Interview LLM Calls, Known Issues, Links, Open Questions, Skills Consulted During Implementation, Status (+4 more)
 
-### Community 191 - "types.py"
-Cohesion: 0.18
-Nodes (8): downgrade(), Downgrade schema. The `vector` extension stays: other database objects may use…, portable_vector(), Column types shared by every module., A fixed-size vector column: pgvector's `vector(size)` on Postgres, a JSON list…, pgvector_sqlalchemy, sqlalchemy_types, TypeEngine
+### Community 191 - "test_transcript.py"
+Cohesion: 0.25
+Nodes (12): fixture, shape(), started(), test_a_follow_up_is_shown_with_its_kind_and_its_main_questions_number(), test_a_legacy_answer_without_a_reaction_has_no_item(), test_abandoned_session_stops_where_it_was_left(), test_answered_turns_come_back_in_conversation_order(), test_completed_session_shows_every_question() (+4 more)
 
 ### Community 193 - "Implementation Plan: Context Management for the Interview LLM Calls"
 Cohesion: 0.18
@@ -1190,9 +1222,9 @@ Nodes (10): Affected Files & Patterns, Architecture & Design, Blockers & Resolut
 Cohesion: 0.15
 Nodes (12): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U8c2 — Barge-in, Goal, Non-Functional, Out of Scope (+4 more)
 
-### Community 207 - "Feature: U3b1 Interview calls on LangChain"
-Cohesion: 0.18
-Nodes (10): Blockers, Constraints, Edge Cases, Feature: U3b1 Interview calls on LangChain, Goal, Non-Functional, Out of Scope, Requirements (+2 more)
+### Community 207 - "FeedbackEvalCase"
+Cohesion: 0.15
+Nodes (13): feedback_dataset_items(), FeedbackEvalCase, load_feedback_cases(), Any, Path, The cases as dataset items: the interview as input, the bands as the expected…, Acceptance Criteria, parametrize (+5 more)
 
 ### Community 210 - "Implementation: U8b2a — The agent runs a saved interview"
 Cohesion: 0.13
@@ -1203,8 +1235,8 @@ Cohesion: 0.15
 Nodes (12): Baseline Failures, Commit message suggestion, Implementation: U8b1 — Live token route, Links, Open Questions, Review, Skills Consulted During Implementation, Status (+4 more)
 
 ### Community 220 - "Feature: U8b2b — Repeat, finish on feedback, measure"
-Cohesion: 0.13
-Nodes (14): Blockers, Constraints, Decided in grilling (2026-12-08, the maintainer), Edge Cases, Feature: U8b2b — Repeat, finish on feedback, measure, Functional, Goal, Non-Functional (+6 more)
+Cohesion: 0.14
+Nodes (13): Blockers, Constraints, Decided in grilling (2026-12-08, the maintainer), Edge Cases, Feature: U8b2b — Repeat, finish on feedback, measure, Goal, Non-Functional, Out of Scope (+5 more)
 
 ### Community 221 - "Backend design and operations"
 Cohesion: 0.33
@@ -1258,9 +1290,9 @@ Nodes (4): Mobile architecture and releases, Offline-first and sync, Performance
 Cohesion: 0.40
 Nodes (4): App lifecycle, Layouts across screen sizes, Mobile fundamentals, Networking on unreliable connections
 
-### Community 234 - "url"
-Cohesion: 0.12
-Nodes (17): Edge Cases, Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U8b1 — Live token route, Functional, Goal (+9 more)
+### Community 234 - "Feature: U8b1 — Live token route"
+Cohesion: 0.13
+Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U8b1 — Live token route, Functional, Goal, Non-Functional (+6 more)
 
 ### Community 235 - "Communication and priorities"
 Cohesion: 0.50
@@ -1274,9 +1306,9 @@ Nodes (3): Code review, Engineering habits, Testing strategy
 Cohesion: 0.50
 Nodes (3): Ambiguous problems, Senior judgement, Technical direction
 
-### Community 238 - "Learn: a provider fallback chain (U3c, built; real-model runs pending)"
-Cohesion: 0.18
-Nodes (10): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Eval log (AI features only) (+2 more)
+### Community 238 - "Feature: Langfuse Tracing"
+Cohesion: 0.14
+Nodes (13): Acceptance Criteria, Blockers, Constraints, Feature: Langfuse Tracing, Functional, Goal, Non-Functional, Out of Scope (+5 more)
 
 ### Community 239 - "Design fundamentals"
 Cohesion: 0.29
@@ -1298,37 +1330,37 @@ Nodes (6): Quality assurance basics, Raising edge cases before code exists, Regr
 Cohesion: 0.33
 Nodes (5): Check a note before ingesting (reads the file only; no database, no API call), Rules the ingest CLI enforces (a broken rule refuses the whole file), What makes a section good, Where real material comes from, Writing a knowledge-base note (guide)
 
-### Community 244 - "Implementation Plan: Follow-up Questions (decide / write split)"
-Cohesion: 0.20
-Nodes (9): Blockers & Resolutions, Implementation Plan: Follow-up Questions (decide / write split), Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation, Testing Strategy (+1 more)
+### Community 244 - "Learnings: U5a — Measure (do the notes help, and is the retrieval eval honest?)"
+Cohesion: 0.14
+Nodes (13): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me / measurements, 8. Check your understanding, 9. Still open, Eval log (+5 more)
 
 ### Community 245 - "Template (copy to app/modules/interviews/data/knowledge/<topic>.md, then replace everything below the header; roles: see note-guide.md)"
 Cohesion: 0.50
 Nodes (3): Debugging a slow endpoint in production, Rolling out a risky change, Template (copy to app/modules/interviews/data/knowledge/<topic>.md, then replace everything below the header; roles: see note-guide.md)
 
 ### Community 246 - "Implementation Plan: U8b2b — Repeat, finish on feedback, measure"
-Cohesion: 0.17
-Nodes (11): Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U8b2b — Repeat, finish on feedback, measure, Overview, Plan Review, Project Rules Applied, Ready to Implement (+3 more)
+Cohesion: 0.13
+Nodes (13): JobRoom, `Room` over the job: leaving ends the job, which closes the session and runs…, Affected Files & Patterns, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U8b2b — Repeat, finish on feedback, measure, Overview (+5 more)
 
 ### Community 247 - "9d04cd22055a_use_uuid_primary_key_for_users.py"
 Cohesion: 0.39
 Nodes (7): _create_users(), downgrade(), _drop_users(), Recreate users with a UUID primary key. Hand-written: Postgres can't cast…, Restore the integer-key table. Data is not restored., upgrade(), Column
 
-### Community 248 - "Call"
-Cohesion: 0.22
-Nodes (6): RemoteParticipant, Call, listen(), Self, One interview: started through the API, joined as its owner, with a microphone…, Track
+### Community 248 - "._hear"
+Cohesion: 0.40
+Nodes (4): RemoteParticipant, listen(), Self, Track
 
 ### Community 249 - "Implementation Plan: Three New Interview Roles (designer, qa, devops)"
-Cohesion: 0.10
-Nodes (18): 9. Go deeper / Still open, Affected Files & Patterns, Architecture & Design, Blockers & Resolutions, Goals and edge cases (stand-in for the spec), Implementation Plan: Three New Interview Roles (designer, qa, devops), Implementation Steps, Overview (+10 more)
+Cohesion: 0.17
+Nodes (11): Architecture & Design, Blockers & Resolutions, Goals and edge cases (stand-in for the spec), Implementation Plan: Three New Interview Roles (designer, qa, devops), Implementation Steps, Overview, Project Rules Applied, Ready to Implement (+3 more)
 
 ### Community 250 - "Feature: U5n — Make the notes help"
 Cohesion: 0.13
 Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U5n — Make the notes help, Functional, Goal, Non-Functional (+6 more)
 
-### Community 251 - "Implementation: U4 Prompt Registry"
-Cohesion: 0.11
-Nodes (16): The Langfuse text prompt `name` at `label`, or None when tracing is off or the…, 15. User-run checks (waiting on the user), Baseline Failures, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: U4 Prompt Registry (+8 more)
+### Community 251 - "prompt_template"
+Cohesion: 0.08
+Nodes (31): prompt_template(), The system message from a prompt's `{{name}}` text, then the history through a…, The Langfuse text prompt `name` at `label`, or None when tracing is off or the…, 7. What surprised me, Eval log, 15. User-run checks (waiting on the user), Baseline Failures, Completed Steps (+23 more)
 
 ### Community 252 - "test_note_rubric_warnings.py"
 Cohesion: 0.25
@@ -1339,40 +1371,40 @@ Cohesion: 0.17
 Nodes (11): Blockers, Edge Cases, Feature: AI module restructure (`app/ai/` by capability), Goal, Non-Functional, Out of Scope, Problem, Project Conventions (+3 more)
 
 ### Community 255 - "test_layers.py"
-Cohesion: 0.05
-Nodes (62): ast, 5. What can go wrong, 6. Try it yourself, Testing Strategy, Skills Consulted During Implementation, 5. What can go wrong, Blockers & Resolutions, Known Issues (+54 more)
+Cohesion: 0.04
+Nodes (73): ast, 1. Why it exists, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+65 more)
 
 ### Community 256 - "Feature: Job URL (Slice 8b)"
-Cohesion: 0.13
-Nodes (14): Acceptance Criteria, Blockers, Constraints, Feature: Job URL (Slice 8b), Functional, Goal, Non-Functional, Out of Scope (+6 more)
+Cohesion: 0.12
+Nodes (15): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: Job URL (Slice 8b), Functional, Goal, Non-Functional (+7 more)
 
 ### Community 257 - "turn"
-Cohesion: 0.24
-Nodes (9): _no_llm_call(), fixture, Answer the current question through the plain or the streamed route:…, test_a_custom_start_calls_no_model_and_stores_no_notes(), test_a_one_question_interview_completes_on_its_answer(), test_each_answer_moves_to_the_next_pasted_question(), test_the_last_answer_completes_with_a_closing(), test_the_transcript_of_a_finished_custom_interview_shows_every_pasted_question() (+1 more)
+Cohesion: 0.40
+Nodes (4): fixture, Answer the current question through the plain or the streamed route:…, test_the_transcript_of_a_finished_custom_interview_shows_every_pasted_question(), turn()
 
-### Community 258 - "interviews_schema.py"
+### Community 258 - "InterviewCreateIn"
 Cohesion: 0.04
-Nodes (110): ConflictError, ProfileRequiredError, An interview asked to use the candidate's profile, and there is none to use…, interviewer_inputs(), llm_question(), How an answer turn's inputs are built from the session, and how a question the…, A question the LLM wrote; `results` is every call of the turn, so the stored…, HistorySortColumn (+102 more)
+Nodes (85): ConflictError, ProfileRequiredError, An interview asked to use the candidate's profile, and there is none to use…, interview_out(), UUID, _clean_questions(), CustomInterviewCreateIn, InterviewCreateIn (+77 more)
 
-### Community 259 - "prompt_registry"
+### Community 259 - "QuestionCategory"
+Cohesion: 0.10
+Nodes (40): Decision, HeaderSplit, InterviewerReply, _normalized(), BaseModel, NamedTuple, The contract for what the interviewer LLM must reply, and the check that…, A follow-up carries no category: it inherits its main question's, so the model… (+32 more)
+
+### Community 260 - "Feature: C1 — Custom interviews in the backend"
 Cohesion: 0.09
-Nodes (40): prompt_registry(), The app's registry, loaded once per process., parse_decision_reply(), The decide call suggests; the code still applies the follow-up cap and the time…, FollowUpAction, FollowUpGap, The one clear gap a follow-up targets. Closed, so the write call gets app data,…, What the decide call may answer (a closed list: anything else is an invalid… (+32 more)
+Nodes (20): Acceptance Criteria, Constraints, Feature: C1 — Custom interviews in the backend, Goal, Non-Functional, Out of Scope, Problem, Project Conventions (+12 more)
 
-### Community 260 - "profile_controller.py"
-Cohesion: 0.39
-Nodes (4): _out(), ProfileController, The signed-in user's résumé profile: request -> ProfileService, stored row ->…, ProfileOut
-
-### Community 261 - "realtime_factory.py"
-Cohesion: 0.29
-Nodes (10): build_agent_dispatcher(), build_room_token_issuer(), Room tokens for live voice; None unless the LiveKit URL, key and secret are all…, Sends the interviewer agent into a room on every join; None unless the LiveKit…, parametrize, test_a_blank_setting_counts_as_missing(), test_all_three_settings_build_a_dispatcher_with_the_configured_agent(), test_all_three_settings_build_an_issuer_with_the_configured_ttl() (+2 more)
+### Community 261 - "test_realtime_livekit.py"
+Cohesion: 0.12
+Nodes (18): livekit_api, decode(), _dispatcher(), _FakeDispatchApi, issuer(), Exception, fixture, The token the issuer signs, decoded with the test secret the way LiveKit would… (+10 more)
 
 ### Community 262 - "feedback_score_v1.md"
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 263 - "LLMTimeoutError"
-Cohesion: 0.07
-Nodes (37): attempt(), ChatMessage, LLMTimeoutError, BaseModel, One turn of the conversation sent to the model. The model keeps no memory:…, langchain_message(), BaseMessage, Our message as a LangChain message object (never a `("role", "text")` tuple:… (+29 more)
+### Community 263 - "interviews/conftest.py"
+Cohesion: 0.03
+Nodes (79): Per-user cap on live-token requests. One limiter instance per process (see…, Per-user caps on paid speech calls. One limiter instance per process: every…, RateLimiter, In-memory fixed-window rate limiting for sensitive endpoints. Per process only:…, Count one request for `key`: None when allowed, else whole seconds until its…, get_resume_limiter(), Tests swap in a fresh limiter so counts never leak between them., auth_header() (+71 more)
 
 ### Community 264 - "feedback_score_v2.md"
 Cohesion: 0.29
@@ -1394,25 +1426,25 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 269 - "Learn: Prompt registry (one place for prompt versions and routing)"
-Cohesion: 0.22
-Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 6. Try it yourself, 8. Check your understanding, 9. Go deeper / Still open, Learn: Prompt registry (one place for prompt versions and routing)
+### Community 269 - "Role"
+Cohesion: 0.17
+Nodes (22): BaseModel, The multipart upload: exactly one part, `file`. Extra form fields are refused., ResumeUploadIn, Role, _appears(), ground_profile(), keep(), _normalized() (+14 more)
 
 ### Community 270 - "Feature: T1 — Time-based interviews"
 Cohesion: 0.15
 Nodes (12): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: T1 — Time-based interviews, Goal, Non-Functional, Out of Scope (+4 more)
 
 ### Community 271 - "test_decide.py"
-Cohesion: 0.29
-Nodes (17): call_lines(), decision(), outcomes(), The decide call on the LangChain call layer with structured output (U3b1 step…, run(), test_a_bad_note_is_dropped_and_the_decision_kept(), test_a_context_too_large_makes_no_call(), build() (+9 more)
+Cohesion: 0.32
+Nodes (16): call_lines(), decision(), outcomes(), The decide call on the LangChain call layer with structured output (U3b1 step…, run(), test_a_bad_note_is_dropped_and_the_decision_kept(), test_a_context_too_large_makes_no_call(), build() (+8 more)
 
-### Community 272 - "pytest"
-Cohesion: 0.06
-Nodes (30): Baseline Failures, Changes Made, Completed Steps, Deviations from Plan, Implementation: Start an Interview (backend), Known Issues, Links, Open Questions (+22 more)
+### Community 272 - "Implementation: Start an Interview (backend)"
+Cohesion: 0.13
+Nodes (14): Baseline Failures, Changes Made, Completed Steps, Deviations from Plan, Implementation: Start an Interview (backend), Known Issues, Links, Open Questions (+6 more)
 
 ### Community 273 - "test_ai_config.py"
-Cohesion: 0.13
-Nodes (48): EmbeddingsSettings, Reference-note retrieval, through Gemini's native endpoint. The key is…, env(), _google(), _import_ai_config(), _load(), CompletedProcess, fixture (+40 more)
+Cohesion: 0.19
+Nodes (37): env(), _google(), _load(), fixture, MonkeyPatch, parametrize, A clean AI environment, so a developer's real keys (shell or .env) never leak…, test_a_blank_deepgram_key_counts_as_unset() (+29 more)
 
 ### Community 274 - "Learn: Agentic workflow patterns (reflection, tool use, bounded autonomy)"
 Cohesion: 0.18
@@ -1446,21 +1478,21 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 295 - "InterviewQuestion"
-Cohesion: 0.03
-Nodes (78): build_threads(), Stored rows as plain values, one thread per main question in interview order (a…, InterviewMessage, InterviewQuestion, InterviewSession, A candidate answer or the interviewer's reaction to one question. The questions…, A question as it was shown: written by the LLM, or (older sessions) stored up…, InterviewsRepository (+70 more)
+### Community 295 - "interviews_constants.py"
+Cohesion: 0.04
+Nodes (105): InterviewerUnavailableError, Every LLM provider failed (or the reply was unusable) before a question could…, PageParams, NamedTuple, build_threads(), Stored rows as plain values, one thread per main question in interview order (a…, interviewer_inputs(), llm_question() (+97 more)
 
 ### Community 296 - "upload_resume"
-Cohesion: 0.20
-Nodes (12): delete_profile(), get_profile(), post, ProfileUser, A PDF or Word résumé (multipart part `file`, up to 2 MB and 5 pages) becomes…, The signed-in user's profile; 404 `PROFILE_NOT_FOUND` before the first upload., Remove the signed-in user's profile for good; 204 also when there was none., upload_resume() (+4 more)
+Cohesion: 0.24
+Nodes (10): delete_profile(), get_profile(), post, ProfileUser, A PDF or Word résumé (multipart part `file`, up to 2 MB and 5 pages) becomes…, The signed-in user's profile; 404 `PROFILE_NOT_FOUND` before the first upload., Remove the signed-in user's profile for good; 204 also when there was none., upload_resume() (+2 more)
 
 ### Community 297 - "FakeSdk"
 Cohesion: 0.19
 Nodes (6): Skills Consulted, Testing Strategy, Constraints, FakeSdk, The slice of the Langfuse SDK the sync uses. A label lives on one version of a…, The registry version that carries `label` on this prompt.
 
 ### Community 298 - "Implementation: Prompt Registry"
-Cohesion: 0.13
-Nodes (14): Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: Prompt Registry, Links (+6 more)
+Cohesion: 0.12
+Nodes (16): Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: Prompt Registry, Known Issues (+8 more)
 
 ### Community 299 - "RecordingClient"
 Cohesion: 0.13
@@ -1478,25 +1510,25 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 303 - "Implementation: Three New Interview Roles (designer, qa, devops)"
+### Community 303 - "Feature: U8c1 — Turn-taking and timing"
 Cohesion: 0.14
-Nodes (13): Changes Made, Completed Steps, Deviations from Plan, Implementation: Three New Interview Roles (designer, qa, devops), Known Issues, Links, Open Questions, Skills Consulted During Implementation (+5 more)
+Nodes (13): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U8c1 — Turn-taking and timing, Functional, Goal, Non-Functional (+5 more)
 
-### Community 304 - "Learn: A speech layer that doesn't leak into features (STT + TTS for the interview room)"
-Cohesion: 0.22
-Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: A speech layer that doesn't leak into features (STT + TTS for the interview room)
+### Community 304 - "test_reaction_pick.py"
+Cohesion: 0.29
+Nodes (12): LevelGroup, Reactions are warmer for people early in their career and briefer for…, pick(), parametrize, test_a_one_entry_pool_still_works(), test_every_category_and_level_group_has_a_pool(), test_final_answer_uses_the_closing_pool(), test_never_repeats_the_previous_reaction() (+4 more)
 
 ### Community 305 - "Implementation: Knowledge-Base RAG for the Question Writer (Slice 8a)"
-Cohesion: 0.15
-Nodes (12): 11. Corpus review (your gate), then 12. Real runs, Baseline Failures, Changes Made, Current Step, Implementation: Knowledge-Base RAG for the Question Writer (Slice 8a), Known Issues, Links, Open Questions (+4 more)
+Cohesion: 0.12
+Nodes (15): The notes stored for this interview at start, rank order; none for interviews…, 11. Corpus review (your gate), then 12. Real runs, Baseline Failures, Changes Made, Current Step, Implementation: Knowledge-Base RAG for the Question Writer (Slice 8a), Known Issues, Links (+7 more)
 
 ### Community 306 - "Implementation Steps"
 Cohesion: 0.50
 Nodes (4): Implementation Steps, Milestone A: reliability and recovery, Milestone B: techniques, Step 0 (setup)
 
 ### Community 308 - "test_gateway.py"
-Cohesion: 0.17
-Nodes (25): anyio_backend(), _Broken, code_of(), fixture, parametrize, The speech gateway: the generic half of every speech call (checks, vendor…, A vendor adapter with a bug: it raises something that isn't an LLMError., stt_lines() (+17 more)
+Cohesion: 0.06
+Nodes (58): BaseModel, What the vendor heard. `text` may be blank (silence); the caller decides what…, TranscriptionResult, BaseModel, One spoken clip. `content_type` is what the vendor says the audio is: the…, SynthesisResult, 1. Why it exists, 2. What it is (+50 more)
 
 ### Community 309 - "ReplyAttempts"
 Cohesion: 0.14
@@ -1506,9 +1538,9 @@ Nodes (17): Iterate to get `(attempt, seconds_left)` for each reply attempt that
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 311 - "test_write.py"
-Cohesion: 0.31
-Nodes (16): call_lines(), The blocking write on the LangChain call layer (U3b1 step 5, FR5, AC5, AC10):…, reply(), run(), test_a_context_too_large_makes_no_call(), build(), test_a_follow_up_takes_the_main_questions_category(), test_a_rejected_request_is_not_retried() (+8 more)
+### Community 311 - "FakeChatModel"
+Cohesion: 0.09
+Nodes (47): Carries the app's Tracer on a chat model (`build_chat_model(..., tracer=)`…, TracerHandle, BaseCallbackHandler, 9. Still open, FakeChatModel, BaseChatModel, Pops one scripted reply per call: text (wrapped by `fake_reply`), a ready…, call_lines() (+39 more)
 
 ### Community 312 - "interviewer_v8.md"
 Cohesion: 0.29
@@ -1522,21 +1554,21 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 Cohesion: 0.67
 Nodes (3): Setup complete-behavioral-junior, X, Y
 
-### Community 315 - "User"
-Cohesion: 0.05
-Nodes (74): alias, AnswerControllerDep, Permission, Route guard: the caller's DB role must grant every permission in `perms`., require_permissions(), User, UUID, A user by id, for callers that already hold a verified id (the live agent: the… (+66 more)
+### Community 315 - "Implementation: Langfuse Tracing"
+Cohesion: 0.15
+Nodes (12): Baseline Failures, Commit message suggestion, Deviations from Plan, Implementation: Langfuse Tracing, Known Issues, Links, Open Questions, Skills Consulted During Implementation (+4 more)
 
 ### Community 316 - "Feature: U5d — Focus the questions"
 Cohesion: 0.13
 Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U5d — Focus the questions, Functional, Goal, Non-Functional (+6 more)
 
-### Community 317 - "AiSettings"
-Cohesion: 0.05
-Nodes (59): AiSettings, LlmSettings, ProviderConfig, BaseModel, field_validator, model_validator, Path, Self (+51 more)
+### Community 317 - "Implementation: Settings refactor (grouped, owned by their users)"
+Cohesion: 0.10
+Nodes (20): ProviderConfig, BaseModel, One listed provider, resolved from its vendor settings., Assertion edits for renamed setting paths (AC10), Baseline Failures, Baseline (Step 1, measured 2026-11-29, branch feat/restructure-ai-module), Completed Steps, Current Step (+12 more)
 
-### Community 318 - "interviews_live_turn_service.py"
-Cohesion: 0.04
-Nodes (50): anyio_to_thread, _ms(), Clock, Protocol, StrEnum, VoiceEvent, The live interviewer's rules, with no LiveKit in them (U8b2a): what to say on…, One line per submitted turn: numbers (ms), flags and codes, never what was… (+42 more)
+### Community 318 - "FakeSleep"
+Cohesion: 0.22
+Nodes (3): FakeRoom, FakeSleep, A `sleep` that only returns when the test advances time past its deadline.
 
 ### Community 319 - "job_description_summary_v1.md"
 Cohesion: 0.29
@@ -1548,31 +1580,31 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
 ### Community 321 - "test_generation_eval.py"
 Cohesion: 0.11
-Nodes (30): Test Results, arm_of(), fill(), lf(), posted(), fixture, parametrize, `run_generation` as Langfuse experiment runs (langfuse-experiments Step 11;… (+22 more)
+Nodes (35): Edge Cases, 2. What it is, 6. Try it yourself, arm_of(), corpus(), fill(), generated(), lf() (+27 more)
 
 ### Community 322 - "Feature: Langfuse experiments for the interviews evals"
-Cohesion: 0.14
-Nodes (13): Assumptions to verify (external system behaviour), Blockers, Edge Cases, Feature: Langfuse experiments for the interviews evals, Functional, Goal, Non-Functional, Out of Scope (+5 more)
+Cohesion: 0.13
+Nodes (14): Assumptions to verify (external system behaviour), Blockers, Constraints, Edge Cases, Feature: Langfuse experiments for the interviews evals, Functional, Goal, Non-Functional (+6 more)
 
 ### Community 323 - "Feature: LLM as the Interviewer (it asks the questions)"
 Cohesion: 0.12
 Nodes (15): Acceptance Criteria, Blockers, Changes to earlier specs, Constraints, Edge Cases, Feature: LLM as the Interviewer (it asks the questions), Functional, Goal (+7 more)
 
 ### Community 324 - "audio_container"
-Cohesion: 0.28
-Nodes (13): audio_container(), AudioContainer, _has_signature(), StrEnum, Audio rules every speech feature shares: which recording containers are…, Recording containers an upload may arrive in (what browsers' MediaRecorder…, The container of an uploaded recording, or None when its declared type isn't…, parametrize (+5 more)
+Cohesion: 0.25
+Nodes (14): audio_container(), AudioContainer, _has_signature(), StrEnum, Audio rules every speech feature shares: which recording containers are…, Recording containers an upload may arrive in (what browsers' MediaRecorder…, The container of an uploaded recording, or None when its declared type isn't…, enum (+6 more)
 
 ### Community 325 - "InvalidReplyError"
-Cohesion: 0.09
-Nodes (36): InvalidReplyError, load_object(), Exception, Reading a model's JSON reply: one optional ```json fence around one JSON…, The reply as a JSON object: one optional fence around it, nothing else before…, _check_question(), _normalized(), The rules every written question must pass, whatever format it came in. (+28 more)
+Cohesion: 0.19
+Nodes (22): InvalidReplyError, load_object(), Exception, The reply as a JSON object: one optional fence around it, nothing else before…, parse_profile_reply(), A JSON-text reply, checked against `RawProfile`, then `clean_profile`. The live…, 7. What surprised me, Architecture & Design (+14 more)
 
 ### Community 326 - "Setup complete-behavioral-junior+resume"
 Cohesion: 0.67
 Nodes (3): Setup complete-behavioral-junior+resume, X, Y
 
 ### Community 327 - "test_start_with_profile.py"
-Cohesion: 0.13
-Nodes (27): 5. What can go wrong, opted_in(), profile_of(), fixture, question_at(), Answer turns of an interview that uses the candidate's profile (resume-aware-…, A user with profile ZZOLD and an interview started with use_profile; returns…, sent() (+19 more)
+Cohesion: 0.22
+Nodes (17): 5. What can go wrong, embedder(), first_question(), profile_of(), fixture, Starting an interview with the candidate's profile (resume-aware-interview Step…, A synthetic profile whose every free-text field carries `marker`, so a leak…, sent() (+9 more)
 
 ### Community 328 - "Setup long-job-description-frontend-junior"
 Cohesion: 0.67
@@ -1583,8 +1615,8 @@ Cohesion: 0.11
 Nodes (17): Baseline Failures, Completed Steps, Current Step, Debug Log, Final gate results, Implementation: C1 — Custom interviews in the backend, Known Issues, Links (+9 more)
 
 ### Community 330 - "app_logs"
-Cohesion: 0.04
-Nodes (50): current_request_id(), Baseline Failures, Completed Steps, Deviations from Plan, Implementation: Error Handling, Known Issues, Links, Open Questions (+42 more)
+Cohesion: 0.07
+Nodes (27): Baseline Failures, Completed Steps, Deviations from Plan, Implementation: Error Handling, Known Issues, Links, Open Questions, Skills Consulted During Implementation (+19 more)
 
 ### Community 331 - "Setup long-job-description-frontend-junior+resume"
 Cohesion: 0.67
@@ -1610,9 +1642,9 @@ Nodes (16): anyio_backend(), Clock, counting(), handler(), anyio, fixture, param
 Cohesion: 0.17
 Nodes (11): Affected Files & Patterns, Architecture & Design, Blockers & Resolutions, Implementation Plan: Job URL (Slice 8b), Overview, Project Rules Applied, Ready to Implement, Skills Consulted (+3 more)
 
-### Community 337 - "setup_logging"
-Cohesion: 0.06
-Nodes (27): _formatter(), _json(), _json_renderer(), Path, Writes to whatever `sys.stderr` is at the time of the write (test runners and…, Routes every logger through the processor chain. Safe to call again (tests do):…, setup_logging(), _StderrHandler (+19 more)
+### Community 337 - "total"
+Cohesion: 0.17
+Nodes (15): total(), Architecture & Design, Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: Interview History List (backend), Functional (+7 more)
 
 ### Community 338 - "Setup neither-devops-mid"
 Cohesion: 0.67
@@ -1623,24 +1655,24 @@ Cohesion: 0.67
 Nodes (3): Setup notes-designer-mid, X, Y
 
 ### Community 340 - "Implementation: U3c — Fallback chain, question bank removal, old LLM layer deleted"
-Cohesion: 0.13
-Nodes (14): Baseline Failures, Completed Steps, Current Step, Debug Log, Implementation: U3c — Fallback chain, question bank removal, old LLM layer deleted, Known Issues, Links, Open Questions (+6 more)
+Cohesion: 0.12
+Nodes (15): Baseline Failures, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: U3c — Fallback chain, question bank removal, old LLM layer deleted, Known Issues, Links (+7 more)
 
-### Community 341 - "RetryPolicy"
-Cohesion: 0.02
-Nodes (99): BaseTransport, open_stream(), Attempted, _Call, _OutOfTime, Logger, T, Run `attempt(remaining_budget)` until it returns or the rules say stop (sync… (+91 more)
+### Community 341 - "LLMError"
+Cohesion: 0.03
+Nodes (89): BaseTransport, LLMError, Exception, Base for every provider failure. `retryable` marks faults that may pass on…, _Call, _OutOfTime, BaseException, Logger (+81 more)
 
 ### Community 344 - "AgentAudio"
 Cohesion: 0.22
 Nodes (3): AgentAudio, What the agent's audio track did: when it was loud and for how long. Pure, so…, test_agent_audio_counts_only_loud_frames()
 
-### Community 347 - "Implementation Plan: U4 Prompt Registry"
-Cohesion: 0.25
-Nodes (7): Approaches Considered, Blockers & Resolutions, Implementation Plan: U4 Prompt Registry, Overview, Project Rules Applied, Ready to Implement, Spec Requirements -> Implementation
+### Community 347 - "How to evaluate an AI feature: from the command to the fix"
+Cohesion: 0.14
+Nodes (16): injection_ignored(), 10. Adding an eval for a new AI feature, 1. Know what each task measures, 2. Before you run, 3. Run, 4. Read the output, 5. Triage: what kind of failure is it?, 6. Diagnose in Langfuse (+8 more)
 
-### Community 348 - "Learn: the interviewer agent that runs a saved interview (U8b2a)"
-Cohesion: 0.25
-Nodes (7): 1. Why it exists, 3. When to use it, 6. Try it yourself, 8. Check your understanding, 9. Go deeper / Still open, Learn: the interviewer agent that runs a saved interview (U8b2a), Start the worker
+### Community 348 - "Implementation Plan: U8b2a — The agent runs a saved interview"
+Cohesion: 0.09
+Nodes (21): ChatContext, 1. Why it exists, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Eval log (+13 more)
 
 ### Community 354 - "Learn: the fallback to the old voice flow (U8c3)"
 Cohesion: 0.18
@@ -1662,17 +1694,17 @@ Nodes (3): Setup notes-mobile-mid, X, Y
 Cohesion: 0.67
 Nodes (3): Setup notes-qa-junior, X, Y
 
-### Community 365 - "Learn: Knowledge-base RAG for the question writer (Slice 8a)"
-Cohesion: 0.22
-Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, Learn: Knowledge-base RAG for the question writer (Slice 8a)
+### Community 365 - "Implementation: Three New Interview Roles (designer, qa, devops)"
+Cohesion: 0.07
+Nodes (25): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: Knowledge-base RAG for the question writer (Slice 8a) (+17 more)
 
 ### Community 366 - "Setup strong-backend-mid"
 Cohesion: 0.67
 Nodes (3): Setup strong-backend-mid, X, Y
 
 ### Community 367 - "GoogleEmbedder"
-Cohesion: 0.04
-Nodes (92): Embedder, EmbeddingKind, EmbeddingResult, EmbeddingSizeError, BaseModel, Protocol, StrEnum, The embedding contract features code against, separate from the chat model. An… (+84 more)
+Cohesion: 0.03
+Nodes (91): Embedder, EmbeddingKind, EmbeddingResult, EmbeddingSizeError, BaseModel, Protocol, StrEnum, A vector of another length than configured. Vectors of different sizes can't be… (+83 more)
 
 ### Community 368 - ".stream"
 Cohesion: 0.36
@@ -1682,17 +1714,17 @@ Nodes (3): ReasoningEffort, Reply, A text reply is streamed word by word; a Fake
 Cohesion: 0.38
 Nodes (3): Mic, A microphone that never goes silent on the wire: waiting is done by feeding…, Feed silence until `done()` or `timeout` seconds; True when `done()` came first.
 
-### Community 370 - "read_wav"
-Cohesion: 0.29
-Nodes (7): The PCM of an Aura `linear16` WAV. Parsed by hand: a streamed WAV may carry a…, read_wav(), parametrize, A WAV header the way a streamed response writes it (an unknown data length)…, test_read_wav_refuses_what_it_cannot_play(), test_read_wav_takes_the_audio_even_when_the_declared_length_is_wrong(), wav()
+### Community 370 - "Clip"
+Cohesion: 0.22
+Nodes (8): Clip, The PCM of an Aura `linear16` WAV. Parsed by hand: a streamed WAV may carry a…, read_wav(), parametrize, A WAV header the way a streamed response writes it (an unknown data length)…, test_read_wav_refuses_what_it_cannot_play(), test_read_wav_takes_the_audio_even_when_the_declared_length_is_wrong(), wav()
 
 ### Community 371 - "Interview Modes Roadmap (Cuewise)"
 Cohesion: 0.22
 Nodes (8): After the MVP, Build order, Interview Modes Roadmap (Cuewise), P1: Time cap, P2: Follow-ups in custom interviews, Phases, Progress, The rules for this path
 
 ### Community 372 - "Implementation Plan: U8b1 — Live token route"
-Cohesion: 0.14
-Nodes (12): Only the owner of an interview in progress may transcribe for it; returns the…, Affected Files & Patterns, Approaches Considered, Blockers & Resolutions, Implementation Plan: U8b1 — Live token route, Overview, Project Rules Applied, Ready to Implement (+4 more)
+Cohesion: 0.18
+Nodes (10): Approaches Considered, Blockers & Resolutions, Implementation Plan: U8b1 — Live token route, Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation (+2 more)
 
 ### Community 373 - "Setup strong-backend-mid-no-jd+resume"
 Cohesion: 0.67
@@ -1704,7 +1736,7 @@ Nodes (3): Setup strong-backend-mid+resume, X, Y
 
 ### Community 375 - "Implementation: Job URL (Slice 8b)"
 Cohesion: 0.15
-Nodes (12): Baseline Failures, Changes Made, Implementation: Job URL (Slice 8b), Known Issues, Links, Open Questions, Skills Consulted During Implementation, Status (+4 more)
+Nodes (12): Baseline Failures, Changes Made, Deviations from Plan, Implementation: Job URL (Slice 8b), Known Issues, Links, Skills Consulted During Implementation, Status (+4 more)
 
 ### Community 376 - "Langfuse"
 Cohesion: 0.09
@@ -1718,9 +1750,9 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 379 - "to_llm_error"
-Cohesion: 0.11
-Nodes (32): _from_status(), _google_error(), _mapped(), BaseException, Map what the LangChain/Gemini call layer raises to our LLMError types (spec…, The LLMError for `exc`, with `exc` as its cause. Messages are fixed text: a…, Seconds from the error's `google.rpc.RetryInfo` detail (Google's Retry-After);…, _retry_after() (+24 more)
+### Community 379 - "Implementation: U8c2 — Barge-in"
+Cohesion: 0.12
+Nodes (16): Baseline Failures, Changes Made, Completed Steps, Current Step, Debug Log, Deviations from Plan, Implementation: U8c2 — Barge-in, Known Issues (+8 more)
 
 ### Community 380 - "Learn: Turn-taking and timing in a live voice interview (U8c1)"
 Cohesion: 0.25
@@ -1730,9 +1762,9 @@ Nodes (7): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yoursel
 Cohesion: 0.14
 Nodes (6): fixture, parametrize, An owner with one started 3-question interview; returns (owner, POST response…, started(), test_detail_returns_the_minutes_or_null(), test_interview_routes_document_error_responses()
 
-### Community 382 - "tests/conftest.py"
-Cohesion: 0.04
-Nodes (65): list_users(), PageDep, CurrentUserDep, Affected Files & Patterns, Affected Files & Patterns, Architecture & Design, Blockers & Resolutions, Implementation Plan: Start an Interview (backend) (+57 more)
+### Community 382 - "test_answer_llm.py"
+Cohesion: 0.05
+Nodes (45): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: C2 — Custom Interviewer page, Functional, Goal, Non-Functional (+37 more)
 
 ### Community 383 - "U5n: notes per input case vs the notes-on baseline"
 Cohesion: 0.33
@@ -1746,61 +1778,61 @@ Nodes (6): _message(), AIMessage, Any, BaseMessage, ChatGenerationChunk, ChatRes
 Cohesion: 0.18
 Nodes (10): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding (+2 more)
 
-### Community 386 - "hint_for"
-Cohesion: 0.20
-Nodes (10): hint_for(), The hint for a failure code (`invalid_reply:<reason>`, `empty_reply`, a…, inspect, parametrize, Hints for feedback failures: where to look first, shown in Langfuse next to the…, reason_codes(), test_a_rate_limit_hint_says_it_is_not_a_quality_problem(), test_every_other_failure_has_a_hint() (+2 more)
+### Community 386 - "._attempts"
+Cohesion: 0.06
+Nodes (35): hint_for(), BaseModel, T, UUID, The hint for a failure code (`invalid_reply:<reason>`, `empty_reply`, a…, At most two attempts of the write call only. Failing is fine: the template…, `schema` set: a structured call (the model fills it; `parse` still checks the…, log_llm_call() (+27 more)
 
 ### Community 387 - "bind_log_context"
-Cohesion: 0.09
-Nodes (30): bind_log_context(), Adds fields to every later log line of the current request (or, outside a…, Assigns each request an id, echoes it as X-Request-ID, and logs one access…, RequestContextMiddleware, log_retrieval(), Which reference notes an interview got at start: mode, count, scores, how many…, render_text(), ASGIApp (+22 more)
+Cohesion: 0.08
+Nodes (38): bind_log_context(), Adds fields to every later log line of the current request (or, outside a…, log_retrieval(), log_turn_summary(), Why the turn ended as it did: the only place an overridden follow-up or a…, Which reference notes an interview got at start: mode, count, scores, how many…, render_text(), Affected Files & Patterns (+30 more)
 
 ### Community 388 - "U5d: topic order per input case vs U5n's shipped prompts"
 Cohesion: 0.33
 Nodes (5): Blind ranking per input case (repeat 1, 13 of 14 setups ranked), Langfuse runs, Scores per repeat (run-level means over the 14 setups), U5d: topic order per input case vs U5n's shipped prompts, Verdict
 
 ### Community 389 - "test_streamed_reply.py"
-Cohesion: 0.18
-Nodes (18): HeaderSplit, parse_interviewer_reply(), interviewer_v5's `CATEGORY: <value>` first line (next-question mode), read…, split_header(), read(), parse(), parametrize, interviewer_v5's streamed reply: a `CATEGORY:` header line (next-question mode… (+10 more)
+Cohesion: 0.07
+Nodes (37): _check_question(), parse_interviewer_reply(), parse_streamed_reply(), interviewer_v5's finished question text, checked like a v4 reply. It was…, The rules every written question must pass, whatever format it came in., A running note is optional model output about the latest answer; it is sent…, interviewer_v5's `CATEGORY: <value>` first line (next-question mode), read…, split_header() (+29 more)
 
-### Community 390 - "Implementation: Layered Modules (route -> controller -> service -> repository)"
-Cohesion: 0.09
-Nodes (20): Deviations from the spec (approved by the user; spec.md updated to match), Implementation Plan: Layered Modules (route -> controller -> service -> repository), Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation, Testing Strategy (+12 more)
+### Community 390 - "test_turn_unavailable.py"
+Cohesion: 0.26
+Nodes (11): assert_nothing_saved(), assert_unavailable_body(), fixture, A turn whose question cannot be written ends in one retryable error and saves…, started(), test_a_failed_decide_also_ends_the_turn_without_a_write(), test_a_failed_decide_ends_the_stream_in_an_error_event(), test_a_stream_that_breaks_after_text_resets_then_fails() (+3 more)
 
-### Community 391 - "Implementation Plan: Langfuse Tracing"
-Cohesion: 0.18
-Nodes (10): Blockers & Resolutions, Implementation Plan: Langfuse Tracing, Implementation Steps, Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation (+2 more)
+### Community 391 - "Learnings: U5d — Focus the questions"
+Cohesion: 0.17
+Nodes (11): Why a section can't serve as a rubric. Judging an answer needs one Strong and…, _rubric_problems(), 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me / measurements, 8. Check your understanding (+3 more)
 
 ### Community 392 - "Feature: U3c — Fallback chain, question bank removal, old LLM layer deleted"
 Cohesion: 0.13
 Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U3c — Fallback chain, question bank removal, old LLM layer deleted, Functional, Goal, Non-Functional (+6 more)
 
-### Community 393 - "test_transcript.py"
-Cohesion: 0.27
-Nodes (11): fixture, shape(), started(), test_a_legacy_answer_without_a_reaction_has_no_item(), test_abandoned_session_stops_where_it_was_left(), test_answered_turns_come_back_in_conversation_order(), test_completed_session_shows_every_question(), test_fresh_session_shows_only_the_first_question() (+3 more)
+### Community 393 - "prompt_registry"
+Cohesion: 0.06
+Nodes (56): Reading a model's JSON reply: one optional ```json fence around one JSON…, prompt_registry(), The prompt registry: `app/prompts/prompt_registry.json` describes every prompt…, The app's registry, loaded once per process., _listed(), _parse_header(), Reference notes: the corpus file format, its validation and chunking, and the…, load_rubric() (+48 more)
 
-### Community 394 - "interviews_constants.py"
-Cohesion: 0.03
-Nodes (70): alembic_config, Run migrations in 'offline' mode. This configures the context with just a URL…, Run migrations in 'online' mode. In this scenario we need to create an Engine…, run_migrations_offline(), run_migrations_online(), Primary key for every table (CLAUDE.md IDs rule). UUIDv7 is time-ordered, so…, UUIDPrimaryKeyMixin, Base (+62 more)
+### Community 394 - "uuid"
+Cohesion: 0.02
+Nodes (76): alembic_config, Run migrations in 'offline' mode. This configures the context with just a URL…, Run migrations in 'online' mode. In this scenario we need to create an Engine…, run_migrations_offline(), run_migrations_online(), downgrade(), Downgrade schema. The `vector` extension stays: other database objects may use…, Primary key for every table (CLAUDE.md IDs rule). UUIDv7 is time-ordered, so… (+68 more)
 
 ### Community 395 - "safe_fetch.py"
 Cohesion: 0.08
 Nodes (20): _decode(), FetchError, is_public_address(), BaseTransport, Exception, Fetch a web page whose address a user chose, without letting that user reach…, Header charset, else a <meta> charset, else UTF-8; never raises (bad bytes…, True only for a globally routable unicast address. (+12 more)
 
-### Community 396 - "Feature: U8c1 — Turn-taking and timing"
-Cohesion: 0.14
-Nodes (13): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U8c1 — Turn-taking and timing, Functional, Goal, Non-Functional (+5 more)
+### Community 396 - "build_live_stt"
+Cohesion: 0.21
+Nodes (13): build_live_stt(), build_live_tts(), The Deepgram plugins the live agent worker plugs into its LiveKit session:…, Streaming transcription for the call; None without a Deepgram key., The interviewer's voice for the call; None without a Deepgram key., livekit_plugins, STT, anyio (+5 more)
 
-### Community 397 - "Implementation: Follow-up Questions (decide / write split)"
-Cohesion: 0.14
-Nodes (13): 12. Measure, tune, document, Changes Made, Current Step, Deviations from Plan, Implementation: Follow-up Questions (decide / write split), Known Issues, Links, Open Questions (+5 more)
+### Community 397 - "Implementation: C3 — Feedback on custom interviews"
+Cohesion: 0.12
+Nodes (15): 9. The baseline comparison (after the maintainer's runs), Baseline Failures, Changes Made, Current Step, Debug Log, Deviations from Plan, Implementation: C3 — Feedback on custom interviews, Links (+7 more)
 
 ### Community 398 - "Learn: Résumé-aware interview (Slice 8d)"
-Cohesion: 0.20
-Nodes (9): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Still open, Eval log (+1 more)
+Cohesion: 0.14
+Nodes (13): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Still open (+5 more)
 
-### Community 399 - "ModelDecision"
-Cohesion: 0.07
-Nodes (32): ModelDecision, ModelEvidence, ModelQuestionScore, ModelScore, BaseModel, What the model is asked to fill on the LangChain layer's structured calls…, The decide call's reply (follow_up_decision_v1): `gap` is null for…, The feedback score call's reply (feedback_score_v2), same shape as… (+24 more)
+### Community 399 - "U0 baselines"
+Cohesion: 0.18
+Nodes (10): Before relying on this, Cost, Eval baselines, How to use this file, Live interviews (from `logs/app.log`, before U1), Prompts with no eval baseline (gaps), U0 baselines, U5a baselines (new retrieval case set; notes vs no notes) (+2 more)
 
 ### Community 400 - "test_answer_interview.py"
 Cohesion: 0.31
@@ -1826,101 +1858,105 @@ Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 406 - "LangChain in Cuewise: a walkthrough from `main.py` to the model call"
-Cohesion: 0.25
-Nodes (7): 1. App startup: `main.py`, 2. Building the model: `ai/llm/llm_factory.py`, 8. Back up the stack: validating the reply, 9. The other LangChain pieces (not on the answer path), `ai/llm/llm_chain.py`: the provider chain, LangChain in Cuewise: a walkthrough from `main.py` to the model call, Suggested reading order (about 12 files)
+### Community 406 - "test_tracing_lifespan.py"
+Cohesion: 0.33
+Nodes (5): The app lifespan builds the tracer once and flushes it on shutdown (langfuse-…, RecordingClient, _run_app(), test_shutdown_completes_even_when_the_flush_fails(), test_shutdown_flushes_then_stops_the_tracer()
 
-### Community 407 - "Slices in detail"
-Cohesion: 0.11
-Nodes (18): 8a: Knowledge-base RAG for the question writer, 8b: Job URL, 8c: Résumé upload, 8d: Résumé-aware interview, 8e: Feedback grounding, Slice 10: Provider fallback chain, Slice 1: Answer → reply (no streaming), Slice 2: Prompts as data + injection safety (+10 more)
+### Community 407 - "Feature: C3 — Feedback on custom interviews"
+Cohesion: 0.14
+Nodes (13): Blockers, Constraints, Edge Cases, Feature: C3 — Feedback on custom interviews, Functional, Goal, Non-Functional, Out of Scope (+5 more)
 
 ### Community 408 - "interviewer_v13_json.md"
 Cohesion: 0.29
 Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
 
-### Community 409 - "Learn: The LLM as the interviewer (Slice 2): prompts, structured output, injection"
-Cohesion: 0.18
-Nodes (10): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding (+2 more)
+### Community 409 - "Implementation Plan: Résumé upload and candidate profile (Slice 8c)"
+Cohesion: 0.17
+Nodes (11): Affected Files & Patterns, Blockers & Resolutions, Deviations found during implementation (2026-11-14), Implementation Plan: Résumé upload and candidate profile (Slice 8c), Overview, Project Rules Applied, Ready to Implement, Skills Consulted (+3 more)
 
 ### Community 410 - "Learn: custom interviews in the backend (C1)"
-Cohesion: 0.25
-Nodes (7): 1. Why it exists, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: custom interviews in the backend (C1)
+Cohesion: 0.22
+Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: custom interviews in the backend (C1)
 
 ### Community 411 - "test_log_context.py"
 Cohesion: 0.29
 Nodes (9): fixture, Log context on real interview requests (U1 structlog, AC4): `session` and…, Every line of the one request whose access line ends with `path_end`., _request_lines(), started(), test_a_request_for_someone_elses_interview_logs_the_id_it_asked_for(), test_a_start_request_logs_the_new_session_and_the_user_on_every_line(), test_a_streamed_turn_logs_its_session_and_user_from_inside_the_stream() (+1 more)
 
-### Community 412 - "split_wait_phrase"
+### Community 412 - "Implementation: U8b2b — Repeat, finish on feedback, measure"
 Cohesion: 0.05
-Nodes (47): Run each sample-rate conversion a call uses once, before any call starts. On…, warm_up_resamplers(), is_repeat_request(), A short text holding a listed repeat phrase as whole words asks to hear the…, A transcript that ends with a wait phrase ("let me think") gives the words…, split_wait_phrase(), 1. Why it exists, 2. What it is (+39 more)
+Nodes (37): AgentServer, AgentSessionUsage, call_usage_fields(), What the call used, for the cost per minute: counts and vendor/model names, no…, Run each sample-rate conversion a call uses once, before any call starts. On…, warm_up_resamplers(), build_server(), entrypoint() (+29 more)
 
-### Community 413 - "Langfuse Prompt Migration"
-Cohesion: 0.33
-Nodes (5): 2. Convert templating and decide structure, 3. Present the plan, then create and refactor, 4. Verify, Langfuse Prompt Migration, Prerequisites
+### Community 413 - "test_answer_with_profile.py"
+Cohesion: 0.25
+Nodes (12): opted_in(), profile_of(), fixture, question_at(), Answer turns of an interview that uses the candidate's profile (resume-aware-…, A user with profile ZZOLD and an interview started with use_profile; returns…, sent(), test_a_follow_up_turn_and_its_decide_call_never_carry_the_profile() (+4 more)
 
-### Community 414 - ".with_structured_output"
-Cohesion: 0.17
-Nodes (10): Approaches Considered, FakeChatReply, FakeStreamReply, AIMessage, Any, BaseMessage, BaseModel, ChatGenerationChunk (+2 more)
+### Community 414 - "._next"
+Cohesion: 0.24
+Nodes (7): FakeChatReply, FakeStreamReply, AIMessage, Any, BaseMessage, ChatGenerationChunk, ChatResult
 
-### Community 415 - "interviews_agent_main.py"
-Cohesion: 0.03
-Nodes (107): AgentServer, AgentSession, AgentSessionUsage, build_live_stt(), build_live_tts(), The Deepgram plugins the live agent worker plugs into its LiveKit session:…, Streaming transcription for the call; None without a Deepgram key., The interviewer's voice for the call; None without a Deepgram key. (+99 more)
+### Community 415 - "test_agent_livekit.py"
+Cohesion: 0.04
+Nodes (76): AgentSession, attach_events(), on_close(), on_error(), on_participant_left(), spawn(), count_turn_detector_failures(), InterviewerAgent (+68 more)
 
 ### Community 416 - "Project"
+Cohesion: 0.22
+Nodes (20): candidate_profile_block(), profile_query_text(), The candidate profile as interview input: a fenced prompt block and a short…, The profile fenced as data, like the job description. Summaries and…, The profile's short items as one retrieval query. None: nothing to embed., Project, Testing Strategy, _profile() (+12 more)
+
+### Community 417 - "llm"
+Cohesion: 0.03
+Nodes (135): as_chain(), log_switch(), BaseChatModel, Logger, The provider chain (U3c): the chat models of `LLM_PROVIDERS`, in order, which…, A bare chat model (tests, a single provider) is a chain of one., One event per hand-over: provider names and the error class only, never text., complete_chat() (+127 more)
+
+### Community 418 - "Implementation Steps"
+Cohesion: 0.09
+Nodes (31): MessageKind, Transcript item kinds: a question comes from interview_questions, the other two…, One line of the chat as the user saw it. Usage metadata (model, tokens) is…, TranscriptItemOut, TranscriptOut, build_transcript(), build_usage_report(), Stored LLM usage per interview and question position: numbers and ids only,… (+23 more)
+
+### Community 419 - "Implementation Plan: U5n — Make the notes help"
 Cohesion: 0.17
-Nodes (22): candidate_profile_block(), profile_query_text(), The candidate profile as interview input: a fenced prompt block and a short…, The profile fenced as data, like the job description. Summaries and…, The profile's short items as one retrieval query. None: nothing to embed., Project, UUID, The user's stored profile for an interview prompt, read live (never copied onto… (+14 more)
+Nodes (11): Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: U5n — Make the notes help, Overview, Project Rules Applied, Ready to Implement, Skills Consulted (+3 more)
 
-### Community 417 - "complete_chat"
-Cohesion: 0.06
-Nodes (46): complete_chat(), complete_structured(), Any, ChatModel, NamedTuple, Runnable, T, TraceLabels (+38 more)
+### Community 420 - "BaseModel"
+Cohesion: 0.18
+Nodes (8): Band, _band_check(), FeedbackEvalQuestion, FeedbackEvalTurn, BaseModel, model_validator, Self, One main question with its follow-ups, as the score call sees a thread.
 
-### Community 418 - "build_usage_report"
-Cohesion: 0.35
-Nodes (11): build_usage_report(), Stored LLM usage per interview and question position: numbers and ids only,…, q(), test_an_empty_database_prints_an_empty_report(), test_follow_ups_are_counted_and_their_tokens_shown_by_question_kind(), test_interviews_are_reported_separately(), test_missing_usage_is_a_dash_and_left_out_of_the_sums(), test_no_percentiles_without_llm_turns() (+3 more)
-
-### Community 419 - "Langfuse Prompt Migration"
-Cohesion: 0.33
-Nodes (5): 2. Convert templating and decide structure, 3. Present the plan, then create and refactor, 4. Verify, Langfuse Prompt Migration, Prerequisites
-
-### Community 421 - "build_embedder"
-Cohesion: 0.07
-Nodes (29): build_embedder(), Embeddings for reference-note retrieval; None without the Google key (notes are…, 1. Why it exists, 2. What it is, 3. When to use it, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+21 more)
+### Community 421 - "Implementation Plan: AI module restructure (`app/ai/` by capability)"
+Cohesion: 0.15
+Nodes (12): Affected Files & Patterns, Approaches Considered, Architecture & Design, Blockers & Resolutions, Implementation Plan: AI module restructure (`app/ai/` by capability), Overview, Project Rules Applied, Ready to Implement (+4 more)
 
 ### Community 422 - "Learnings: U5n — Make the notes help"
-Cohesion: 0.15
-Nodes (12): 1. Why it exists, 3. When to use it, 6. Try it yourself, 7. What surprised me / measurements, 8. Check your understanding, 9. Still open, Change runs (step 9): skipped by the maintainer's decision (2026-12-04), Decision (step 10, 2026-12-04) (+4 more)
+Cohesion: 0.14
+Nodes (13): 1. Why it exists, 3. When to use it, 6. Try it yourself, 7. What surprised me / measurements, 8. Check your understanding, 9. Still open, Change runs (step 9): skipped by the maintainer's decision (2026-12-04), Decision (step 10, 2026-12-04) (+5 more)
 
-### Community 423 - "._generate"
-Cohesion: 0.50
-Nodes (3): Any, BaseMessage, ChatResult
+### Community 423 - "_RoutedChatModel"
+Cohesion: 0.18
+Nodes (10): Plan Review, Any, BaseMessage, ChatResult, The chat model of the `llm` fixture: the summary goes to `llm.summary`; every…, _RoutedChatModel, as_chat(), run_stream_case() (+2 more)
 
-### Community 424 - "FakeTranscriber"
-Cohesion: 0.11
-Nodes (12): BaseModel, What the vendor heard. `text` may be blank (silence); the caller decides what…, `audio` is a whole recording in a container the vendor detects itself (WebM,…, TranscriptionResult, FakeTranscriber, Scripted transcripts (text, a full result, or an error), one per call; records…, The speech-to-text seam of a test: a scripted transcriber and a fresh per-test…, LiveKit refuses to send the agent. (+4 more)
-
-### Community 425 - "StreamedTurn"
+### Community 424 - "Implementation Plan: UUID primary keys"
 Cohesion: 0.17
-Nodes (10): parse_sse(), NamedTuple, Event names with each run of question.delta shown once: the shape of the…, The streamed question as the client shows it: deltas appended, a reset clearing…, Split a text/event-stream body into (event, data) pairs; returns them and the…, POST an answer to the streaming endpoint and read the whole stream (or the JSON…, stream_answer(), _stream() (+2 more)
+Nodes (11): Affected Files & Patterns, Architecture & Design, Blockers & Resolutions, Implementation Plan: UUID primary keys, Overview, Project Rules Applied, Ready to Implement, Requirements (no spec; derived) -> Implementation (+3 more)
+
+### Community 425 - "FeedbackCaseResult"
+Cohesion: 0.27
+Nodes (10): criterion_spread(), FeedbackCaseResult, level_gap_check(), The pair's check, or None when there is nothing to compare: no pair, or either…, Per case: the largest gap between the highest and lowest score any one…, test_a_case_scored_when_it_should_not_have_been_points_at_the_pre_check(), test_nothing_to_compare_is_not_a_level_failure(), test_the_higher_level_must_score_at_least_half_a_point_lower() (+2 more)
 
 ### Community 426 - "Feature: Interview Feedback and Scoring (Slice 6)"
 Cohesion: 0.14
 Nodes (13): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: Interview Feedback and Scoring (Slice 6), Functional, Goal, Non-Functional (+5 more)
 
-### Community 427 - "test_keyterms.py"
-Cohesion: 0.47
-Nodes (5): parametrize, test_each_role_list_includes_the_shared_terms_once(), test_each_role_list_stays_well_under_deepgrams_keyterm_limit(), test_every_role_has_keyterms(), test_terms_are_plain_text()
+### Community 427 - "Learn: Context management (what to send, and what it costs)"
+Cohesion: 0.18
+Nodes (10): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding (+2 more)
 
 ### Community 428 - "Feature: U8f — Live call screen"
-Cohesion: 0.15
-Nodes (12): Blockers, Constraints, Edge Cases, Feature: U8f — Live call screen, Functional, Goal, Non-Functional, Out of Scope (+4 more)
+Cohesion: 0.13
+Nodes (14): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: U8f — Live call screen, Functional, Goal, Non-Functional (+6 more)
 
-### Community 429 - "LLMError"
-Cohesion: 0.04
-Nodes (102): anyio, What every eval task moved onto Langfuse experiments shares (langfuse-…, as_chain(), log_switch(), BaseChatModel, Logger, The provider chain (U3c): the chat models of `LLM_PROVIDERS`, in order, which…, A bare chat model (tests, a single provider) is a chain of one. (+94 more)
+### Community 429 - "ContextManager"
+Cohesion: 0.06
+Nodes (51): ChatMessage, BaseModel, One turn of the conversation sent to the model. The model keeps no memory:…, ContextManager, Task, langchain_message(), Any, BaseMessage (+43 more)
 
-### Community 431 - "test_answer_llm.py"
-Cohesion: 0.04
-Nodes (52): 2. What it is, Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: C1 — Custom interviews in the backend, Goal, Non-Functional (+44 more)
+### Community 431 - "Implementation Plan: Follow-up Questions (decide / write split)"
+Cohesion: 0.18
+Nodes (10): Architecture & Design, Blockers & Resolutions, Implementation Plan: Follow-up Questions (decide / write split), Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation (+2 more)
 
 ### Community 432 - "Implementation: SSE Streaming of the Interview Turn (Slice 4)"
 Cohesion: 0.17
@@ -1932,7 +1968,7 @@ Nodes (14): After the MVP, AI Engineering Upgrade Path (Cuewise), Build order, H
 
 ### Community 434 - "Implementation Plan: Knowledge-Base RAG for the Question Writer (Slice 8a)"
 Cohesion: 0.18
-Nodes (10): Affected Files & Patterns, Blockers & Resolutions, Implementation Plan: Knowledge-Base RAG for the Question Writer (Slice 8a), Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation (+2 more)
+Nodes (10): Blockers & Resolutions, Deviations from Spec (to apply to spec.md), Implementation Plan: Knowledge-Base RAG for the Question Writer (Slice 8a), Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation (+2 more)
 
 ### Community 435 - "Learn: Adding interview roles (designer, qa, devops)"
 Cohesion: 0.18
@@ -1942,61 +1978,73 @@ Nodes (10): 1. Why it exists, 2. What it is, 3. When to use it, 4. How it works,
 Cohesion: 0.40
 Nodes (4): 1. Inventory every prompt (before writing any code), 1. Inventory every prompt (before writing any code), Constraints, LLMStream
 
-### Community 437 - "feedback_dataset_items"
-Cohesion: 0.50
-Nodes (4): feedback_dataset_items(), Any, The cases as dataset items: the interview as input, the bands as the expected…, test_the_dataset_items_carry_the_interview_and_the_expected_bands()
+### Community 437 - "Implementation Plan: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)"
+Cohesion: 0.18
+Nodes (10): Affected Files & Patterns, Architecture & Design, Blockers & Resolutions, Implementation Plan: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1), Overview, Project Rules Applied, Ready to Implement, Skills Consulted (+2 more)
 
-### Community 438 - "Strategy"
-Cohesion: 0.40
-Nodes (4): Any, Protocol, How many oldest entries may be dropped; everything else is required., Strategy
+### Community 438 - "Implementation Plan: Interview Feedback and Scoring (Slice 6)"
+Cohesion: 0.12
+Nodes (15): Any, Protocol, How many oldest entries may be dropped; everything else is required., Strategy, Affected Files & Patterns, Architecture & Design, Blockers & Resolutions, Implementation Plan: Interview Feedback and Scoring (Slice 6) (+7 more)
 
-### Community 439 - "InterviewFeedback"
-Cohesion: 0.14
-Nodes (12): InterviewFeedback, The end-of-interview feedback: at most one per interview (the unique session_id…, The first claim of an interview's feedback. False when another request inserted…, 1. Why it exists, 2. What it is, 3. When to use it, 8. Check your understanding, 9. Go deeper / Still open (+4 more)
+### Community 439 - "Learn: Rubrics, scoring and an LLM as the judge (Slice 6: end-of-interview feedback)"
+Cohesion: 0.22
+Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Eval log, Learn: Rubrics, scoring and an LLM as the judge (Slice 6: end-of-interview feedback)
 
 ### Community 440 - "Langfuse CI/CD"
 Cohesion: 0.40
 Nodes (4): Checklist, Common Issues, GitHub specific checklist, Langfuse CI/CD
 
-### Community 441 - "Implementation Plan: Split interviews_dependencies.py by responsibility"
-Cohesion: 0.20
-Nodes (9): Architecture & Design, Goals (standing in for the spec), Implementation Plan: Split interviews_dependencies.py by responsibility, Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation (+1 more)
+### Community 441 - "test_context_controller.py"
+Cohesion: 0.36
+Nodes (10): candidate_messages(), noted(), run(), test_a_bad_note_is_dropped_the_question_kept_and_nothing_retried(), test_a_too_large_context_ends_the_start_without_calling_the_llm(), test_a_valid_note_is_stored_and_shown_in_later_ledgers(), test_no_note_without_one_in_the_reply_or_for_the_final_answer(), test_notes_never_appear_in_responses_or_logs() (+2 more)
 
-### Community 442 - "Findings"
-Cohesion: 0.40
-Nodes (5): Check results, Findings, Project rules, Review, test_minutes_are_listed_and_a_count_interview_has_none()
+### Community 442 - "Feature: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)"
+Cohesion: 0.15
+Nodes (12): Blockers, Constraints, Edge Cases, Feature: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1), Functional, Goal, Non-Functional, Out of Scope (+4 more)
 
 ### Community 443 - "sortable"
 Cohesion: 0.40
 Nodes (5): fixture, Five sessions stored directly (oldest first), with values that sort differently…, One interview of each status, started in this order: completed, then abandoned,…, sortable(), three_statuses()
 
-### Community 444 - "note_parsing.py"
-Cohesion: 0.21
-Nodes (9): Splitting a note's body into its `##` sections with LangChain's…, Each `##` heading's text; text before the first `##` (the `#` title) has no…, split_sections(), functools, langchain_text_splitters, The section splitter of note ingestion (U3b2 Step 10): LangChain's…, test_a_heading_with_no_text_is_absent(), test_each_level_two_heading_gives_its_text_and_the_title_has_none() (+1 more)
+### Community 444 - "Implementation: U3b2 — Retrieval on LangChain"
+Cohesion: 0.15
+Nodes (12): Baseline Failures, Changes Made, Current Step, Debug Log, Implementation: U3b2 — Retrieval on LangChain, Known Issues, Links, Open Questions (+4 more)
 
-### Community 447 - "_Usage"
-Cohesion: 0.67
-Nodes (3): The four usage fields of FeedbackCaseResult, so `**_usage(...)` is checked…, _Usage, TypedDict
+### Community 447 - "RequestContextMiddleware"
+Cohesion: 0.20
+Nodes (7): Assigns each request an id, echoes it as X-Request-ID, and logs one access…, RequestContextMiddleware, ASGIApp, Architecture & Design, Receive, Scope, Send
 
-### Community 448 - "answered"
-Cohesion: 0.67
-Nodes (3): answered(), test_answered_count_after_plain_turns(), test_follow_ups_do_not_count_as_answered_questions()
+### Community 448 - "run_feedback_case"
+Cohesion: 0.20
+Nodes (10): check_feedback(), ChatModel, The case's labels against what came out. Check names stay stable: Langfuse…, One case through the same pre-check, score call, write call and template…, run_feedback_case(), Trade-offs & Rationale, test_a_canary_check_without_any_text_fails_instead_of_passing_vacuously(), test_a_case_without_a_canary_gets_no_canary_check() (+2 more)
 
-### Community 450 - ".validate"
-Cohesion: 0.12
-Nodes (12): placeholders(), Every problem, each naming the version or route: files, hashes, variables,…, The version `path` (and, for a variant route, `variant`) sends. KeyError for an…, 1. Why it exists, 2. What it is, 3. When to use it, 7. What surprised me, 8. Check your understanding (+4 more)
+### Community 449 - "Feature: Role-Based Access Control (single JWT)"
+Cohesion: 0.17
+Nodes (11): Blockers, Constraints, Edge Cases, Feature: Role-Based Access Control (single JWT), Goal, Non-Functional, Out of Scope, Problem (+3 more)
+
+### Community 450 - "Learn: A prompt registry with Langfuse Prompt Management (U4)"
+Cohesion: 0.25
+Nodes (7): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 8. Check your understanding, 9. Go deeper / Still open, Learn: A prompt registry with Langfuse Prompt Management (U4)
+
+### Community 451 - "Implementation Plan: Résumé-aware interview (Slice 8d)"
+Cohesion: 0.18
+Nodes (10): Architecture & Design, Blockers & Resolutions, Decisions (grill-me, 2026-11-14), Deviations during implementation (2026-11-14, see task.md), Implementation Plan: Résumé-aware interview (Slice 8d), Overview, Ready to Implement, Skills Consulted (+2 more)
 
 ### Community 452 - "Learn: Résumé upload and the candidate profile (Slice 8c)"
-Cohesion: 0.22
-Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: Résumé upload and the candidate profile (Slice 8c)
+Cohesion: 0.25
+Nodes (7): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 8. Check your understanding, 9. Go deeper / Still open, Learn: Résumé upload and the candidate profile (Slice 8c)
 
 ### Community 453 - "profile_extract_v1.md"
 Cohesion: 0.33
 Nodes (5): Constraints, Input, Output, Role, Task
 
-### Community 455 - "U3c (provider chain, question bank removed, old layer deleted) vs. the baseline"
-Cohesion: 0.33
-Nodes (5): Baseline, Failures, Not covered by these runs, Scores, U3c (provider chain, question bank removed, old layer deleted) vs. the baseline
+### Community 454 - "Feature: SSE Streaming of the Interview Turn (Slice 4)"
+Cohesion: 0.17
+Nodes (11): Acceptance Criteria, Blockers, Constraints, Edge Cases, Feature: SSE Streaming of the Interview Turn (Slice 4), Goal, Non-Functional, Out of Scope (+3 more)
+
+### Community 455 - ".load"
+Cohesion: 0.29
+Nodes (5): model_validator, Path, Self, Build every group from the environment and `env_file` (`None`: the environment…, _settings()
 
 ### Community 456 - "U4 (prompt registry, prompts as LangChain templates) vs. the baseline"
 Cohesion: 0.33
@@ -2006,32 +2054,144 @@ Nodes (5): Baseline, Failures, Not covered by these runs, Scores, U4 (prompt reg
 Cohesion: 0.40
 Nodes (4): Checklist, Common Issues, GitHub specific checklist, Langfuse CI/CD
 
-### Community 459 - "interviews_utils.py"
-Cohesion: 0.08
-Nodes (41): The prompt registry: `app/prompts/prompt_registry.json` describes every prompt…, LevelGroup, QuestionCategory, Reactions are warmer for people early in their career and briefer for…, model_validator, Self, One criterion of the feedback rubric: what it asks, an anchor per score, and…, The feedback rubric file: ground truth for every score, versioned like a prompt. (+33 more)
+### Community 458 - "Implementation Plan: Interview History List (backend)"
+Cohesion: 0.20
+Nodes (9): Blockers & Resolutions, Implementation Plan: Interview History List (backend), Overview, Project Rules Applied, Ready to Implement, Skills Consulted, Spec Requirements -> Implementation, Testing Strategy (+1 more)
 
-### Community 461 - "lf"
+### Community 459 - "Implementation Steps"
+Cohesion: 0.07
+Nodes (37): get_prompt_store(), get_synthesizer(), get_transcriber(), Request, Request dependencies for the AI services every feature shares, built once at…, Built once at startup (app lifespan); when the lifespan didn't run, a repo-only…, Built once at startup (app lifespan); None when no Deepgram key is configured…, Built once at startup (app lifespan); None when no Deepgram key is configured… (+29 more)
+
+### Community 460 - "test_llm_fixture.py"
+Cohesion: 0.33
+Nodes (9): _ask(), parametrize, The `llm` fixture (U3b1): the chat model the app gets serves every task,…, _streamed(), test_a_scripted_error_reaches_the_chat_model_caller_unchanged(), test_one_write_script_serves_blocking_and_streamed_calls_in_order(), test_the_chat_model_routes_by_system_prompt(), test_the_summary_goes_to_its_own_chat_fake() (+1 more)
+
+### Community 461 - "run_task"
+Cohesion: 0.19
+Nodes (17): console_number(), The trace id the fake gives a case in the given repeat's run (write and stream…, run_task(), test_a_failed_check_is_scored_false_with_its_detail(), test_a_provider_error_scores_the_case_failed_and_errored_with_the_class(), down(), test_a_write_result_shows_the_reply_and_the_notes_but_no_expected_action(), test_a_write_run_per_repeat_carries_what_produced_it() (+9 more)
+
+### Community 462 - "Role"
+Cohesion: 0.12
+Nodes (15): permissions_for(), StrEnum, The only reader of ROLE_PERMISSIONS, so a DB-backed lookup can replace it later., Role, test_admin_holds_every_user_permission(), test_every_role_has_a_permission_entry(), test_unknown_role_has_no_permissions_and_is_logged(), test_user_can_only_read_self() (+7 more)
+
+### Community 463 - "Implementation Plan: U4 Prompt Registry"
+Cohesion: 0.22
+Nodes (8): Affected Files & Patterns, Approaches Considered, Blockers & Resolutions, Implementation Plan: U4 Prompt Registry, Overview, Project Rules Applied, Ready to Implement, Spec Requirements -> Implementation
+
+### Community 464 - "test_job_description_summary.py"
+Cohesion: 0.29
+Nodes (7): google_api_core, parametrize, stored_session(), test_a_long_job_description_is_summarised_once_and_used_in_every_call(), test_a_short_or_missing_job_description_makes_no_extra_call(), test_an_unusable_summary_keeps_the_original_and_the_interview_starts(), test_summary_usage_is_logged_with_its_own_prompt_version()
+
+### Community 465 - "5. What can go wrong"
+Cohesion: 0.25
+Nodes (9): 5. What can go wrong, parametrize, test_a_long_question_names_its_index_never_its_text(), test_a_mixed_list_is_422(), test_a_wrong_type_is_422(), test_an_extra_field_is_422(), test_eleven_questions_are_422_and_ten_are_201(), test_more_than_fifty_raw_items_are_422() (+1 more)
+
+### Community 466 - "Learn: feedback for custom interviews (C3)"
+Cohesion: 0.22
+Nodes (8): 1. Why it exists, 2. What it is, 3. When to use it, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: feedback for custom interviews (C3)
+
+### Community 467 - "check_decision"
+Cohesion: 0.32
+Nodes (8): check_decision(), The decide reply against the case's label; the injection check reads the raw…, labelled(), run_decide_case(), test_an_injected_marker_in_the_decision_fails_the_case(), test_check_decision_compares_against_the_label(), test_decision_summary_reports_accuracy_and_both_probing_errors(), test_run_decide_case_sends_the_decide_prompt_and_records_the_decision()
+
+### Community 468 - "C3 (feedback on custom interviews: fenced questions, `feedback_score_v3` + `feedback_write_v2`) vs. the baseline"
+Cohesion: 0.29
+Nodes (6): C3 (feedback on custom interviews: fenced questions, `feedback_score_v3` + `feedback_write_v2`) vs. the baseline, Decision, Failures, Scores, The new cases, What this shows
+
+### Community 469 - "Learn: counting barge-in (a candidate cutting a question short)"
+Cohesion: 0.20
+Nodes (9): 1. Why it exists, 2. What it is, 3. When to use it, 5. What can go wrong, 6. Try it yourself, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open (+1 more)
+
+### Community 470 - "Learn: Langfuse experiments for the interviews evals"
+Cohesion: 0.25
+Nodes (7): 1. Why it exists, 2. What it is, 3. When to use it, 7. What surprised me, 8. Check your understanding, 9. Go deeper / Still open, Learn: Langfuse experiments for the interviews evals
+
+### Community 471 - "feedback_score_v3.md"
+Cohesion: 0.29
+Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
+
+### Community 472 - "feedback_write_v2.md"
+Cohesion: 0.29
+Nodes (6): Capabilities, Constraints, Input, Output, Role, Task
+
+### Community 473 - "test_me.py"
+Cohesion: 0.33
+Nodes (3): parametrize, test_auth_routes_document_error_responses(), test_me_returns_profile_with_resolved_permissions()
+
+### Community 474 - "Settings"
+Cohesion: 0.06
+Nodes (34): App, database and auth settings. Every other group lives with its owner: the AI…, Settings, Affected Files & Patterns, Approaches Considered, Blockers & Resolutions, Implementation Plan: Settings refactor (grouped, owned by their users), Implementation Steps, Overview (+26 more)
+
+### Community 475 - "pytest"
+Cohesion: 0.09
+Nodes (20): fastapi_testclient, pytest, parametrize, test_each_role_list_includes_the_shared_terms_once(), test_each_role_list_stays_well_under_deepgrams_keyterm_limit(), test_every_role_has_keyterms(), test_terms_are_plain_text(), is_rubric_warning() (+12 more)
+
+### Community 476 - "Langfuse Prompt Migration"
+Cohesion: 0.33
+Nodes (5): 2. Convert templating and decide structure, 3. Present the plan, then create and refactor, 4. Verify, Langfuse Prompt Migration, Prerequisites
+
+### Community 477 - "Langfuse Prompt Migration"
+Cohesion: 0.33
+Nodes (5): 2. Convert templating and decide structure, 3. Present the plan, then create and refactor, 4. Verify, Langfuse Prompt Migration, Prerequisites
+
+### Community 478 - "main"
+Cohesion: 0.40
+Nodes (5): lines_since(), main(), JSON log lines stamped at or after `since` (ISO text compares in time order). A…, test_since_keeps_only_the_stamped_lines_at_or_after_the_time(), test_the_command_reads_the_log_files_and_prints_the_summary()
+
+### Community 479 - "test_profile_evals.py"
+Cohesion: 0.11
+Nodes (20): build_file(), case_scores(), CaseResult, EvalCase, load_cases(), _print_case(), BaseModel, NamedTuple (+12 more)
+
+### Community 480 - "Findings"
+Cohesion: 0.40
+Nodes (5): Check results, Findings, Project rules, Review, test_minutes_are_listed_and_a_count_interview_has_none()
+
+### Community 481 - "ResumeRefusal"
+Cohesion: 0.50
+Nodes (3): Exception, Why a file was refused; `reason` is short and machine-readable (logged, never…, ResumeRefusal
+
+### Community 483 - "experiments"
+Cohesion: 0.50
+Nodes (4): case(), experiments(), fixture, A fake Langfuse client behind a Tracer, and a fixed git state so metadata is…
+
+### Community 485 - "_LostClaim"
+Cohesion: 0.67
+Nodes (3): _LostClaim, Exception, Another request took the row over while this one ran: this one's writes are…
+
+### Community 486 - "started"
+Cohesion: 0.67
+Nodes (3): fixture, An owner with a started 3-question interview: (owner, session_id, first…, started()
+
+### Community 487 - "answered"
+Cohesion: 0.67
+Nodes (3): answered(), test_answered_count_after_plain_turns(), test_follow_ups_do_not_count_as_answered_questions()
+
+### Community 489 - "started"
+Cohesion: 0.67
+Nodes (3): fixture, An owner with a started interview of 3 questions: (owner, created response…, started()
+
+### Community 490 - "lf"
 Cohesion: 0.67
 Nodes (3): lf(), fixture, A fake Langfuse client and a fixed git state (feedback runs as a Langfuse…
 
 ## Knowledge Gaps
-- **1944 isolated node(s):** `cuewise-be`, `What it does`, `How to invoke`, `Example output`, `See also` (+1939 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 4072 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **1997 isolated node(s):** `cuewise-be`, `What it does`, `How to invoke`, `Example output`, `See also` (+1992 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 4133 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **67 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Tracer` connect `Tracer` to `interviews_schema.py`, `build_context_manager`, `test_generation_arms.py`, `test_ranking_verdict.py`, `interviews_feedback_evals.py`, `LLMTimeoutError`, `test_feedback_turn.py`, `test_summary_evals.py`, `ContextManager`, `interviews_rag_evals.py`, `test_decide.py`, `interviews_answer_service.py`, `5. What can go wrong`, `test_feedback_endpoint.py`, `test_feedback_evals.py`, `interviews_evals.py`, `complete_chat`, `FakeChatModel`, `RetrievalService`, `test_tracing_routes.py`, `RecordingClient`, `LLMError`, `CandidateProfile`, `Any`, `fake_reply`, `ChatTrace`, `test_write.py`, `test_prompt_sync.py`, `test_live_turn_service.py`, `AiSettings`, `prompts_sync.py`, `interviews_feedback_service.py`, `test_generation_eval.py`, `Feature: Langfuse experiments for the interviews evals`, `test_chat_stream.py`, `FakeProvider`, `test_evals.py`, `RetryPolicy`, `test_prompt_store.py`, `test_profile_redaction.py`, `LLMRequestError`, `test_retrieval_eval.py`, `run_generation`, `Implementation: U4 Prompt Registry`, `summarize_job_description`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
-- **Why does `User` connect `User` to `interviews_schema.py`, `profile_controller.py`, `errors.py`, `interviews_job_url_service.py`, `interviews_constants.py`, `ContextManager`, `RateLimiter`, `interviews_answer_service.py`, `DeepgramSynthesizer`, `PageParams`, `decode_token`, `interviews_answer_controller.py`, `InterviewQuestion`, `Implementation Steps`, `CandidateProfile`, `Any`, `interviews_feedback_service.py`, `auth_model.py`, `test_create_interview.py`, `Implementation Plan: U8b1 — Live token route`, `tests/conftest.py`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
-- **Why does `LLMError` connect `LLMError` to `LLMServerError`, `prompt_registry`, `errors.py`, `LLMTimeoutError`, `Implementation Plan: Langfuse Tracing`, `Feature: U3c — Fallback chain, question bank removal, old LLM layer deleted`, `interviews_rag_evals.py`, `interviews_answer_service.py`, `DeepgramSynthesizer`, `interviews_evals.py`, `complete_chat`, `FakeChatModel`, `RetrievalService`, `InterviewQuestion`, `FakeTranscriber`, `Implementation: Answer a Question and Get the Interviewer's Reaction (LLM Slice 1)`, `llm`, `CandidateProfile`, `Learn: A speech layer that doesn't leak into features (STT + TTS for the interview room)`, `test_speech_contracts.py`, `stream_write`, `ChatTrace`, `Completed Steps`, `KnowledgeRepository`, `FakeEmbedder`, `test_chat_stream.py`, `app_logs`, `test_speech.py`, `Feature: U3b1 Interview calls on LangChain`, `FakeProvider`, `RetryPolicy`, `.record_turn`, `Cuewise BE — Project Instructions`, `test_stream_turn.py`, `test_profile_redaction.py`, `Interviewer`, `LLMRequestError`, `Feature: Langfuse Tracing`, `GoogleEmbedder`, `clean_profile`, `FakeSynthesizer`, `to_llm_error`, `summarize_job_description`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
-- **Are the 57 inferred relationships involving `Tracer` (e.g. with `run_cases()` and `build_chat_model()`) actually correct?**
-  _`Tracer` has 57 INFERRED edges - model-reasoned connections that need verification._
-- **Are the 32 inferred relationships involving `FakeChatModel` (e.g. with `U3: Migrate to LangChain + provider fallback chain` and `9. Go deeper / Still open`) actually correct?**
-  _`FakeChatModel` has 32 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `LLMError` connect `LLMError` to `LLMServerError`, `._attempts`, `QuestionCategory`, `FakeEmbedder`, `test_speech.py`, `errors.py`, `Feature: U3c — Fallback chain, question bank removal, old LLM layer deleted`, `interviews_rag_evals.py`, `AnswerService`, `DeepgramSynthesizer`, `JobRole`, `interviews_evals.py`, `llm`, `Implementation Steps`, `test_chat.py`, `retrieval_run_scores`, `interviews_constants.py`, `fakes_clients.py`, `profile_reply.py`, `test_gateway.py`, `ChatTrace`, `LLMTimeoutError`, `build_chat_model`, `FeedbackService`, `test_chat_contract.py`, `Implementation Steps`, `LLMResult`, `SettingsGroup`, `test_stream_turn.py`, `test_knowledge_ingest.py`, `Interviewer`, `FakeProvider`, `Feature: Langfuse Tracing`, `GoogleEmbedder`, `summarize_job_description`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `Tracer` connect `Tracer` to `InterviewCreateIn`, `interviews_context.py`, `test_ranking_verdict.py`, `FakeEmbedder`, `test_tracing.py`, `test_feedback_turn.py`, `test_summary_evals.py`, `interviews_shared_dependencies.py`, `uuid`, `interviews_rag_evals.py`, `test_decide.py`, `main.py`, `AnswerService`, `test_tracing_lifespan.py`, `5. What can go wrong`, `test_feedback_endpoint.py`, `test_feedback_evals.py`, `interviews_evals.py`, `llm`, `test_chat.py`, `test_tracing_routes.py`, `interviews_constants.py`, `RecordingClient`, `ContextManager`, `InterviewerInputs`, `ChatTrace`, `FakeChatModel`, `test_prompt_sync.py`, `LLMTimeoutError`, `test_live_turn_service.py`, `build_chat_model`, `prompts_sync.py`, `FeedbackService`, `run_feedback_case`, `Feature: Langfuse experiments for the interviews evals`, `test_generation_eval.py`, `test_retrieval_case_set.py`, `test_chat_contract.py`, `Implementation Steps`, `LLMResult`, `test_evals.py`, `LLMError`, `test_prompt_store.py`, `pytest`, `test_profile_evals.py`, `experiments`, `FollowUpAction`, `FakeProvider`, `KnowledgeRepository`, `FakeLangfuse`, `GoogleEmbedder`, `test_eval_runs.py`, `prompt_template`, `summarize_job_description`?**
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `User` connect `User` to `InterviewCreateIn`, `test_speech.py`, `interviews_job_url_service.py`, `uuid`, `interviews_shared_dependencies.py`, `test_create_admin.py`, `AnswerService`, `interviews_job_url_dependencies.py`, `Implementation Steps`, `decode_token`, `Implementation Steps`, `interviews_constants.py`, `fakes_clients.py`, `Implementation Plan: UUID primary keys`, `profile_reply.py`, `Implementation: Langfuse Tracing`, `FeedbackService`, `auth_dependencies.py`, `get_current_user`, `Role`, `LLMResult`, `test_create_interview.py`?**
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Are the 58 inferred relationships involving `Tracer` (e.g. with `run_cases()` and `build_chat_model()`) actually correct?**
+  _`Tracer` has 58 INFERRED edges - model-reasoned connections that need verification._
+- **Are the 33 inferred relationships involving `FakeChatModel` (e.g. with `U3: Migrate to LangChain + provider fallback chain` and `9. Go deeper / Still open`) actually correct?**
+  _`FakeChatModel` has 33 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 64 inferred relationships involving `FakeProvider` (e.g. with `Build order: "Chat with the interviewer"` and `Slice 1: Answer → reply (no streaming)`) actually correct?**
   _`FakeProvider` has 64 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 59 inferred relationships involving `User` (e.g. with `AuthController` and `get_current_user()`) actually correct?**

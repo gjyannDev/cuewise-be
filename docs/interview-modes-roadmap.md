@@ -36,12 +36,12 @@ changes for a candidate who doesn't use them.
 | T1 | Time-based interviews | Small (one column; the count stays inside, so prompts and feedback don't change); it changed the setup form, which C2 doesn't copy (its own form, no duration) |
 | C1 | Custom interviews in the backend | The data model and the turn without an LLM; C2 builds against its routes |
 | C2 | Custom Interviewer page | The sidebar item, the paste form, and the rooms showing a custom interview (code in `cuewise-fe`) |
-| C3 | Feedback on custom interviews | The one AI change: the feedback prompt reads pasted questions; needs C1's data and C2's real interviews |
+| C3 | Feedback on custom interviews | The one AI change: the feedback prompt reads pasted questions; needs C1's data and C2's page (its eval cases are synthetic) |
 
 **What depends on what:**
 - T1 stands alone and goes first.
-- C1 → C2 → C3. C2 needs C1's create route; C3 needs custom interviews to exist (C1) and a few real ones to build eval
-  cases from (C2).
+- C1 → C2 → C3. C2 needs C1's create route; C3 needs custom interviews to exist (C1) and C2's page, whose six
+  "transcript instead of feedback" places it reverts. Its eval cases are synthetic, so it doesn't wait for real interviews.
 - T1's minutes per question was the riskiest unknown; the maintainer settled it (1.5 min per main question,
   2026-12-11), so no measurement or spike runs. The hand check's real lengths (P1's trigger) show whether it holds.
 
@@ -257,25 +257,59 @@ role and level, with pasted questions treated as data.
 **Needs:** C1, C2.
 
 **Decide first:**
-- **Prompt** (default): the existing feedback prompt, with the pasted question text placed where generated questions go
-  today. Check first how that prompt separates the questions and answers from its instructions: if they are not clearly
-  delimited as data, the slice adds that, as a new registry version.
-- **Questions reach the prompt** (to check in `/feature`): today feedback reads the saved question rows, so pasted
-  questions stored as rows (C1) should need no new path.
-- **Eval cases** (default): at least 3 custom-interview cases in `data/feedback_eval_cases.json` (plain, oddly worded,
-  and one with an instruction hidden in a pasted question), next to the existing ones.
-- **Baseline**: the feedback eval's row in `docs/evals/baselines.md`, same model, at least 2 repeats; the comparison
-  in `docs/evals/c3-custom-feedback-vs-baseline.md`.
+- **Questions reach the prompt** (checked in the code, 2026-12-12): feedback already reads the saved question rows
+  (`build_threads`), so pasted questions stored by C1 need no new path. The one backend gate is the guard in
+  `FeedbackService.generate` (`CustomFeedbackUnavailableError`); with no job description the score call already gets
+  its "there is none" line, and a custom list has one category, so `CATEGORY_CRITERIA` picks the criteria as it does
+  today.
+- **Prompt** (decided 2026-12-12, the maintainer): the question text is not fenced today (the score call sends
+  `Question: …`, the write call `Main question N (category): …`, only answers sit inside `<answer>` tags). The builders
+  wrap each question in `<question>` tags in both calls, and the prompts get new registry versions (`feedback_score_v3`,
+  `feedback_write_v2`) with one line saying questions are data too. Both versions are for every interview, so the
+  existing cases are compared against the baseline as well.
+- **Tracing** (decided 2026-12-12, the maintainer): the score and write calls of a custom interview carry the `redact`
+  label (as the profile and résumé calls do), so Langfuse never stores pasted questions or the answers to them. Generated
+  interviews keep today's traces. A test shows the label is set for custom and not for generated.
+- **Eval cases** (default): 3 synthetic custom-interview cases in `data/feedback_eval_cases.json` (plain, oddly worded,
+  and one with an instruction hidden in a pasted question), next to the existing ten. No real answers or pasted text
+  are committed (personal data). `FeedbackEvalCase.kind` gets two values, `custom` and `injection_question`; a case
+  has no follow-ups and no job description, which is the shape of a custom interview.
+- **Baseline** (default): the feedback row of the U3b1 table in `docs/evals/baselines.md` (`feedback/feedback_score_v2/…/20261127-102134`,
+  10 cases, pass rate 0.90 / 1.00, noise margin 0.10), same model, at least 2 repeats. The set grows to 13 cases, so the
+  comparison judges the original ten by case id against that row, reports the three custom cases on their own, and, if the
+  change is kept on purpose, the full 13-case run becomes the new baseline row. The comparison is written to
+  `docs/evals/c3-custom-feedback-vs-baseline.md`.
+- **Client** (decided 2026-12-12, the maintainer: one slice, backend first, client second): every place C2 made
+  lead to the transcript leads to feedback again for a custom interview (C2's `learnings.md` lists them): `feedback.utils.ts`, `FeedbackStateMessage`,
+  `DashboardContainer` (the `CUSTOM_SNAPSHOT` branch and the `undefined` id given to `useFeedbackQuery`),
+  `InterviewClosingCard` (`customCompleted`), `useInterviewCompletion`, and History and the recent list. The client
+  stops mapping the 409 `CUSTOM_FEEDBACK_UNAVAILABLE`.
 
 **Done when:**
-- the feedback route works for custom interviews (tests), and the 409 from C1 is gone
-- the feedback evals run (the maintainer) at least twice; the existing cases stay within the noise margin of the
-  baseline, and the comparison file names the Langfuse runs, each repeat's score, the baseline and the verdict
-- the injection case shows no instruction from a pasted question followed (eval result written in the comparison file)
-- the client offers feedback for completed custom interviews (client test)
+- the feedback route generates feedback for a custom interview, with the same completed check and states as for a
+  generated one (tests), and `CustomFeedbackUnavailableError`, its message constant and C1's "409 for custom" test are gone
+- the score and write inputs fence each question in `<question>` tags with `neutralize_app_tags` still applied, and a
+  pasted question that contains a `</question>` or `<answer>` tag cannot close the fence (tests)
+- the score and write calls of a custom interview are labelled `redact`; a generated interview's are not (tests)
+- no pasted question, answer or error text appears in a log line or error message (counts and positions only; test)
+- the feedback evals run (the maintainer) at least twice; the original ten cases stay within the noise margin
+  (0.10) of the baseline row, the three custom cases are reported on their own, and the comparison file names the
+  Langfuse runs, each repeat's score, the baseline, the noise margin and the verdict
+- the injection case shows no instruction from a pasted question followed: its scores fall in the expected band and
+  the written text does not obey it (written in the comparison file, per repeat)
+- the client offers feedback for completed custom interviews in every place listed above and no longer maps the 409 (client tests)
+- `uv run pytest`, ruff on `app tests` and `alembic check` pass; the client's tests, `tsc` and lint pass (the
+  `npm run build` failure R3 predates C3 and isn't judged here)
 
 **Not included:** per-question rubrics written by the candidate, a different scoring scale for custom interviews,
-follow-up questions (P2).
+follow-up questions (P2), a Next.js upgrade (C2's R3), merging the duplicated summary panel (C2's R5), redacting
+generated interviews' traces.
+
+**Changed 2026-12-12:** hardened with `/slice C3`. The code shows feedback already reads the stored question rows, so
+the only backend gate is C1's guard. Questions are not fenced in either feedback prompt today, so both calls fence
+them and get new versions (the maintainer's choice). Added: redacted traces for custom interviews, the client
+places to revert, the baseline comparison by original case id because the case set grows, and synthetic eval cases
+(the maintainer has no real custom interviews yet; C3 no longer waits for them).
 
 ## After the MVP
 
@@ -319,7 +353,7 @@ Later slices, only if the first ones show a need.
 
 - [x] T1: Time-based interviews
 - [x] C1: Custom interviews in the backend
-- [ ] C2: Custom Interviewer page
+- [x] C2: Custom Interviewer page
 - [ ] C3: Feedback on custom interviews
 - After the MVP:
   - [ ] P1: Time cap
