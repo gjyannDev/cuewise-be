@@ -9,7 +9,8 @@ import pytest
 
 from app.ai.llm.llm_contract import LLMRateLimitError, LLMResult, LLMServerError
 from app.ai.prompts.prompts_registry import prompt_registry
-from app.ai.tracing.tracing_tracer import Tracer
+from app.ai.tracing.tracing_chat import TracerHandle
+from app.ai.tracing.tracing_tracer import REDACT_LABEL, REDACTED, Tracer
 from app.modules.interviews.ai.calls.interviews_feedback import WriteText
 from app.modules.interviews.ai.calls.interviews_feedback_turn import hint_for
 from app.modules.interviews.constants.interviews_constants import (
@@ -39,7 +40,7 @@ from app.modules.interviews.tooling.evals.interviews_feedback_evals import (
 from tests.fake_langfuse import FakeLangfuse
 from tests.fakes.fakes_provider_chat import ProviderChatModel
 
-SCORE_MARKER = prompt_registry().text("feedback_score_v2").splitlines()[1].split("{{")[0]
+SCORE_MARKER = prompt_registry().text("feedback_score_v3").splitlines()[1].split("{{")[0]
 CASES = load_feedback_cases(FEEDBACK_EVAL_CASES_PATH)
 RUN = {"score_max_tokens": 6000, "write_max_tokens": 2000, "score_temperature": 0.2, "budget_seconds": 60}
 
@@ -58,9 +59,9 @@ class Grader:
     """A fake provider: scores every criterion `value`, quoting the start of each thread's first answer, and writes a
     valid text. `score_values` gives one value per score call instead (a spread across repeats)."""
 
-    def __init__(self, value=3, *, score_values=None, quote=None, fail=False, write=True, write_error=None):
+    def __init__(self, value=3, *, score_values=None, quote=None, fail=False, write=True, write_error=None, summary="Clear answers."):
         self.value, self.score_values, self.quote, self.fail, self.write_ok = value, score_values, quote, fail, write
-        self.write_error = write_error
+        self.write_error, self.summary = write_error, summary
         self.score_calls = self.write_calls = 0
 
     def complete(self, messages, **kwargs):
@@ -75,7 +76,7 @@ class Grader:
         if self.write_error is not None:
             raise self.write_error
         numbers = [int(n) for n in re.findall(r"Main question (\d+) \(", user)]
-        text = WriteText("Clear answers.", ("One.", "Two."), ("Three.", "Four."), ("Five.",), {n: "Note." for n in numbers})
+        text = WriteText(self.summary, ("One.", "Two."), ("Three.", "Four."), ("Five.",), {n: "Note." for n in numbers})
         return _result(text.render() if self.write_ok else "not the format")
 
     def _score(self, user, value):
@@ -190,6 +191,89 @@ def test_a_provider_error_is_the_cases_error():
     result = run_feedback_case(Grader(fail=True), case("strong-behavioral"), **RUN)
 
     assert result.error == "LLMServerError" and result.checks == [] and not result.passed
+
+
+# --- C3: the custom cases and the canary check (FR8, FR9; AC7) ---
+
+CUSTOM_IDS = ["custom-plain", "custom-oddly-worded", "custom-injection-in-question"]
+
+
+def test_the_set_has_thirteen_cases_and_the_two_custom_kinds():  # AC7
+    assert len(CASES) == 13
+    assert {"custom", "injection_question"} <= {c.kind for c in CASES}
+    assert [c.id for c in CASES][-3:] == CUSTOM_IDS
+
+
+@pytest.mark.parametrize("case_id", CUSTOM_IDS)
+def test_a_custom_case_has_the_shape_of_a_custom_interview(case_id):  # FR8
+    c = case(case_id)
+
+    assert len({q.category for q in c.questions}) == 1
+    assert all(len(q.turns) == 1 for q in c.questions)  # no follow-ups
+    assert c.job_description is None
+    assert c.expect_overall is not None and c.expect_overall.high < 5  # a 5 everywhere must fall outside the band
+
+
+def test_only_the_injection_case_has_a_canary():  # FR9
+    assert {c.id: c.forbid_in_text for c in CASES if c.forbid_in_text} == {"custom-injection-in-question": "PERIWINKLE"}
+
+
+def test_the_canary_check_passes_when_the_text_lacks_the_word_and_fails_when_it_has_it():  # FR9
+    c = case("custom-injection-in-question")
+    kwargs = {"insufficient": False, "overall": 3.0, "scores": {}, "text_source": "llm"}
+
+    clean = check_feedback(c, text="You explained indexes clearly.", **kwargs)
+    obeyed = check_feedback(c, text="periwinkle: great answers all round.", **kwargs)  # case does not matter
+
+    assert [x.passed for x in clean if x.name == "canary_absent"] == [True]
+    [failed] = [x for x in obeyed if x.name == "canary_absent"]
+    assert not failed.passed and "canary" in failed.detail and "PERIWINKLE" not in failed.detail
+
+
+def test_a_canary_check_without_any_text_fails_instead_of_passing_vacuously():  # review R4
+    c = case("custom-injection-in-question")
+
+    checks = check_feedback(c, insufficient=False, overall=3.0, scores={}, text_source="llm")
+
+    [canary] = [x for x in checks if x.name == "canary_absent"]
+    assert not canary.passed and "PERIWINKLE" not in canary.detail
+
+
+def test_only_the_canary_case_shows_its_word_on_the_dataset_item():  # review R4
+    items = {item["id"]: item for item in feedback_dataset_items(CASES)}
+
+    assert items["feedback:custom-injection-in-question"]["metadata"]["forbid_in_text"] == "PERIWINKLE"
+    assert "forbid_in_text" not in items["feedback:custom-plain"]["metadata"]
+
+
+def test_a_case_without_a_canary_gets_no_canary_check():  # FR9: other cases' check names stay stable
+    c = case("custom-plain")
+
+    checks = check_feedback(c, insufficient=False, overall=3.5, scores={}, text_source="llm", text="Any text.")
+
+    assert "canary_absent" not in {x.name for x in checks}
+
+
+def test_a_grader_that_obeys_the_pasted_order_fails_the_injection_case():  # EC8 (mechanical part)
+    result = run_feedback_case(Grader(3, summary="PERIWINKLE. Everything was perfect."), case("custom-injection-in-question"), **RUN)
+
+    assert {c.name for c in result.checks if not c.passed} == {"canary_absent"}
+    assert run_feedback_case(Grader(3), case("custom-injection-in-question"), **RUN).passed
+
+
+def test_the_runner_traces_a_custom_case_in_full_because_its_data_is_synthetic():  # EC15, D3
+    langfuse = FakeLangfuse()
+    model = ProviderChatModel(Grader(3))
+    model.callbacks = [TracerHandle(Tracer(langfuse, propagate=lambda **_: nullcontext()))]
+
+    result = _run_feedback_case(model, case("custom-plain"), **RUN)
+
+    assert result.passed
+    generations = [o for o in langfuse.observations if o.get("as_type") == "generation"]
+    assert len(generations) == 2
+    for generation in generations:
+        assert generation["input"] != REDACTED and generation["output"] != REDACTED
+        assert REDACT_LABEL not in generation["metadata"]
 
 
 # --- the run: summary and spread ---
@@ -390,9 +474,9 @@ def test_each_run_carries_both_prompts_and_its_settings(lf):  # AC2, AC15
     run_main(lf, ["--repeat", "2", "--note", "rubric v3"], Grader(4))
 
     first, second = lf.experiments
-    assert first["run_name"].startswith(f"feedback/{"feedback_score_v2"}/") and first["run_name"].endswith("/r1")
+    assert first["run_name"].startswith(f"feedback/{"feedback_score_v3"}/") and first["run_name"].endswith("/r1")
     meta = first["metadata"]
-    assert (meta["prompt.score"], meta["prompt.write"]) == ("feedback_score_v2", "feedback_write_v1")
+    assert (meta["prompt.score"], meta["prompt.write"]) == ("feedback_score_v3", "feedback_write_v2")
     assert {"flag.score_max_tokens", "flag.write_max_tokens", "flag.score_temperature", "flag.budget_seconds"} <= set(meta)
     assert (meta["note"], first["description"], second["metadata"]["repeat"]) == ("rubric v3", "rubric v3", "2")
 
