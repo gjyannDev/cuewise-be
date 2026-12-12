@@ -942,9 +942,9 @@
     "semantic_hash": ""
   },
   "app/modules/interviews/schemas/interviews_schema.py": {
-    "mtime": 1796979425.4908972,
-    "seen": 1796980042.394598,
-    "ast_hash": "7d28b5d06a4c268363efd3f563365372",
+    "mtime": 1796985436.1713173,
+    "seen": 1797037896.4345236,
+    "ast_hash": "401cac8835bcca76217f1f698084a506",
     "semantic_hash": ""
   },
   "app/modules/interviews/services/__init__.py": {
@@ -4326,9 +4326,9 @@
     "semantic_hash": ""
   },
   "docs/interview-modes-roadmap.md": {
-    "mtime": 1796978553.209128,
-    "seen": 1796980042.3953555,
-    "ast_hash": "cf3b18f0075d1c0e1b3798f32f281165",
+    "mtime": 1796992178.4882722,
+    "seen": 1797037896.435291,
+    "ast_hash": "d5868ea1dd0205b910e3700a2b4ed5b7",
     "semantic_hash": ""
   },
   "docs/features/t1-time-based/learnings.md": {
@@ -4344,9 +4344,9 @@
     "semantic_hash": ""
   },
   "tests/modules/interviews/routes/test_custom_interview.py": {
-    "mtime": 1796979898.632846,
-    "seen": 1796980042.39484,
-    "ast_hash": "46249e05f4843a0a4f993ede24e78067",
+    "mtime": 1796985425.6359015,
+    "seen": 1797037896.4347868,
+    "ast_hash": "41dea9bdedc3bd58d7180af7a4dbfda0",
     "semantic_hash": ""
   },
   "docs/features/c1-custom-backend/learnings.md": {
@@ -4368,9 +4368,27 @@
     "semantic_hash": ""
   },
   "docs/features/c1-custom-backend/task.md": {
-    "mtime": 1796979968.964991,
-    "seen": 1796980042.3951015,
-    "ast_hash": "0a1b7beccf2c7df5c3ff270dbf4c43df",
+    "mtime": 1796985534.280334,
+    "seen": 1797037896.435057,
+    "ast_hash": "a356386ec026cea0a4ee3c6011757e08",
+    "semantic_hash": ""
+  },
+  "docs/features/c2-custom-page/plan.md": {
+    "mtime": 1797033852.1446452,
+    "seen": 1797037896.4350584,
+    "ast_hash": "63366e3fb484c155876cd84f0448c471",
+    "semantic_hash": ""
+  },
+  "docs/features/c2-custom-page/spec.md": {
+    "mtime": 1796992412.1935537,
+    "seen": 1797037896.4350598,
+    "ast_hash": "28de8ce60b1350ecf604a89d72389ea3",
+    "semantic_hash": ""
+  },
+  "docs/features/c2-custom-page/task.md": {
+    "mtime": 1797037349.2613876,
+    "seen": 1797037896.435061,
+    "ast_hash": "5064bccba64617f567ccfb7c5508bbb1",
     "semantic_hash": ""
   }
 }

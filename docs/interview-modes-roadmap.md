@@ -33,7 +33,7 @@ changes for a candidate who doesn't use them.
 
 | # | Slice | Why here |
 |---|-------|----------|
-| T1 | Time-based interviews | Small (one column; the count stays inside, so prompts and feedback don't change), and it changes the setup form C2 copies from |
+| T1 | Time-based interviews | Small (one column; the count stays inside, so prompts and feedback don't change); it changed the setup form, which C2 doesn't copy (its own form, no duration) |
 | C1 | Custom interviews in the backend | The data model and the turn without an LLM; C2 builds against its routes |
 | C2 | Custom Interviewer page | The sidebar item, the paste form, and the rooms showing a custom interview (code in `cuewise-fe`) |
 | C3 | Feedback on custom interviews | The one AI change: the feedback prompt reads pasted questions; needs C1's data and C2's real interviews |
@@ -178,21 +178,74 @@ level and behavioral or technical, and starts the interview in either room.
 **What the user sees:** a new sidebar item and page; one question per line in a text area, a live count ("4 questions"),
 role, level and behavioral or technical (C1), then the usual lobby with Join and Join live. History and the dashboard mark custom interviews.
 
-**Needs:** C1.
+**Needs:** C1 (committed).
 
 **Decide first:**
 - **Input** (default): one text area, one question per line; the count is derived from the lines (no separate "how
   many" field), with the same limits as C1 shown before submit.
-- **After the interview** (default): the room's closing card offers the transcript, not feedback, until C3.
-- **Labels** (default): "Custom" next to the role in history, the dashboard and the room title bar.
+- **Cleaning the lines** (decided 2026-12-11, the maintainer): on send, each line is trimmed, a leading list marker
+  (`1.`, `1)`, `-`, `*`, `•`) is removed, and blank lines are dropped; the text area keeps what was pasted. The count and
+  the limits are checked on the cleaned lines, so the count shown is the count sent.
+- **Limits in the client** (default): repeated as constants in `modules/interviews/constants.ts` with a "keep in step"
+  comment (the repo's convention, there is no shared file across the two repos): 1 to 10 questions, each up to 500
+  characters, no NUL character. Messages are the client's own; a 422 from the backend maps to the text area (its
+  `questions` and `questions.N` keys, never its raw text) with a generic line.
+- **The form** (default): its own `CustomInterviewForm` in `components/setup/`, with role, level, `interview_type`
+  (behavioral or technical only, no default, so the choice is deliberate like role and level), the text area, and a
+  summary panel (role, level, style, question count). It has no duration, job description or résumé. T1's duration field
+  is not copied. The setup form's `SectionCard` is used by both, so it moves to its own file in `components/setup/`
+  (the project's reuse rule); nothing else of `InterviewConfigForm` is shared.
+- **Route and sidebar** (default): `/custom-interviewer` and a sidebar item "Custom Interviewer" after "AI Mock
+  Interview" (`navigation.constants.ts`). A successful start goes to `/interviews?session=<id>`, the lobby the generated
+  interviews use. No timeout or forwarder change: a custom start calls no model, so the default 15 s applies.
+- **The mode in the client** (default): `mode: "generated" | "custom"` is required in the session and list-item schemas.
+  Existing test fixtures gain it.
+- **Where feedback is offered** (found in `/slice C2`; the earlier text named only the closing card). Every place that
+  opens feedback is closed for a custom interview, and nothing requests it (a 409 is never provoked):
+  1. the room's closing card (live room and finished room): no "Get feedback"; the description points to the
+     transcript (the closed stage already has a transcript toggle), "Start a new interview" stays;
+  2. the three live-call completion paths in `ActiveInterview` (`closeLive` when completed, `closeLive`'s status read,
+     `voiceFallback.onCompleted`): for a custom interview they don't navigate to feedback; the candidate stays in the
+     room and sees the closing card with the refreshed transcript. How the room switches to it is for `/create-plan`;
+  3. History's row action for a completed custom interview: "Transcript", opening `/interviews?session=<id>` (the
+     read-only room with its transcript open);
+  4. the dashboard's recent list: a completed custom row's action is the same transcript link, not "Feedback";
+  5. the dashboard's "Latest feedback" card when the newest completed interview is custom (decided 2026-12-11, the
+     maintainer): a short note that feedback isn't available for custom interviews yet, with its transcript link, and no
+     feedback request for that interview (`useFeedbackQuery` is not enabled for it);
+  6. a typed or bookmarked `/interviews/<id>/feedback` for a custom interview: the page maps
+     `CUSTOM_FEEDBACK_UNAVAILABLE` to its own message (no retry), instead of the generic one.
+- **Labels** (default): a "Custom" badge next to the role in history, the dashboard (continue card and recent list) and
+  the room title bar. The lobby and title bar details already show the question count, since a custom interview has no
+  minutes; the lobby's rough minutes stay `estimateMinutes`.
+- **Hand check** (default): the maintainer runs it with the backend and the live agent running, and the learnings record
+  the result. Steps: paste three questions, start, then in each room (Join now; Join live) hear each question, answer,
+  see the closing line and the closing card with no feedback offer, open the transcript and find the three answers.
 
 **Done when:**
-- client tests show the line split, the count, the limits, the 422 mapping, and a successful start opening the lobby
-- client tests show history and the dashboard mark custom interviews and don't offer feedback for them
-- checked by hand: a pasted three-question interview runs to the end in each room, questions spoken and answers saved
-- `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass
+- client tests show the line cleaning (trim, markers, blanks), the count, each limit, the 422 mapping, and a successful
+  start going to `/interviews?session=<id>`; the form's request has exactly `role`, `level`, `interview_type` and
+  `questions`
+- client tests show the session and list schemas read `mode`, and the sidebar lists the item
+- client tests show each of the six feedback places above: no link or navigation to feedback for a custom interview
+  (closing card, the three live paths, History, recent list), the dashboard card's note with no feedback request, and
+  the feedback page's message for `CUSTOM_FEEDBACK_UNAVAILABLE`; generated interviews behave as before
+- client tests show history, the dashboard and the title bar mark custom interviews with "Custom"
+- checked by hand (the maintainer): a pasted three-question interview runs to the end in each room, questions spoken and
+  answers saved, no feedback offered; the learnings record it
+- no eval: C2 touches no prompt, model call or `ai/` file (the spec says so)
+- FE: `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass; BE unchanged (a gap found there is a plan
+  deviation to raise)
 
-**Not included:** importing questions from a file or URL, rich text, saved lists, feedback (C3).
+**Not included:** importing questions from a file or URL, rich text, saved lists, feedback (C3), a mode filter on
+`GET /interviews`, editing the pasted questions after start, a duration for custom interviews.
+
+**Changed 2026-12-11:** hardened with `/slice C2`. The earlier text named only the closing card as a place feedback must
+not be offered; the code has six (closing card, three live-call completion paths, History and the recent list, the
+dashboard's feedback card, the feedback page). The maintainer decided: list markers are stripped on send, the dashboard
+card shows a note for a custom newest-completed interview, and History opens the transcript. The form is its own
+component (T1's duration field isn't copied; `SectionCard` is shared), the client repeats C1's limits as constants,
+and C1 is committed (a770ff8, e174ff4, 3bd0fd4).
 
 ### C3: Feedback on custom interviews
 
@@ -265,7 +318,7 @@ Later slices, only if the first ones show a need.
 ## Progress
 
 - [x] T1: Time-based interviews
-- [ ] C1: Custom interviews in the backend
+- [x] C1: Custom interviews in the backend
 - [ ] C2: Custom Interviewer page
 - [ ] C3: Feedback on custom interviews
 - After the MVP:
