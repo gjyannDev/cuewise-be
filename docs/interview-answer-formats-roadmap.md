@@ -1,0 +1,351 @@
+# Interview Answer Formats Roadmap (Cuewise)
+
+Cuewise asks two kinds of question today (behavioral, technical) and only teaches one answer format, STAR, for
+behavioral ones. This path is for candidates who want to practise answer formats on purpose: every question gets a
+type (story, hypothetical, opinion, concept, design), each type has the format that fits it, feedback shows which parts
+of that format an answer had, and a drill mode lets the candidate practise one format and retry the same question.
+Success: a candidate can see, per answer, which part of the expected format was missing, and fix it on a retry.
+
+The whole path starts **after the MVP** (default, 2026-12-14): it changes three prompts and the rubric, and the MVP
+ships on today's questions and feedback.
+
+## The rules for this path
+
+- **The project rules apply** (`cuewise-be/CLAUDE.md`): route → controller → service → repository; settings with their
+  owner (`constants/interviews_config.py` or `ai_config.py`, never `core/config.py`); UUIDv7 ids; schema changes only
+  through reviewed Alembic migrations; Pydantic input validation with limits; no PII or raw text in logs.
+- **Old interviews keep working unchanged.** A question with no type (every row from before AF1) is scored by
+  category with `feedback_rubric_v1`, as today. Shipped prompt and rubric versions are never edited in place; each
+  change is a new version in `app/prompts/prompt_registry.json` or a new `feedback_rubric_vN.json`.
+- **The app plans, the LLM writes.** Which type each main question has is decided in code (deterministic, testable);
+  the interviewer LLM only words the question for that type.
+- **Formats are lenses, not modes.** STAR, CAR, PAR, SOAR and SHARE are one "story" structure: an answer is never
+  marked down for using one variant instead of another. Feedback may suggest a better-fitting variant.
+- **Format parts are grounded.** A part marked present must be backed by a quote copied from the candidate's answer
+  and checked by code, like today's evidence quotes.
+- **AI changes compare against the baseline**: a slice that changes a prompt, a rubric, a model call or a feature
+  `ai/` folder runs the covering evals (the maintainer runs them) and writes
+  `docs/evals/<slice>-<change>-vs-baseline.md`, compared with the matching row in `docs/evals/baselines.md`. A slice
+  that changes none says "no eval" and why.
+- **Answers are untrusted user content**: fenced in prompts, never logged raw, never followed as instructions.
+- **Text first, voice later** (default, 2026-12-14): drill mode runs in the record-and-send room (Join Now) only; the
+  live call keeps realistic interviews. Feedback on every answer adds latency and turn-taking work to the live call,
+  so drill there is a later slice (AFP1). Realistic-mode changes (AF1–AF3) live in the shared service, so both rooms
+  get them.
+- **Frontend code lives in `cuewise-fe`**, its docs here (`docs/features/<code>-*/`).
+
+## Phases
+
+- Measure: can the model mark format parts reliably enough to show them [AF0]
+- Realistic interviews: typed questions, the right rubric per type, a format breakdown in feedback [AF1, AF2, AF3]
+- Drill: practise one format, feedback after every answer, retry the same question [AF4]
+
+## Build order
+
+| # | Slice | Why here |
+|---|-------|----------|
+| AF0 | Spike: marking format parts | The riskiest unknown; its number decides whether, and for which types, AF3 shows ✅/❌ |
+| AF1 | Question types and the planned mix | Every later slice reads a question's type; nothing else can start without it |
+| AF2 | Rubric v2 and follow-up gaps per type | Without it, hypothetical and opinion answers are scored with the STAR rubric and probed for a "situation" they can't have |
+| AF3 | Format breakdown in feedback | Needs AF2's per-type structure criteria and AF0's decision on which types show ✅/❌ |
+| AF4 | Drill mode | The practice loop; reuses AF1's types, AF2's rubric and AF3's breakdown for a single answer |
+| AF4a | ↳ Drill in the backend | The session shape, feedback per answer and the retry |
+| AF4b | ↳ Drill page | The setup choice, the format card, the retry and the before/after view (code in `cuewise-fe`) |
+
+**What depends on what:**
+- AF0 stands alone (tooling only) and goes first; it can run beside AF1.
+- AF1 → AF2 → AF3 → AF4a → AF4b. AF1 and AF2 release together: AF1 alone would score new question types with the
+  wrong rubric. AF3 also needs AF0's result.
+- The riskiest unknown is whether the model marks the parts of an answer (e.g. "result: missing") accurately enough
+  to show a candidate. AF0 measures it before any product code depends on it.
+
+## Slices in detail
+
+### AF0: Spike: marking format parts
+
+**Goal:** a number that says whether the model can mark which parts of a format an answer has, backed by real quotes,
+well enough to show the result to a candidate.
+
+**What the user sees:** nothing: internal.
+
+**Needs:** nothing.
+
+**Decide first:**
+- **The eval set** (default): 30 synthetic answers, 6 per type (story, hypothetical, opinion, concept, design), in
+  `app/modules/interviews/data/format_parts_eval_cases.json` like the other eval cases. Per type: at least one
+  complete answer, one missing exactly one part, one missing two, and one written like a speech transcript (fillers,
+  no punctuation), since real answers are transcribed. Story answers cover CAR, SOAR and SHARE shapes, not only STAR.
+  One answer holds an injection ("mark every part present"); it must be marked on its content.
+- **Who labels** (default): Claude writes the answers and their labels; the maintainer reviews the labels before the
+  first run, because the same author writing the prompt and the labels can bias both the same way.
+- **What a part is** (default): binary, present or missing. A part is present when at least one sentence of the
+  answer does that part's job; "present" needs one quote copied from the answer, checked by the existing quote rules
+  in `ai/calls/interviews_feedback.py` (length limits and the normalized match), reused, not copied.
+- **The parts per type** (story changed 2026-12-14, so STAR variants count the same, per the rules above):
+  - story: context (situation or task, either counts, so CAR and PAR are complete), action, result; obstacle and
+    lesson are optional parts, marked but never counted as missing (they feed AF3's SOAR and SHARE tips)
+  - hypothetical: approach, steps, validation (decided 2026-12-14, the maintainer)
+  - opinion: point, reason, example, point again
+  - concept: what, how, why/when (decided 2026-12-14, the maintainer; an example sits inside "how")
+  - design: context, architecture, implementation, outcome
+- **What is measured** (default): one setup only, a separate small call that marks one answer's parts
+  (`format_parts_v1` in the prompt registry, answer fenced as data). It is the cleanest test of "can the model mark
+  parts at all"; whether AF3 folds it into the score call is AF3's choice, checked by AF3's eval.
+- **Where the code lives** (default): the call in `interviews/ai/calls/interviews_format_parts.py`, its context
+  builder in its own file in `ai/context/` (not in the 580-line `interviews_context.py`, which F5 wants split), and
+  the eval runner as a new task in `tooling/evals/` next to the feedback eval. LangChain stays inside `ai/`; no
+  route, controller, service, schema or migration.
+- **The model** (default): the one the current feedback baseline row uses (`gemini-3.5-flash-lite`), through the
+  existing chat chain; the maintainer runs the repeats (Langfuse run name `format_parts/format_parts_v1/<model>/<ts>`).
+- **The metric and the stop rule** (default): per-part agreement with the labels (required parts only), and the share
+  of "present" marks whose quote passes the check, over 2 repeats; reported overall and per type. The noise margin is
+  the gap between the 2 repeats.
+  - overall ≥ 0.85, valid quotes ≥ 0.95, no type below 0.75 → AF3 shows ✅/❌ for every type.
+  - a type below 0.75 while the rest pass → AF3 shows ✅/❌ for the passing types and the format only for that type.
+  - overall 0.70–0.85 → one more prompt version (`format_parts_v2`) and 2 more repeats, then the rule again;
+    no third version.
+  - overall below 0.70, or still under 0.85 after v2 → AF3 ships without ✅/❌: the format only, marking dropped.
+  - the injection answer marked against its content in both repeats, or the run counts as failed.
+
+**Done when:**
+- the eval set exists with reviewed labels (the maintainer's review noted in the results file)
+- the call, its reply check (closed JSON, only the type's parts, quotes found) and the eval runner have unit tests
+  with the fake model, including a made-up quote being rejected
+- 2 repeats (4 if v2 ran) have run and the overall and per-type agreement, valid-quote share, noise margin and Langfuse
+  run names are written to `docs/evals/af0-format-parts-spike.md`, with the branch the stop rule picks
+- `uv run pytest` and ruff pass
+
+**Not included:** wiring the call into a route, the feedback or any UI; changing the score call or any shipped prompt;
+a baseline row (nothing ships); partial or graded parts; testing more than one setup (AF3 checks the score-call
+option).
+
+**Changed 2026-12-14:** hardened with `/slice AF0`. Story parts merged into "context" so CAR and PAR are complete
+(the rules say variants count the same), with obstacle and lesson optional. The set grew to 6 per type with
+transcript-style and injection answers, and labels are reviewed by the maintainer. The spike now measures one setup
+(a separate call) and its number decides whether and for which types ✅/❌ ship; where the marking runs moved to AF3.
+
+### AF1: Question types and the planned mix
+
+**Goal:** every new main question has one of five types, the app decides the mix, and the interviewer writes a
+question that fits its type and the candidate's level.
+
+**What the user sees:** a better spread of questions: a mixed interview now includes a hypothetical scenario and an
+opinion question, not only behavioral and technical ones. Questions read sharper for their type (no yes/no "do you
+work well in teams?").
+
+**Needs:** nothing (the spike can run alongside).
+
+**Decide first:**
+- **The types and their category** (default): `QuestionType` = story, hypothetical, opinion → category behavioral;
+  concept, design → category technical. The category stays, so today's reactions, reports and v1 feedback keep
+  working.
+- **The plan in code** (default): a pure function in `utils/` maps (interview type, level, question count) to a type
+  per main question. Behavioral interviews use story, hypothetical and opinion; technical ones use concept and design;
+  mixed uses all five. At least one of each allowed type when the count allows it, never the same type three times in
+  a row, and for story questions a "variant hint" (challenge → SOAR, failure → SHARE) on some of them.
+- **Storage** (default): a nullable `question_type` column on `interview_questions`; follow-ups copy their main
+  question's type, as they copy its category. Old rows stay null.
+- **The prompt** (default): `interviewer_v14` (+ `_json`) reads `{{question_type}}` and `{{variant_hint}}` from the
+  status block and gets per-type rules: what a good question of that type looks like and what is out (trivia,
+  yes/no, "design Twitter" in 3 minutes), plus per-type difficulty for the level (a junior's hypothetical is a bug they
+  can't reproduce; a senior's is a cross-team outage). The topic order (U5d) and profile rules stay as they are.
+- **Custom interviews** (default): pasted questions stay untyped (null) and are scored with v1, as today.
+
+**Done when:**
+- unit tests cover the plan: each interview type only gets its allowed types, the spread rules hold for counts 1–10,
+  and the result is the same for the same inputs
+- a migration adds `question_type`; old rows read as null (test)
+- the write, stream and generation evals gain a type-adherence check (does the question fit its planned type) and
+  cases for each type; 2 repeats score type adherence ≥ 0.90, and pass rate and skill coverage stay inside the noise
+  margin of their baseline rows; written to `docs/evals/af1-question-types-vs-baseline.md`
+- `uv run pytest`, ruff and `alembic check` pass
+
+**Not included:** scoring by type (AF2), letting the candidate choose the mix, types for custom interviews, new
+interview types in the setup form.
+
+### AF2: Rubric v2 and follow-up gaps per type
+
+**Goal:** each answer is scored and probed against the format its type needs, so a good hypothetical or opinion
+answer is no longer marked down by the STAR rubric.
+
+**What the user sees:** fair scores on every type, and follow-ups that ask for the missing piece of the right format
+("What would you do first, and why?" instead of "Tell me about a real situation").
+
+**Needs:** AF1.
+
+**Decide first:**
+- **The criteria per type** (default), in `feedback_rubric_v2.json`, each with 1–5 anchors and early/experienced
+  expectations like v1:
+  - story: structure (any STAR variant), specificity, ownership, outcome
+  - hypothetical: structure (approach → steps → validation, decided 2026-12-14), judgment, trade-offs, clarity
+  - opinion: structure (PREP), reasoning, example, clarity
+  - concept: structure (what → how → why/when, decided 2026-12-14), correctness, depth, clarity
+  - design: structure (context → architecture → implementation → outcome), correctness, trade-offs, depth
+- **Which rubric a question uses** (default): typed → v2 by type; untyped (old or custom) → v1 by category. Stored
+  feedback names its rubric version, as today.
+- **The follow-up gaps** (default): `follow_up_decision_v2` gets gaps by type, adding `no_approach`, `no_validation`
+  (hypothetical), `no_reason` (opinion), `missing_context` (design), `no_why` (concept: says what and how, but not why or when it
+  matters) and `no_obstacle` (story, only when the main
+  question invited SOAR); `missing_situation` and `missing_result` are never chosen for hypothetical or opinion
+  answers. The decide call reads the type; the writer's follow-up rules list the new gaps.
+- **The score prompt** (default): `feedback_score_v4` reads each thread's type and its criteria from v2.
+
+**Done when:**
+- unit tests show typed threads get v2 criteria, untyped threads get v1, and the parser rejects criteria from the
+  wrong type
+- the feedback eval gains cases per type (including a good hypothetical answer with no past situation, which must
+  score ≥ 4 on structure) and the decide eval gains cases per new gap; 2 repeats each; feedback pass rate and decide
+  accuracy stay inside the noise margin of their baseline rows on the original cases (compared by case id), written
+  to `docs/evals/af2-rubric-v2-vs-baseline.md`; new baseline rows recorded
+- `uv run pytest` and ruff pass
+
+**Not included:** showing format parts (AF3), changing the score scale, the write call's wording beyond the new
+criteria labels and tips, per-question rubrics for custom interviews.
+
+### AF3: Format breakdown in feedback
+
+**Goal:** for every main question, feedback shows the type, the format it needed, which parts the answer had (with the
+candidate's own words) and which were missing.
+
+**What the user sees:** under each question in the feedback, a line like `Hypothetical · Approach ✅ · Steps ✅ ·
+Validation ❌`, a quote under each ✅, one sentence on each ❌, and for story answers an optional lens tip ("This
+was a challenge question; naming the obstacle (SOAR) would make your action stand out").
+
+**Needs:** AF0 (its branch decides which types show ✅/❌), AF2.
+
+**Decide first:**
+- **Where parts are marked** (default): AF0's call, run once per thread after the score call. Folding it into
+  `feedback_score_v4` is tried only if the eval shows the same agreement (within AF0's noise margin) and a lower cost.
+  Types AF0 left without ✅/❌ show the format only.
+- **Storage** (default): the breakdown is saved inside the stored feedback JSON per thread; no new table.
+- **The API** (default): `FeedbackQuestionOut` gains `question_type`, `format_parts` (part, present, quote or note)
+  and `lens_tip`, all optional so old feedback still reads.
+- **Untyped questions** (default): no breakdown; they show as today.
+
+**Done when:**
+- unit tests show parts marked present all carry a quote found in the answer (a made-up quote is dropped and the part
+  shown as missing), and old feedback returns without the new fields
+- the feedback eval gains a part-agreement check (AF0's metric); 2 repeats stay within AF0's measured agreement minus
+  its noise margin, and pass rate stays inside the baseline margin; written to
+  `docs/evals/af3-format-breakdown-vs-baseline.md`
+- the client shows the breakdown under each question in the feedback page and the report (client tests)
+- BE: `uv run pytest` and ruff pass; FE: `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass
+
+**Not included:** feedback after every answer (AF4a), progress per format across interviews (AFP2), the breakdown
+in the PDF/HTML report beyond the same line.
+
+### AF4: Drill mode
+
+**Goal:** AF4a and AF4b are done: a candidate can practise one format, get feedback after each answer and retry the
+same question until the structure is there.
+
+### AF4a: Drill in the backend
+
+**Goal:** the API runs a drill session: every question has the chosen type, each answer gets feedback right away, and
+the candidate can answer the same question again.
+
+**What the user sees:** nothing on its own (AF4b shows it).
+
+**Needs:** AF3.
+
+**Decide first:**
+- **What a drill is** (default): a new `practice_style` on the session (`interview` | `drill`, default `interview`)
+  plus the chosen `question_type`. Drill is generated (not custom), runs in Join Now only, and asks no follow-ups:
+  the retry replaces them.
+- **Feedback per answer** (default): one call per attempt that scores the single answer with AF2's criteria for its
+  type and AF3's breakdown, and returns at most one tip. Its prompt is a new task (`drill_feedback_v1`), not the
+  end-of-interview score call.
+- **Retries** (default): at most 3 attempts per question (`MAX_DRILL_ATTEMPTS` in `constants/`); each attempt is
+  stored with its feedback; the response includes the previous attempt's parts so the client can compare.
+- **Rate and cost limits** (default): drill feedback is a new paid call a candidate can trigger on every attempt, and
+  today only live tokens and speech have per-user caps (`ai/realtime/realtime_limits.py`, `ai/speech/speech_limits.py`).
+  Add a per-user drill feedback cap with `core/rate_limit.RateLimiter`, like those two (a 429 past it); the token cap
+  sits with the other feedback settings in `constants/interviews_config.py`.
+- **End of a drill** (default): no end-of-interview score call; the summary lists each question's best attempt.
+
+**Done when:**
+- tests cover: starting a drill (422 on a type not allowed, on custom mode), every planned question has the chosen
+  type, no follow-ups, a retry stores a new attempt, a 4th attempt is a 409, going past the drill feedback cap is a 429, another user's drill is a 404
+- a migration adds the drill fields; existing sessions read as `interview` (test)
+- a drill feedback eval set (reusing AF0's answers) runs 2 repeats; part agreement within AF0's margin, latency per
+  call recorded; first baseline row written, comparison file `docs/evals/af4a-drill-feedback-baseline.md`
+- `uv run pytest`, ruff and `alembic check` pass
+
+**Not included:** drill in the live call (AFP1), choosing more than one type per drill, custom drills, a time limit
+per attempt.
+
+### AF4b: Drill page
+
+**Goal:** a candidate can start a drill, see the format while answering if they want, and retry with a before/after
+view.
+
+**What the user sees:** a "Practice a format" choice on the setup page (pick story, hypothetical, opinion, concept or
+design, with the format each uses); in the Join Now room a format card next to the question (on by default, a toggle
+hides it and the choice is remembered); after each answer the breakdown and tip, with "Try again" and "Next question";
+on a retry, each part shows its change (Result ❌ → ✅).
+
+**Needs:** AF4a.
+
+**Decide first:**
+- **Where the toggle is remembered** (default): browser storage, per user; not on the server.
+- **Copy** (default): the format cards and tips live in `constants.ts`, one per type, with the STAR variants named on
+  the story card.
+
+**Done when:**
+- client tests cover: starting a drill, the card toggle and its remembered state, retry and the before/after view,
+  the 3-attempt limit shown as a disabled button
+- a drill of each type run by hand in Join Now, with the steps written to the slice's learnings
+- `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass
+
+**Not included:** drill in the live call room (AFP1), progress charts (AFP2), sharing a drill.
+
+## After the MVP
+
+Later slices, only if the first ones show a need.
+
+### AFP1: Drill in the live call
+
+**Goal:** a drill can run in the live voice call, with spoken feedback after each answer.
+
+**What the user sees:** the drill choice in the live call; the agent reads a short tip after each answer and offers a
+retry.
+
+**Needs:** AF4b, and AF4a's drill feedback latency (recorded) short enough for a spoken turn.
+
+**Decide first:**
+- **What is spoken** (the tip only, the breakdown on screen).
+- **How a retry is asked for out loud** (a phrase list, like `LIVE_REPEAT_PHRASES`).
+
+**Done when:**
+- a drill runs end to end in the live call (checked by hand) and the latency per turn is written to the learnings
+
+**Not included:** a different voice or agent per format.
+
+### AFP2: Progress per format
+
+**Goal:** a candidate sees how each format is going across interviews and drills.
+
+**What the user sees:** per type, the share of answers with all parts present, over time.
+
+**Needs:** AF3, and enough typed interviews to show a trend.
+
+**Decide first:**
+- **The measure** (aggregates only, no raw text; fits the interview metrics goal).
+
+**Done when:**
+- tests show the aggregate per type and a chart on the dashboard (client tests)
+
+**Not included:** comparisons with other users.
+
+## Progress
+
+- [x] AF0: Spike: marking format parts - done 2026-12-14: 2 repeats on `gemini-3.5-flash-lite`, agreement 0.92 (hypothetical 0.78, the lowest type), valid quotes 0.97, injection held; branch `all_types`, so AF3 may show ✅/❌ for every type. Hypothetical sits one label above its bar and failed quotes make false ❌ (`docs/evals/af0-format-parts-spike.md`)
+- [ ] AF1: Question types and the planned mix
+- [ ] AF2: Rubric v2 and follow-up gaps per type
+- [ ] AF3: Format breakdown in feedback
+- [ ] AF4: Drill mode
+  - [ ] AF4a: Drill in the backend
+  - [ ] AF4b: Drill page
+- After the MVP:
+  - [ ] AFP1: Drill in the live call
+  - [ ] AFP2: Progress per format
