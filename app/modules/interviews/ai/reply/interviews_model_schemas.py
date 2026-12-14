@@ -13,6 +13,7 @@ from app.modules.interviews.constants.interviews_constants import (
     FollowUpAction,
     FollowUpGap,
 )
+from app.modules.interviews.constants.interviews_formats import FormatPart
 
 
 class ModelDecision(BaseModel):
@@ -23,6 +24,23 @@ class ModelDecision(BaseModel):
     action: FollowUpAction
     gap: FollowUpGap | None
     note: str | None
+
+
+class ModelPartMark(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    part: FormatPart
+    present: bool
+    quote: str | None
+
+
+class ModelFormatParts(BaseModel):
+    """The format-parts call's reply (format_parts_v1): every part of the question's type, present or missing. Which
+    parts the type has, and whether a quote is real, are the parser's rules (`interviews_format_parts_reply.py`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    parts: list[ModelPartMark]
 
 
 class ModelEvidence(BaseModel):

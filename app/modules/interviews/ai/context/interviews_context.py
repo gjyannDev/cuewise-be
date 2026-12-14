@@ -136,7 +136,7 @@ class FullHistory:
         return 0
 
     def build(self, inputs: InterviewerInputs, dropped: int) -> StrategyOutput:
-        resolved = _resolve(self.store, FULL_HISTORY_ROUTE, None, self.version)
+        resolved = resolve_prompt(self.store, FULL_HISTORY_ROUTE, None, self.version)
         values = interviewer_values(
             role=inputs.role,
             level=inputs.level,
@@ -145,7 +145,7 @@ class FullHistory:
             question_count=inputs.question_count,
         )
         history = interviewer_input_messages(inputs.job_description, inputs.turns)
-        return _templated(
+        return templated_output(
             resolved, values, history, _counts(len(inputs.turns), 0, 0, inputs.summary_used)
         )
 
@@ -194,7 +194,7 @@ class WindowLedger:
         from_older = min(dropped, len(older))
         ledger, recent = older[from_older:], recent[dropped - from_older :]
 
-        resolved = _resolve(self.store, self.route, self.variant, self.version)
+        resolved = resolve_prompt(self.store, self.route, self.variant, self.version)
         values = interviewer_v2_values(
             role=inputs.role,
             level=inputs.level,
@@ -219,7 +219,7 @@ class WindowLedger:
             history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
 
         notes = sum(1 for _, turn in ledger if turn.note)
-        return _templated(resolved, values, history, _counts(len(recent), len(ledger), notes, inputs.summary_used))
+        return templated_output(resolved, values, history, _counts(len(recent), len(ledger), notes, inputs.summary_used))
 
     def _replay(self, turn: QuestionTurn) -> str:
         """An earlier question as the model would have written it. A follow-up was written without a category (it
@@ -364,7 +364,7 @@ class FollowUpDecision:
         turns = inputs.turns
         start = thread_start(turns)
         ledger = list(zip(main_numbers(turns), turns, strict=True))[dropped:start]
-        resolved = _resolve(self.store, DECISION_ROUTE, None, self.version)
+        resolved = resolve_prompt(self.store, DECISION_ROUTE, None, self.version)
         values = decision_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         history: list[ChatMessage] = []
         for turn in turns[start:]:
@@ -376,7 +376,7 @@ class FollowUpDecision:
         )
         history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
         notes = sum(1 for _, turn in ledger if turn.note)
-        return _templated(resolved, values, history, _counts(len(turns) - start, len(ledger), notes, inputs.summary_used))
+        return templated_output(resolved, values, history, _counts(len(turns) - start, len(ledger), notes, inputs.summary_used))
 
 
 def _status_block(lines: list[str], ledger: Sequence[tuple[int, QuestionTurn]], heading: str) -> str:
@@ -403,9 +403,9 @@ class JobDescriptionSummary:
         return 0
 
     def build(self, inputs: SummaryInputs, dropped: int) -> StrategyOutput:
-        resolved = _resolve(self.store, SUMMARY_ROUTE, None, self.version)
+        resolved = resolve_prompt(self.store, SUMMARY_ROUTE, None, self.version)
         history = [ChatMessage(role="user", content=job_description_block(inputs.job_description))]
-        return _templated(resolved, summary_values(), history, {"job_description_chars": len(inputs.job_description)})
+        return templated_output(resolved, summary_values(), history, {"job_description_chars": len(inputs.job_description)})
 
 
 class FeedbackScoreInputs(NamedTuple):
@@ -456,7 +456,7 @@ class FeedbackScore:
         return 0
 
     def build(self, inputs: FeedbackScoreInputs, dropped: int) -> StrategyOutput:
-        resolved = _resolve(self.store, FEEDBACK_SCORE_ROUTE, None, self.version)
+        resolved = resolve_prompt(self.store, FEEDBACK_SCORE_ROUTE, None, self.version)
         values = feedback_score_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         parts = [job_description_block(inputs.job_description)]
         truncated = 0
@@ -487,7 +487,7 @@ class FeedbackScore:
             "truncated": truncated,
             "summary": int(inputs.summary_used),
         }
-        return _templated(resolved, values, history, counts)
+        return templated_output(resolved, values, history, counts)
 
 
 class FeedbackWrite:
@@ -503,7 +503,7 @@ class FeedbackWrite:
         return 0
 
     def build(self, inputs: FeedbackWriteInputs, dropped: int) -> StrategyOutput:
-        resolved = _resolve(self.store, FEEDBACK_WRITE_ROUTE, None, self.version)
+        resolved = resolve_prompt(self.store, FEEDBACK_WRITE_ROUTE, None, self.version)
         values = feedback_write_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         lines = ["<feedback_scores>", f"Overall: {inputs.overall:.1f} out of 5 (computed by the app)"]
         questions = inputs.result.questions
@@ -522,7 +522,7 @@ class FeedbackWrite:
         lines.append("</feedback_scores>")
         history = [ChatMessage(role="user", content="\n".join(lines))]
         counts = {"questions": len(questions), "evidence": sum(len(q.evidence) for q in questions)}
-        return _templated(resolved, values, history, counts)
+        return templated_output(resolved, values, history, counts)
 
 
 def _counts(full: int, ledger: int, notes: int, summary_used: bool) -> dict[str, int]:
@@ -534,12 +534,12 @@ def _counts(full: int, ledger: int, notes: int, summary_used: bool) -> dict[str,
     }
 
 
-def _resolve(store: PromptStore, route: str, variant: str | None, pinned: str | None) -> ResolvedPrompt:
+def resolve_prompt(store: PromptStore, route: str, variant: str | None, pinned: str | None) -> ResolvedPrompt:
     """The text this build sends: a pinned version's repo file, else what the store has for the route (memory only)."""
     return store.pinned(pinned) if pinned is not None else store.resolve(route, variant)
 
 
-def _templated(
+def templated_output(
     resolved: ResolvedPrompt, values: Mapping[str, object], history: Sequence[ChatMessage], counts: Mapping[str, int]
 ) -> StrategyOutput:
     """The system prompt as a template with this interview's values bound; the history is its `messages` input. The
