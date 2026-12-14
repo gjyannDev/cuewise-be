@@ -50,6 +50,11 @@ from ..constants.interviews_constants import (
     QuestionKind,
     SessionStatus,
 )
+from ..constants.interviews_formats import (
+    FORMAT_PART_DEFINITIONS,
+    FORMAT_PARTS,
+    QuestionType,
+)
 from ..dependencies.models.interviews_model import InterviewMessage, InterviewQuestion
 from ..schemas.interviews_schema import (
     Rubric,
@@ -198,6 +203,21 @@ def decision_values(*, role: JobRole, level: Level, interview_type: InterviewTyp
     }
 
 
+def format_parts_values(question_type: QuestionType) -> dict[str, object]:
+    """The parts of this question type as a bullet list, with what each means and whether an answer needs it."""
+    parts = "\n".join(
+        f"- {spec.part.value} ({'required' if spec.required else 'optional'}): "
+        f"{FORMAT_PART_DEFINITIONS[question_type, spec.part]}"
+        for spec in FORMAT_PARTS[question_type]
+    )
+    return {
+        "question_type": question_type.value,
+        "parts": parts,
+        "quote_min": QUOTE_MIN_LENGTH,
+        "quote_max": QUOTE_MAX_LENGTH,
+    }
+
+
 def interview_categories(interview_type: InterviewType) -> list[QuestionCategory]:
     """The question categories an interview of this type can hold (mixed: both)."""
     if interview_type == InterviewType.mixed:
@@ -216,6 +236,25 @@ def render_rubric(rubric: Rubric, categories: Sequence[QuestionCategory], level:
             lines += [f"  {score}: {entry.levels[score]}" for score in sorted(entry.levels)]
             lines.append(f"  Expected at this level: {entry.expectations[group]}")
     return "\n".join(lines)
+
+
+def normalized_quote_text(text: str) -> str:
+    """Case and whitespace don't make a quote different; anything else (words, punctuation) does."""
+    return " ".join(text.casefold().split())
+
+
+def quote_problem(quote: str, answers: Sequence[str]) -> str | None:
+    """Why a quote can't be shown to the candidate (`quote_length` or `quote_not_found`), or None when it can.
+
+    One rule for every call that backs a claim with the candidate's own words.
+    """
+    quote = quote.strip()
+    if not QUOTE_MIN_LENGTH <= len(quote) <= QUOTE_MAX_LENGTH:
+        return "quote_length"
+    needle = normalized_quote_text(quote)
+    if not any(needle in normalized_quote_text(answer) for answer in answers):
+        return "quote_not_found"
+    return None
 
 
 def feedback_score_values(

@@ -12,10 +12,12 @@ from collections.abc import Callable, Mapping
 from app.ai.prompts.prompts_registry import PromptRegistry, prompt_registry
 
 from ..constants.interviews_constants import InterviewType, JobRole, Level
+from ..constants.interviews_formats import QuestionType
 from .interviews_utils import (
     decision_values,
     feedback_score_values,
     feedback_write_values,
+    format_parts_values,
     interviewer_v2_values,
     interviewer_values,
     summary_values,
@@ -29,6 +31,7 @@ _SUPPLIED: dict[str, Callable[[], Mapping[str, object]]] = {
     "interviews/interviewer_stream": lambda: interviewer_v2_values(**_SETUP, question_count=5),
     "interviews/full_history": lambda: interviewer_values(**_SETUP, question_number=1, question_count=5),
     "interviews/follow_up_decision": lambda: decision_values(**_SETUP),
+    "interviews/format_parts": lambda: format_parts_values(QuestionType.story),
     "interviews/job_description_summary": summary_values,
     "interviews/feedback_score": lambda: feedback_score_values(**_SETUP),
     "interviews/feedback_write": lambda: feedback_write_values(**_SETUP),

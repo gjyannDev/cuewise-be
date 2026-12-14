@@ -11,13 +11,16 @@ from app.ai.llm import llm_contract as provider
 from app.modules.interviews.ai.calls import interviews_feedback
 from app.modules.interviews.ai.calls.interviews_feedback_turn import hint_for
 from app.modules.interviews.ai.reply import interviews_reply
+from app.modules.interviews.utils.interviews_utils import quote_problem
 
 RAISED = re.compile(r'InvalidReplyError\("(\w+)"\)')
+# The quote reasons come from the shared helper (AF0 step 2), which returns them for the call to raise.
+RETURNED = re.compile(r'return "(quote_\w+)"')
 
 
 def reason_codes() -> set[str]:
     source = inspect.getsource(interviews_feedback) + inspect.getsource(interviews_reply.load_object)
-    return set(RAISED.findall(source)) | {"truncated"}
+    return set(RAISED.findall(source)) | set(RETURNED.findall(inspect.getsource(quote_problem))) | {"truncated"}
 
 
 def test_every_reason_the_contract_can_raise_has_a_hint():

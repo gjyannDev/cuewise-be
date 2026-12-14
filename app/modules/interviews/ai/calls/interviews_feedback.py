@@ -36,8 +36,6 @@ from app.modules.interviews.constants.interviews_constants import (
     NEXT_STEPS_COUNT,
     NEXT_STEPS_LABEL,
     NOTES_LABEL,
-    QUOTE_MAX_LENGTH,
-    QUOTE_MIN_LENGTH,
     REASON_MAX_LENGTH,
     SCORE_MAX,
     SCORE_MIN,
@@ -56,7 +54,7 @@ from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
     InterviewQuestion,
 )
-from app.modules.interviews.utils.interviews_utils import APP_TAG
+from app.modules.interviews.utils.interviews_utils import APP_TAG, quote_problem
 
 # --- The interview as the score call reads it ---
 
@@ -182,7 +180,7 @@ def _question_score(raw: _RawQuestion, thread: FeedbackThread) -> QuestionScore:
     if not raw.evidence:
         raise InvalidReplyError("evidence_missing")
     # Against the full stored answers, so a quote from a part the call only saw shortened still counts.
-    answers = [_normalized(turn.answer) for turn in thread.turns]
+    answers = [turn.answer for turn in thread.turns]
     evidence: list[Evidence] = []
     for item in raw.evidence:
         if item.criterion not in criteria:
@@ -190,10 +188,8 @@ def _question_score(raw: _RawQuestion, thread: FeedbackThread) -> QuestionScore:
         if any(e.criterion == item.criterion for e in evidence):
             raise InvalidReplyError("evidence_duplicate")
         quote = item.quote.strip()
-        if not QUOTE_MIN_LENGTH <= len(quote) <= QUOTE_MAX_LENGTH:
-            raise InvalidReplyError("quote_length")
-        if not any(_normalized(quote) in answer for answer in answers):
-            raise InvalidReplyError("quote_not_found")
+        if problem := quote_problem(quote, answers):
+            raise InvalidReplyError(problem)
         reason = item.reason.strip()
         if not reason or len(reason) > REASON_MAX_LENGTH or _has_markup(reason):
             raise InvalidReplyError("reason")
@@ -201,11 +197,6 @@ def _question_score(raw: _RawQuestion, thread: FeedbackThread) -> QuestionScore:
     return QuestionScore(
         thread.main_number, {c: raw.scores[c.value] for c in criteria}, tuple(evidence)
     )
-
-
-def _normalized(text: str) -> str:
-    """Case and whitespace don't make a quote different; anything else (words, punctuation) does."""
-    return " ".join(text.casefold().split())
 
 
 def compute_overall(questions: Sequence[QuestionScore]) -> float:
@@ -266,10 +257,11 @@ def parse_write_reply(raw: str, main_numbers: Sequence[int]) -> WriteText:
             continue
         header = _HEADER.match(line)
         if header:
-            current = header.group(1)
-            if current in sections:
+            name: str = header.group(1)
+            if name in sections:
                 raise InvalidReplyError("format")
-            sections[current] = [header.group(2)] if header.group(2) else []
+            sections[name] = [header.group(2)] if header.group(2) else []
+            current = name
         elif current is None:
             raise InvalidReplyError("format")
         else:
