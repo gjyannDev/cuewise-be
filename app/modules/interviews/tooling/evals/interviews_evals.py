@@ -7,6 +7,8 @@ Run:  uv run python -m app.modules.interviews.tooling.evals.interviews_evals [--
       its cases and checks live in interviews_feedback_evals.py)
       uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task summary --repeat 2 (job-description summary;
       interviews_summary_evals.py)
+      uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task format_parts --repeat 2 (AF0: which parts of an
+      answer's format the model marks, and the stop rule's branch; interviews_format_parts_evals.py)
 (needs LLM_PROVIDERS and that vendor's LLM_<VENDOR>_* settings). It costs real calls, so it never runs in
 `uv run pytest`; the checks themselves are unit-tested with a fake chat model. Never imported by the app.
 
@@ -813,13 +815,15 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--task",
-        choices=["write", "decide", "stream", "feedback", "summary", *RAG_TASKS],
+        choices=["write", "decide", "stream", "feedback", "summary", "format_parts", *RAG_TASKS],
         default="write",
         help=(
             "write: the question rules (default, interviewer_v4 as JSON); decide: the follow-up decision on the "
             "labelled cases; stream: the streamed turn's write call (interviewer_v5), with time to first token; "
             "feedback: end-of-interview scoring on labelled interviews (bands, quotes, spread with --repeat); "
             "summary: the job-description summary (valid, facts kept, injection ignored, tokens); "
+            "format_parts: which parts of an answer's format the model marks (agreement with labelled answers, valid "
+            "quotes, then the AF0 stop rule's branch; --prompt pins a format_parts version); "
             "retrieval, generation, ranking: the knowledge-base RAG evals (interviews_rag_evals.py)"
         ),
     )
@@ -925,6 +929,16 @@ def main(
                 )
 
                 run_summary(args, chat_model, tracer, ai_settings, model=model, commit=commit, stamp=stamp, wait=wait)
+                return 0
+            if args.task == "format_parts":
+                from app.modules.interviews.constants.interviews_config import (
+                    feedback_settings,
+                )
+                from app.modules.interviews.tooling.evals.interviews_format_parts_evals import (
+                    run_format_parts,
+                )
+
+                run_format_parts(args, chat_model, tracer, feedback_settings, model=model, commit=commit, stamp=stamp, wait=wait)
                 return 0
             cases = load_cases(EVAL_CASES_PATH)
             if decide:
