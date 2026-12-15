@@ -4,3 +4,6 @@ __pycache__/
 .env
 logs/
 *.log
+# AF1 eval type sheets (model output and the maintainer's labels), written to the repo root by the eval runs
+type_sheet*
+round1/

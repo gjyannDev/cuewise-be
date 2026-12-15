@@ -9,6 +9,8 @@ Run:  uv run python -m app.modules.interviews.tooling.evals.interviews_evals [--
       interviews_summary_evals.py)
       uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task format_parts --repeat 2 (AF0: which parts of an
       answer's format the model marks, and the stop rule's branch; interviews_format_parts_evals.py)
+      uv run python -m app.modules.interviews.tooling.evals.interviews_evals --task type_labels --sheet <labelled sheet> (AF1: scores the
+      maintainer's labels of the blind type sheets; interviews_type_evals.py)
 (needs LLM_PROVIDERS and that vendor's LLM_<VENDOR>_* settings). It costs real calls, so it never runs in
 `uv run pytest`; the checks themselves are unit-tested with a fake chat model. Never imported by the app.
 
@@ -95,12 +97,25 @@ from app.modules.interviews.constants.interviews_constants import (
     QuestionCategory,
     QuestionKind,
 )
+from app.modules.interviews.constants.interviews_formats import (
+    QuestionType,
+    VariantHint,
+)
 from app.modules.interviews.tooling.evals.interviews_rag_evals import (
     DEFAULT_ARMS,
     RAG_TASKS,
     parse_arms,
     run_rag_task,
 )
+from app.modules.interviews.tooling.evals.interviews_type_evals import (
+    DEFAULT_SHEET,
+    SheetEntry,
+    run_type_labels,
+    sheet_question,
+    type_sheet_base,
+    write_run_sheet,
+)
+from app.modules.interviews.utils.interviews_plan_utils import PlannedQuestion
 from app.modules.interviews.utils.interviews_utils import QuestionTurn
 
 EVAL_CASES_PATH = MODULE_DIR / "data" / "eval_cases.json"
@@ -129,6 +144,9 @@ class EvalSetup(BaseModel):
     level: Level
     interview_type: InterviewType
     question_count: int
+    # AF1: the type (and story angle) the next question is planned to have; None keeps the case untyped, as before.
+    planned_type: QuestionType | None = None
+    variant: VariantHint | None = None
 
 
 class EvalTurn(BaseModel):
@@ -575,6 +593,7 @@ def _case_inputs(
             for t in case.history
         ],
         summary_used=summary_used,
+        planned=PlannedQuestion(case.setup.planned_type, case.setup.variant) if case.setup.planned_type else None,
     )
 
 
@@ -815,7 +834,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--task",
-        choices=["write", "decide", "stream", "feedback", "summary", "format_parts", *RAG_TASKS],
+        choices=["write", "decide", "stream", "feedback", "summary", "format_parts", "type_labels", *RAG_TASKS],
         default="write",
         help=(
             "write: the question rules (default, interviewer_v4 as JSON); decide: the follow-up decision on the "
@@ -824,10 +843,11 @@ def _parser() -> argparse.ArgumentParser:
             "summary: the job-description summary (valid, facts kept, injection ignored, tokens); "
             "format_parts: which parts of an answer's format the model marks (agreement with labelled answers, valid "
             "quotes, then the AF0 stop rule's branch; --prompt pins a format_parts version); "
+            "type_labels: no model call; scores the maintainer's labelled type sheet (--sheet) against its key (AF1); "
             "retrieval, generation, ranking: the knowledge-base RAG evals (interviews_rag_evals.py)"
         ),
     )
-    parser.add_argument("--sheet", default="blind_ranking.md", help="generation/ranking: the blind sheet's path")
+    parser.add_argument("--sheet", default=DEFAULT_SHEET, help="generation/ranking: the blind sheet's path; write/stream/generation: the type sheets' base path (default type_sheet.md)")
     parser.add_argument("--seed", type=int, default=8, help="generation: the seed of the sheet's label order")
     parser.add_argument(
         "--arms",
@@ -874,6 +894,9 @@ def main(
     from app.ai.llm.llm_factory import build_chat_model
     from app.ai.tracing.tracing_tracer import build_tracer
 
+    if args.task == "type_labels":
+        # AF1: scores the maintainer's labelled sheet; no model, no keys.
+        return run_type_labels(args)
     if args.task in RAG_TASKS:
         # Their own data, runners and output (interviews_rag_evals.py).
         return run_rag_task(args, chat_model, tracer)
@@ -951,6 +974,8 @@ def main(
                     model=model, commit=commit, stamp=stamp, repeat=run, wait=wait,
                 )  # fmt: skip
                 records.append(record)
+                if args.task in ("write", "stream"):
+                    _write_type_sheet(cases, results, args, run)
                 runs.append(summarize(results))
                 _print_summary(runs[-1])
                 if decide:
@@ -972,6 +997,20 @@ def main(
         )
     print(f"\n{final_line(records, enabled=tracer.enabled)}")
     return 0
+
+
+def _write_type_sheet(cases: Sequence[EvalCase], results: Sequence[CaseResult], args: argparse.Namespace, repeat: int) -> None:
+    """AF1: this repeat's typed questions as a blind sheet and a separate key (see interviews_type_evals.py)."""
+    by_id = {r.case_id: r for r in results}
+    entries = [
+        SheetEntry(c.id, repeat, c.setup.planned_type, sheet_question(by_id[c.id].question))
+        for c in cases
+        if c.setup.planned_type and c.id in by_id and by_id[c.id].question
+    ]
+    base = type_sheet_base(args.sheet)
+    path = write_run_sheet(entries, base, f"{args.task}-r{repeat}", args.seed + repeat)
+    if path is not None:
+        print(f"type sheet: {path} ({len(entries)} questions); key kept apart in {path.with_suffix('.key.json')}")
 
 
 def interviewer_prompt_version(task: str, strategy: str | None, prompt: str | None) -> str:

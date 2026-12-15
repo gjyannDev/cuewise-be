@@ -61,11 +61,12 @@ from tests.note_parsing import parse_note
 
 def test_the_arms_send_the_stream_routes_versions():  # prompt-registry AC5
     assert ARM_PROMPTS == {
-        "A": "interviewer_v5",
-        "B": "interviewer_v7",
-        "C": "interviewer_v7",
-        "D": "interviewer_v12",
-        "E": "interviewer_v12",
+        "A": "interviewer_v17",
+        "B": "interviewer_v18",
+        "C": "interviewer_v18",
+        "D": "interviewer_v19",
+        "E": "interviewer_v19",
+        "Z": "interviewer_v5",
     }
 
 
@@ -88,7 +89,7 @@ class RecordingWriter:
 
 
 def test_the_arms_and_the_default_run():
-    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O", "R")  # U5n added P, J, F, N; U5d S, O, R
+    assert ALL_ARMS == ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O", "R", "Z")  # U5n added P, J, F, N; U5d S, O, R; AF1 Z
     assert DEFAULT_ARMS == ("A", "B", "C")  # today's run, unchanged unless D or E is asked for
 
 
@@ -175,7 +176,7 @@ def test_arms_c_d_e_are_one_run_each_with_their_prompt_and_profile(db, corpus, l
     runs = lf.experiments
     assert [r["metadata"]["arm"] for r in runs] == ["C", "D", "E"]
     versions = {r["metadata"]["arm"]: r["metadata"]["prompt.interviewer"] for r in runs}
-    assert versions == {"C": "interviewer_v7", "D": "interviewer_v12", "E": "interviewer_v12"}
+    assert versions == {"C": "interviewer_v18", "D": "interviewer_v19", "E": "interviewer_v19"}
     assert all(r["metadata"]["profile_slots"] == str(RETRIEVAL_PROFILE_SLOTS) for r in runs)
     with_profile = [p for p in writer.prompts if "<candidate_profile>" in p[1].content]
     without = [p for p in writer.prompts if "<candidate_profile>" not in p[1].content]
@@ -329,8 +330,8 @@ def test_a_u5n_run_writes_the_19_grouped_setups(db, backend_notes, lf, tmp_path)
     key = json.loads((tmp_path / "blind.key.json").read_text(encoding="utf-8"))
     assert set(key) == set(GROUPED)
     p = lf.experiments[1]["metadata"]
-    assert (p["prompt.interviewer"], p["prompt.interviewer_profile"]) == ("interviewer_v7", "interviewer_v12")
-    assert lf.experiments[0]["metadata"]["prompt.interviewer"] == "interviewer_v5"
+    assert (p["prompt.interviewer"], p["prompt.interviewer_profile"]) == ("interviewer_v18", "interviewer_v19")
+    assert lf.experiments[0]["metadata"]["prompt.interviewer"] == "interviewer_v17"
 
 
 def test_arm_a_sends_no_notes_and_the_resume_only_on_resume_setups(db, backend_notes, lf, tmp_path):

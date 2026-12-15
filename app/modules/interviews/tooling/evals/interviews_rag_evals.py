@@ -112,11 +112,20 @@ from app.modules.interviews.tooling.evals.interviews_profile_eval_metrics import
     profile_only_mention_share,
     profile_summary,
 )
+from app.modules.interviews.tooling.evals.interviews_type_evals import (
+    SheetEntry,
+    type_sheet_base,
+    write_run_sheet,
+)
 from app.modules.interviews.utils.interviews_knowledge_utils import (
     ReferenceNote,
     input_case,
     pick_filter_notes,
     query_text,
+)
+from app.modules.interviews.utils.interviews_plan_utils import (
+    PlannedQuestion,
+    plan_questions,
 )
 from app.modules.interviews.utils.interviews_profile_utils import (
     profile_items,
@@ -140,7 +149,7 @@ RAG_TASKS = ("retrieval", "generation", "ranking")
 # U5n adds P (notes on: 6 for every case, the app before U5n shipped), J (P's notes, "JD leads" prompts), F (3 notes) and
 # N (P with no notes when a job description is given). They run on the grouped setups (load_grouped_setups), only with A, whose
 # meaning there is "no notes, the résumé when the setup has one".
-ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O", "R")
+ALL_ARMS = ("A", "B", "C", "D", "E", "P", "J", "F", "N", "S", "O", "R", "Z")
 DEFAULT_ARMS = ("A", "B", "C")
 PROFILE_ARMS = frozenset({"D", "E"})
 U5N_ARMS = frozenset({"P", "J", "F", "N"})
@@ -171,6 +180,9 @@ TOPIC_ORDER_PROMPTS = PinnedPrompts(plain="interviewer_v11", profile="interviewe
 # Arm R: v13 (v12 with a stricter "never state a listed item as a fact" rule) for a résumé; the plain variant stays v5, as in S.
 STRICT_RESUME_PROMPTS = PinnedPrompts(plain="interviewer_v5", profile="interviewer_v13")
 _U5D_PINS = {"S": SHIPPED_BEFORE_U5D, "O": TOPIC_ORDER_PROMPTS, "R": STRICT_RESUME_PROMPTS}
+# AF1: Z is A on the prompts the app sent before AF1 (no question types), so A (typed) and Z are the before/after pair.
+# Like the U5d arms it is pinned: a pinned arm gets no type line in its status block (those prompts don't know it).
+BEFORE_AF1 = PinnedPrompts(plain="interviewer_v5", notes="interviewer_v7", profile="interviewer_v12")
 # The notes count per input case of the notes arms. NOTES_ON is 6 for every case, the app before U5n shipped notes off
 # with a job description or a résumé: B-E, P and J keep measuring "notes on", so a re-run reproduces the fresh sheet.
 # F and N change it; each is what would ship if kept, so a kept arm becomes a constant change.
@@ -187,6 +199,7 @@ U5N_COUNTS: dict[str, dict[InputCase, int]] = {  # holds the U5d arms S and O to
 _REGISTRY = prompt_registry()
 _ARM_VARIANTS = {"A": "plain", "B": "notes", "C": "notes", "D": "profile", "E": "profile"}
 ARM_PROMPTS = {arm: _REGISTRY.route("interviews/interviewer_stream", variant) for arm, variant in _ARM_VARIANTS.items()}
+ARM_PROMPTS["Z"] = BEFORE_AF1.plain or ""
 # `--blocking`: the same arms on the JSON writer (the blocking answer route): v4, v7_json, v8_json.
 BLOCKING_ARM_PROMPTS = {
     arm: _REGISTRY.route("interviews/interviewer_turn", variant) for arm, variant in _ARM_VARIANTS.items()
@@ -223,6 +236,8 @@ def _arm_pins(arm: str) -> PinnedPrompts | None:
     """The versions an arm pins; None sends what the registry routes."""
     if arm == "J":
         return PinnedPrompts(notes=JD_LEADS_PROMPTS[0], profile=JD_LEADS_PROMPTS[1])
+    if arm == "Z":
+        return BEFORE_AF1
     return _U5D_PINS.get(arm)
 
 
@@ -795,17 +810,19 @@ def simulate_main_questions(
     profile: CandidateProfile | None = None,
     blocking: bool = False,
     pinned: PinnedPrompts | None = None,
+    planned: Sequence[PlannedQuestion] | None = None,
 ) -> list[WrittenQuestion]:
     """One interview's main questions through the streamed writer's text format (the arm's prompt: v5, v7, or v8 with
     a profile), with a canned neutral answer between them and no decide call or follow-ups. `blocking` writes them
     with the JSON writer instead (v4, v7_json, v8_json), parsed as the blocking answer route parses them. `pinned`
     replaces the stream route's plain, notes and profile variants (U5n arm J, U5d arm O). Each call
-    goes through the app's chat model and call helper (U3b1), one blocking call per question in both modes."""
+    goes through the app's chat model and call helper (U3b1), one blocking call per question in both modes. `planned`
+    (AF1) is the app's plan for this interview: question n gets entry n in its status block; None sends no type."""
     task = INTERVIEWER_TASK if blocking else INTERVIEWER_STREAM_TASK
     manager = CONTEXT_MANAGER if pinned is None else _pinned_context(pinned)
     turns: list[QuestionTurn] = []
     written: list[WrittenQuestion] = []
-    for _ in range(question_count):
+    for index in range(question_count):
         inputs = InterviewerInputs(
             role,
             level,
@@ -815,6 +832,7 @@ def simulate_main_questions(
             turns,
             reference_notes=notes,
             candidate_profile=profile,
+            planned=planned[index] if planned else None,
         )
         built = manager.build(task, inputs)
         try:
@@ -852,6 +870,19 @@ def simulate_main_questions(
         written.append(WrittenQuestion(reply.question, result.prompt_tokens))
         turns.append(QuestionTurn(reply.question, reply.category, CANNED_ANSWER))
     return written
+
+
+def _eval_session_id(case: Any, repeat: int) -> uuid.UUID:
+    """The session id of a setup's interview in one repeat: the retrieval seed and the AF1 plan both come from it."""
+    return uuid.uuid5(uuid.NAMESPACE_URL, f"{case.id}/{repeat}")
+
+
+def _arm_plan(arm: str, case: Any, session_id: uuid.UUID) -> list[PlannedQuestion] | None:
+    """The app's plan of a setup's questions, for the arms on the AF1 prompts; a pinned arm gets none (its prompts
+    don't know the type line, so it is the "before" side of the comparison)."""
+    if _arm_pins(arm) is not None:
+        return None
+    return plan_questions(case.setup.interview_type, case.setup.question_count, session_id)
 
 
 @functools.cache
@@ -1614,8 +1645,8 @@ def run_generation(
 
     arms: tuple[str, ...] = getattr(args, "arms", None) or DEFAULT_ARMS
     blocking = bool(getattr(args, "blocking", False))
-    if blocking and GROUPED_ARMS & set(arms):
-        print("The grouped arms (P, J, F, N, S, O) run the stream route only; drop --blocking.")
+    if blocking and (GROUPED_ARMS | {"Z"}) & set(arms):
+        print("The grouped arms (P, J, F, N, S, O, R) and Z run the stream route only; drop --blocking.")
         return 1
     data = json.loads(GENERATION_KEYWORDS_PATH.read_text(encoding="utf-8"))
     by_id = {c.id: c for c in load_cases(EVAL_CASES_PATH) if c.id in data["setups"]}
@@ -1661,6 +1692,8 @@ def run_generation(
     modes: dict[str, dict[str, str]] = {}
     # arm -> setup -> each repeat's competencies: the topic variety the U5n group verdicts read.
     variety_runs: dict[str, dict[str, list[list[str]]]] = {}
+    # AF1: each repeat's typed questions (the arms on the AF1 prompts), for the blind type sheets.
+    type_entries: dict[int, list[SheetEntry]] = {}
     prompts = BLOCKING_ARM_PROMPTS if blocking else ARM_PROMPTS
     for repeat in range(1, args.repeat + 1):
         for arm in arms:
@@ -1668,7 +1701,7 @@ def run_generation(
             prompt = arm_prompts["interviewer"]
 
             def run_one(case, arm: str = arm, repeat: int = repeat) -> ArmInterview:
-                session_id = uuid.uuid5(uuid.NAMESPACE_URL, f"{case.id}/{repeat}")
+                session_id = _eval_session_id(case, repeat)
                 if grouped:
                     profile = grouped[case.id].profile
                 else:
@@ -1688,6 +1721,7 @@ def run_generation(
                     profile=profile,
                     blocking=blocking,
                     pinned=_arm_pins(arm),
+                    planned=_arm_plan(arm, case, session_id),
                 )
                 time.sleep(args.pause_seconds)
                 return ArmInterview(
@@ -1754,6 +1788,13 @@ def run_generation(
             for case, row in zip(setups, rows, strict=True):
                 results[arm].append(row.questions)
                 starts[arm].append(row.start_ms)
+                for planned, written in zip(
+                    _arm_plan(arm, case, _eval_session_id(case, repeat)) or (), row.questions, strict=False
+                ):
+                    if written.question:
+                        type_entries.setdefault(repeat, []).append(
+                            SheetEntry(f"{case.id}/{arm}", repeat, planned.question_type, written.question)
+                        )
                 valid = [w.question for w in row.questions if w.question]
                 profile_rows[arm].append(
                     ProfileRow(
@@ -1807,6 +1848,11 @@ def run_generation(
     key_path.write_text(json.dumps(sheet.key, indent=2), encoding="utf-8")
     _write_traces(Path(args.sheet), traces)
     _write_groups(Path(args.sheet), grouped, variety_runs)
+    route = "blocking" if blocking else "stream"
+    for repeat, entries in sorted(type_entries.items()):
+        label = f"generation-{route}-r{repeat}"
+        if path := write_run_sheet(entries, type_sheet_base(args.sheet), label, args.seed + repeat):
+            print(f"type sheet: {path} ({len(entries)} questions); key kept apart in {path.with_suffix('.key.json')}")
     print(
         f"\nblind sheet: {args.sheet} ({len(sheet.key)} setups); key kept apart in {key_path}"
     )
@@ -1977,7 +2023,7 @@ def _arm_notes(
     P and J: the app's retrieval with notes on for every case (NOTES_ON); F, N, S and O: with their own counts
     (U5N_COUNTS; S and O use the counts the app ships, so their notes are off for every case they run).
     The last value is the retrieval mode when it worked, else the degrade or skip reason, for the console (EC8)."""
-    if arm == "A":
+    if arm in ("A", "Z"):
         return (), 0.0, 0, "-"
     counts = U5N_COUNTS.get(arm, NOTES_ON)
     service = RetrievalService(repo, embedder, tracer=tracer, top_k_by_input=counts)

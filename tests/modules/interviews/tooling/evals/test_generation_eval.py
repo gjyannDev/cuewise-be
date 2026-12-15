@@ -89,7 +89,7 @@ def test_each_arm_is_one_run_of_the_setups(db, corpus, lf, tmp_path):  # AC16
     runs = lf.experiments
     assert [r["metadata"]["arm"] for r in runs] == list(ARMS)
     assert all(r["item_ids"] == [f"generation:{s}" for s in SETUP_IDS] for r in runs)
-    prompts = {"A": "interviewer_v5", "B": "interviewer_v7", "C": "interviewer_v7"}
+    prompts = {"A": "interviewer_v17", "B": "interviewer_v18", "C": "interviewer_v18"}
     for r in runs:
         arm = r["metadata"]["arm"]
         assert r["run_name"].startswith(f"generation/{prompts[arm]}/m/") and r["run_name"].endswith(f"/r1/arm-{arm}")

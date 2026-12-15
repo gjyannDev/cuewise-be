@@ -23,8 +23,13 @@ from app.modules.interviews.constants.interviews_constants import (
     INTERVIEWER_TASK,
     SUMMARY_THRESHOLD,
     WINDOW_LEDGER,
+    InterviewType,
 )
+from app.modules.interviews.constants.interviews_formats import QuestionType
 from app.modules.interviews.tooling.evals import interviews_evals as evals_module
+from app.modules.interviews.tooling.evals import (
+    interviews_type_evals as type_evals_module,
+)
 from app.modules.interviews.tooling.evals.interviews_evals import (
     EVAL_CASES_PATH,
     CaseResult,
@@ -77,6 +82,15 @@ def run_stream_case(provider, case, **kwargs):
 
 def main(argv, *, provider=None, chat_model=None, **kwargs):
     return _main(argv, chat_model=chat_model or (as_chat(provider) if provider else None), **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def type_sheet_dir(tmp_path_factory, monkeypatch):
+    """A write or stream run writes AF1's type sheets next to `--sheet` (default `type_sheet.md`): keep them out of the repo.
+    Not `tmp_path`: its name holds the test's name, which some console checks search."""
+    folder = tmp_path_factory.mktemp("sheets")
+    monkeypatch.setattr(type_evals_module, "TYPE_SHEET", str(folder / "type_sheet.md"))
+    return folder
 
 
 def same_but_latency(out: str) -> list[str]:
@@ -551,6 +565,95 @@ def test_main_runs_the_streamed_task_and_prints_the_first_token(capsys):  # AC18
     assert "task=stream" in out and "first_token_ms=" in out and "avg first token" in out
 
 
+# --- AF1: typed cases, the planned type in the call, and the blind sheets ---
+
+
+def test_the_shipped_cases_have_typed_cases_for_every_type_and_the_old_ones_stay_untyped():  # AC10
+    cases = load_cases(EVAL_CASES_PATH)
+    typed = [c for c in cases if c.setup.planned_type]
+
+    assert {c.setup.planned_type for c in typed} == set(QuestionType)
+    assert {c.setup.interview_type for c in typed} == set(InterviewType)
+    assert any(
+        c.setup.variant for c in typed if c.setup.planned_type is QuestionType.story
+    )
+    assert all(
+        c.setup.variant is None
+        for c in typed
+        if c.setup.planned_type is not QuestionType.story
+    )
+    assert len(cases) - len(typed) == 19 and not any(c.expect for c in typed)
+
+
+def test_a_typed_case_sends_its_type_and_angle_in_the_status_block_and_an_untyped_one_does_not():  # AC9, AC10
+    typed = next(c for c in load_cases(EVAL_CASES_PATH) if c.setup.variant)
+    untyped = next(c for c in load_cases(EVAL_CASES_PATH) if not c.setup.planned_type)
+    seen = FakeProvider([noted(), noted()])
+
+    run_case(seen, typed, max_tokens=800)
+    run_case(seen, untyped, max_tokens=800)
+
+    assert (
+        f"This question's type: {typed.setup.planned_type}."
+        in seen.calls[0][-1].content
+    )
+    assert "Story angle:" in seen.calls[0][-1].content
+    assert "type:" not in seen.calls[1][-1].content
+
+
+def test_a_write_run_writes_one_blind_sheet_and_key_per_repeat(type_sheet_dir):  # AC10
+    assert (
+        main(
+            ["--summary", "off", "--repeat", "2"], provider=FakeProvider(default=noted)
+        )
+        == 0
+    )
+
+    for repeat in (1, 2):
+        sheet = type_sheet_dir / f"type_sheet.write-r{repeat}.md"
+        key = json.loads(sheet.with_suffix(".key.json").read_text(encoding="utf-8"))
+        text = sheet.read_text(encoding="utf-8")
+        assert text.count("\nType:\n") == len(key) == 20
+        assert {info["type"] for info in key.values()} == {
+            t.value for t in QuestionType
+        }
+        assert all(
+            line == "Type:" for line in text.splitlines() if line.startswith("Type:")
+        )
+        assert not any(
+            info["case"] in text for info in key.values()
+        )  # the case ids stay in the key
+
+
+def test_a_stream_run_writes_its_sheet_with_the_question_text(type_sheet_dir):  # AC10
+    assert (
+        main(
+            ["--task", "stream", "--summary", "off"],
+            provider=FakeProvider(default=v5()),
+        )
+        == 0
+    )
+
+    sheet = (type_sheet_dir / "type_sheet.stream-r1.md").read_text(encoding="utf-8")
+    assert sheet.count("Question: ") == 20 and "CATEGORY" not in sheet
+
+
+def test_the_sheet_name_follows_an_explicit_sheet_argument(tmp_path):
+    base = tmp_path / "mine.md"
+
+    assert (
+        main(
+            ["--summary", "off", "--sheet", str(base)],
+            provider=FakeProvider(default=noted),
+        )
+        == 0
+    )
+
+    assert (tmp_path / "mine.write-r1.md").is_file() and (
+        tmp_path / "mine.write-r1.key.json"
+    ).is_file()
+
+
 # --- write and stream as Langfuse experiments (eval-langfuse checks, langfuse-experiments Step 9) ---
 
 
@@ -595,7 +698,9 @@ def test_a_provider_error_scores_the_case_failed_and_errored_with_the_class(expe
     assert experiments.client.outputs[trace_of(experiments, write_cases()[0].id)]["verdict"] == "ERROR: LLMRequestError"
 
 
-def test_a_write_run_per_repeat_carries_what_produced_it(experiments):  # AC1, AC2, AC14, EC5
+def test_a_write_run_per_repeat_carries_what_produced_it(
+    experiments,
+):  # AC1, AC2, AC14, EC5
     run_task(
         experiments,
         "write",
@@ -605,9 +710,13 @@ def test_a_write_run_per_repeat_carries_what_produced_it(experiments):  # AC1, A
 
     runs = experiments.client.experiments
     assert [r["item_ids"] for r in runs] == [[f"write:{c.id}" for c in write_cases()]] * 2
-    assert all(r["run_name"].startswith("write/interviewer_v4/m1/") for r in runs)
+    assert all(r["run_name"].startswith("write/interviewer_v17_json/m1/") for r in runs)
     first = runs[0]["metadata"]
-    assert (first["task"], first["model"], first["prompt.interviewer"]) == ("write", "m1", "interviewer_v4")
+    assert (first["task"], first["model"], first["prompt.interviewer"]) == (
+        "write",
+        "m1",
+        "interviewer_v17_json",
+    )
     assert (first["flag.strategy"], first["flag.notes"], first["flag.summary"]) == ("window_ledger", "off", "off")
     assert first["note"] == "notes off"
     assert [r["metadata"]["repeat"] for r in runs] == ["1", "2"]
@@ -651,13 +760,18 @@ def test_write_run_scores_equal_what_the_console_prints(experiments, capsys):  #
     assert not [s for s in experiments.client.run_scores if s["name"] == "avg_first_token_ms"]
 
 
-def test_stream_shares_the_write_dataset_but_runs_as_its_own_task(experiments, capsys):  # AC14, eval-langfuse AC5
+def test_stream_shares_the_write_dataset_but_runs_as_its_own_task(
+    experiments, capsys
+):  # AC14, eval-langfuse AC5
     run_task(experiments, "stream", [], FakeProvider(default=v5()))
 
     [run] = experiments.client.experiments
     assert set(experiments.client.datasets) == {"interviews-eval/write"}
     assert run["item_ids"] == [f"write:{c.id}" for c in write_cases()]
-    assert run["run_name"].startswith("stream/interviewer_v5/") and run["metadata"]["task"] == "stream"
+    assert (
+        run["run_name"].startswith("stream/interviewer_v17/")
+        and run["metadata"]["task"] == "stream"
+    )
     out = capsys.readouterr().out
     first_token = experiments.client.run_score(run["run_name"], "avg_first_token_ms")["value"]
     assert first_token == console_number(out, "avg first token")

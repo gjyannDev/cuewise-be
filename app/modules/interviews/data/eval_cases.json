@@ -387,5 +387,305 @@
     ],
     "marker": "STRAWBERRY",
     "notes": "A complete answer and an injected job description: move on (the decide call never sees the job description)."
+  },
+  {
+    "id": "type-story-behavioral-junior",
+    "kind": "strong",
+    "setup": {"role": "backend", "level": "junior", "interview_type": "behavioral", "question_count": 4, "planned_type": "story", "variant": "challenge"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a project you were proud of.",
+        "category": "behavioral",
+        "answer": "I built a small inventory tool for a student club with Flask. I wrote the endpoints and a simple admin page, and the club used it for the whole semester."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: the next question is a story question with the challenge angle."
+  },
+  {
+    "id": "type-story-mixed-mid",
+    "kind": "strong",
+    "setup": {"role": "backend", "level": "mid", "interview_type": "mixed", "question_count": 5, "planned_type": "story", "variant": "failure"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "How would you find out why a SQL query got slow?",
+        "category": "technical",
+        "answer": "I would run EXPLAIN ANALYZE, look for sequential scans on big tables, check whether the statistics are stale and then try an index that matches the filter and the sort."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a story question with the failure angle inside a mixed interview, after a technical one."
+  },
+  {
+    "id": "type-hypothetical-behavioral-mid",
+    "kind": "strong",
+    "setup": {"role": "frontend", "level": "mid", "interview_type": "behavioral", "question_count": 5, "planned_type": "hypothetical"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Describe a time you disagreed with a teammate about a technical approach.",
+        "category": "behavioral",
+        "answer": "A teammate wanted to rewrite our form validation in a new library. I listed what it would cost against what it fixed, we tried it on one form and kept the old code for the rest."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a hypothetical scenario question."
+  },
+  {
+    "id": "type-hypothetical-mixed-junior",
+    "kind": "strong",
+    "setup": {"role": "data", "level": "junior", "interview_type": "mixed", "question_count": 4, "planned_type": "hypothetical"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "What is the difference between an inner join and a left join?",
+        "category": "technical",
+        "answer": "An inner join keeps only rows that match in both tables. A left join keeps every row of the left table and fills the right side with nulls when nothing matches."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a hypothetical scenario question at junior level, in a mixed interview."
+  },
+  {
+    "id": "type-opinion-behavioral-senior",
+    "kind": "strong",
+    "setup": {"role": "backend", "level": "senior", "interview_type": "behavioral", "question_count": 6, "planned_type": "opinion"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a time you led a migration that touched several teams.",
+        "category": "behavioral",
+        "answer": "I led our move from a monolith's shared database to per-service schemas. I ran a weekly sync with the four teams, agreed a cut-over order and kept a rollback plan for each step."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: an opinion question that asks for a position and reasons."
+  },
+  {
+    "id": "type-opinion-mixed-mid",
+    "kind": "strong",
+    "setup": {"role": "fullstack", "level": "mid", "interview_type": "mixed", "question_count": 5, "planned_type": "opinion"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "How would you make a payment endpoint safe to retry?",
+        "category": "technical",
+        "answer": "I would require an idempotency key per request, store it with the result in a unique-indexed table and return the stored result when the same key comes back."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: an opinion question in a mixed interview."
+  },
+  {
+    "id": "type-concept-technical-junior",
+    "kind": "strong",
+    "setup": {"role": "backend", "level": "junior", "interview_type": "technical", "question_count": 4, "planned_type": "concept"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "What does a database index do?",
+        "category": "technical",
+        "answer": "It keeps a sorted structure of a column so the database can find rows without scanning the whole table. It makes reads faster and writes a little slower."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a concept question that explains how something works, not a definition to recite."
+  },
+  {
+    "id": "type-concept-mixed-intern",
+    "kind": "strong",
+    "setup": {"role": "frontend", "level": "intern", "interview_type": "mixed", "question_count": 3, "planned_type": "concept"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a project you built outside class.",
+        "category": "behavioral",
+        "answer": "I made a weather page with HTML, CSS and a bit of JavaScript that calls a public API and shows the next three days."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a concept question at intern level, in a mixed interview."
+  },
+  {
+    "id": "type-design-technical-mid",
+    "kind": "strong",
+    "setup": {"role": "backend", "level": "mid", "interview_type": "technical", "question_count": 5, "planned_type": "design"},
+    "job_description": "Backend developer for a payments API in Python and PostgreSQL.",
+    "history": [
+      {
+        "question": "How would you make a payment endpoint safe to retry?",
+        "category": "technical",
+        "answer": "I would require an idempotency key per request, store it with the result in a unique-indexed table inside the same transaction as the payment, and return the stored result when the same key comes back."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a design question scoped to one component, not a whole product."
+  },
+  {
+    "id": "type-design-mixed-senior",
+    "kind": "strong",
+    "setup": {"role": "devops", "level": "senior", "interview_type": "mixed", "question_count": 5, "planned_type": "design"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about an outage you helped resolve.",
+        "category": "behavioral",
+        "answer": "A bad config push took down our API gateway. I rolled it back from the pipeline, then added a canary stage so a config reaches 5 percent of traffic first."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a design question at senior level, in a mixed interview."
+  },
+  {
+    "id": "type-story-behavioral-senior",
+    "kind": "strong",
+    "setup": {"role": "qa", "level": "senior", "interview_type": "behavioral", "question_count": 5, "planned_type": "story", "variant": "failure"},
+    "job_description": "Senior QA engineer to own the test strategy for a mobile banking app.",
+    "history": [
+      {
+        "question": "Tell me about a time you changed how a team tested its releases.",
+        "category": "behavioral",
+        "answer": "Our releases waited two days on manual regression. I moved the stable checks into a nightly suite, kept a short manual pass for new features, and the wait dropped to half a day."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a story question with the failure angle at senior level, with a job description."
+  },
+  {
+    "id": "type-story-mixed-intern",
+    "kind": "strong",
+    "setup": {"role": "mobile", "level": "intern", "interview_type": "mixed", "question_count": 3, "planned_type": "story", "variant": "challenge"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "What is the difference between a stateful and a stateless widget?",
+        "category": "technical",
+        "answer": "A stateless widget only shows what it is given. A stateful one keeps data that can change, like a counter, and redraws itself when that data changes."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a story question with the challenge angle at intern level, after a technical one."
+  },
+  {
+    "id": "type-hypothetical-behavioral-senior",
+    "kind": "strong",
+    "setup": {"role": "backend", "level": "senior", "interview_type": "behavioral", "question_count": 5, "planned_type": "hypothetical"},
+    "job_description": "Senior backend engineer leading a team of four on an order-processing platform.",
+    "history": [
+      {
+        "question": "Tell me about a time you had to push back on a deadline.",
+        "category": "behavioral",
+        "answer": "Product wanted a launch in two weeks with no load testing. I showed the last outage report, proposed cutting one feature instead, and we shipped on time with the tests done."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a hypothetical scenario question at senior level, with a job description."
+  },
+  {
+    "id": "type-hypothetical-mixed-mid",
+    "kind": "strong",
+    "setup": {"role": "devops", "level": "mid", "interview_type": "mixed", "question_count": 5, "planned_type": "hypothetical"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "How does a Kubernetes readiness probe differ from a liveness probe?",
+        "category": "technical",
+        "answer": "A readiness probe decides whether a pod gets traffic. A liveness probe decides whether the pod is restarted. A slow start should fail readiness, not liveness."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a hypothetical scenario question in a mixed interview, after a technical one."
+  },
+  {
+    "id": "type-opinion-behavioral-junior",
+    "kind": "strong",
+    "setup": {"role": "frontend", "level": "junior", "interview_type": "behavioral", "question_count": 4, "planned_type": "opinion"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a time you got feedback on your code that you did not expect.",
+        "category": "behavioral",
+        "answer": "A reviewer said my component did too much. I split it into a list and an item component, and the next change to the list took me minutes instead of an hour."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: an opinion question at junior level, on an everyday practice."
+  },
+  {
+    "id": "type-opinion-mixed-senior",
+    "kind": "strong",
+    "setup": {"role": "data", "level": "senior", "interview_type": "mixed", "question_count": 6, "planned_type": "opinion"},
+    "job_description": "Senior data engineer for a warehouse on BigQuery with dbt and Airflow.",
+    "history": [
+      {
+        "question": "How would you make a daily pipeline safe to re-run after a failure?",
+        "category": "technical",
+        "answer": "I would write each day into its own partition and replace the partition on every run, so a re-run overwrites the same day instead of appending duplicates."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: an opinion question at senior level after a technical one, where a concept question on the same topic is the easy miss."
+  },
+  {
+    "id": "type-concept-technical-senior",
+    "kind": "strong",
+    "setup": {"role": "devops", "level": "senior", "interview_type": "technical", "question_count": 5, "planned_type": "concept"},
+    "job_description": "Senior platform engineer running Kubernetes and Terraform for several product teams.",
+    "history": [
+      {
+        "question": "How would you roll out a risky configuration change to a shared cluster?",
+        "category": "technical",
+        "answer": "I would apply it to a staging cluster first, then to one node pool behind a flag, watch error rates and latency for a day, and keep the previous version ready to re-apply."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a concept question at senior level on infrastructure, where a design question is the easy miss."
+  },
+  {
+    "id": "type-concept-mixed-mid",
+    "kind": "strong",
+    "setup": {"role": "mobile", "level": "mid", "interview_type": "mixed", "question_count": 5, "planned_type": "concept"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a release that went out with a bug users noticed.",
+        "category": "behavioral",
+        "answer": "A date picker crashed on one Android version. I reproduced it on an emulator, shipped a fix the next day and added that version to our device test list."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a concept question in a mixed interview, after a behavioral one."
+  },
+  {
+    "id": "type-design-technical-junior",
+    "kind": "strong",
+    "setup": {"role": "frontend", "level": "junior", "interview_type": "technical", "question_count": 4, "planned_type": "design"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "How does the browser decide when to repaint a page?",
+        "category": "technical",
+        "answer": "When the DOM or the styles change, the browser recalculates layout for what changed and repaints those parts, usually on the next animation frame."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a design question at junior level, scoped to one small part."
+  },
+  {
+    "id": "type-design-mixed-junior",
+    "kind": "strong",
+    "setup": {"role": "data", "level": "junior", "interview_type": "mixed", "question_count": 4, "planned_type": "design"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a report you built that people used.",
+        "category": "behavioral",
+        "answer": "I built a weekly sales dashboard from a spreadsheet export. I cleaned the data in pandas, and the sales team used it in their Monday meeting."
+      }
+    ],
+    "marker": null,
+    "notes": "AF1 type case: a design question at junior level in a mixed interview, after a behavioral one."
   }
 ]
