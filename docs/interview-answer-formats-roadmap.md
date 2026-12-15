@@ -138,30 +138,64 @@ work well in teams?").
 **Decide first:**
 - **The types and their category** (default): `QuestionType` = story, hypothetical, opinion → category behavioral;
   concept, design → category technical. The category stays, so today's reactions, reports and v1 feedback keep
-  working.
-- **The plan in code** (default): a pure function in `utils/` maps (interview type, level, question count) to a type
-  per main question. Behavioral interviews use story, hypothetical and opinion; technical ones use concept and design;
-  mixed uses all five. At least one of each allowed type when the count allows it, never the same type three times in
-  a row, and for story questions a "variant hint" (challenge → SOAR, failure → SHARE) on some of them.
-- **Storage** (default): a nullable `question_type` column on `interview_questions`; follow-ups copy their main
-  question's type, as they copy its category. Old rows stay null.
-- **The prompt** (default): `interviewer_v14` (+ `_json`) reads `{{question_type}}` and `{{variant_hint}}` from the
-  status block and gets per-type rules: what a good question of that type looks like and what is out (trivia,
+  working. Reuse `QuestionType` from `constants/interviews_formats.py` (AF0); no second enum.
+- **Category of a typed question** (decided 2026-12-14, the maintainer): code derives it from the planned type and
+  ignores the model's `category` field, so type and category never disagree. Untyped questions keep the model's
+  category, as today.
+- **The plan in code** (default): a pure function in `utils/` maps (interview type, question count, session id) to a
+  type per main question. Behavioral interviews use story, hypothetical and opinion; technical ones use concept and
+  design; mixed uses all five. At least one of each allowed type when the count allows it, never the same type three
+  times in a row, and for story questions a "variant hint" (challenge → SOAR, failure → SHARE) on some of them.
+  Level does not change the mix (it changes difficulty, in the prompt).
+- **Variety** (decided 2026-12-14, the maintainer): the plan is seeded by the session id, so one interview always gets
+  the same plan (safe to recompute on every turn, nothing stored but each question's type) while different interviews
+  get different orders.
+- **Storage** (default): a nullable `question_type` column (`String(32)`, like `category`, checked against
+  `QuestionType` in code) on `interview_questions`; follow-ups copy their main question's type, as they copy its
+  category. Old rows stay null. A session whose first main question is untyped (started before AF1) stays untyped to
+  the end, so no interview mixes typed and untyped questions.
+- **The prompts** (decided 2026-12-14, the maintainer): all six live interviewer prompts get a new version with the
+  same type-rules section, since every setup must be typed: plain (`interviewer_v4` turn / `interviewer_v5` stream,
+  JD only), notes (`interviewer_v7_json` / `interviewer_v7`, no inputs) and résumé (`interviewer_v12_json` /
+  `interviewer_v12`). New numbers start at v14 (v13 is an unrouted experiment). Whole prompts per the U4 registry
+  decision, no shared blocks. The rules say what a good question of each type looks like and what is out (trivia,
   yes/no, "design Twitter" in 3 minutes), plus per-type difficulty for the level (a junior's hypothetical is a bug they
-  can't reproduce; a senior's is a cross-team outage). The topic order (U5d) and profile rules stay as they are.
+  can't reproduce; a senior's is a cross-team outage). The planned type and variant hint reach the model as lines in
+  the code-built status block (`_status` in `ai/context/interviews_context.py`), not as system-prompt variables, so
+  the system prompt stays a cacheable per-interview prefix. Follow-up writes are unchanged (follow-ups per type are
+  AF2). The topic order (U5d) and profile rules stay as they are. `full_history` (`interviewer_v1`, the eval
+  baseline strategy) is not changed.
+- **Where the status lines go** (note): `interviews_context.py` is the 580-line file restructure follow-up F5 wants
+  split; AF1 adds only the status lines there and puts any new helper in its own file, as AF0 did.
+- **How type adherence is judged** (decided 2026-12-14, the maintainer): by hand, not by an AI judge. The eval
+  writes a blind sheet per repeat (each typed main question without its planned type, like U5d's ranking sheet, the
+  key in a separate file); the maintainer labels each question's type; adherence is the share of labels that match
+  the plan.
 - **Custom interviews** (default): pasted questions stay untyped (null) and are scored with v1, as today.
 
 **Done when:**
 - unit tests cover the plan: each interview type only gets its allowed types, the spread rules hold for counts 1–10,
-  and the result is the same for the same inputs
-- a migration adds `question_type`; old rows read as null (test)
-- the write, stream and generation evals gain a type-adherence check (does the question fit its planned type) and
-  cases for each type; 2 repeats score type adherence ≥ 0.90, and pass rate and skill coverage stay inside the noise
-  margin of their baseline rows; written to `docs/evals/af1-question-types-vs-baseline.md`
+  the same session id gives the same plan, and different ids can give different orders
+- a migration adds `question_type`; old rows read as null, and a session started untyped stays untyped (tests)
+- a typed question's stored category matches its type even when the model's reply says otherwise (test)
+- the write, stream and generation evals gain at least one case per type and write the blind sheet; the maintainer
+  labels both repeats (same model `gemini-3.5-flash-lite`); type adherence ≥ 0.90 overall and no type below 0.80
+- pass rate and skill coverage stay inside the noise margin of their baseline rows in `docs/evals/baselines.md`:
+  write → the U3b1 write row (v4, 1.00, margin 0); stream → the U3b1 "stream (current latency)" row (v5);
+  `--blocking` → the U3b1 `--blocking` arm C/D rows; generation → U5d arm O's résumé setups (v12), and U5n arm A (v5,
+  JD only) and arm P (v7, no inputs), judged on the wider U3b1 margins (0.18–0.28). Written, with the Langfuse run
+  names, labels per repeat and verdicts, to `docs/evals/af1-question-types-vs-baseline.md`; the kept run becomes the
+  new baseline rows
 - `uv run pytest`, ruff and `alembic check` pass
 
-**Not included:** scoring by type (AF2), letting the candidate choose the mix, types for custom interviews, new
-interview types in the setup form.
+**Not included:** scoring by type (AF2), follow-ups per type (AF2), letting the candidate choose the mix, types for
+custom interviews, new interview types in the setup form, an LLM judge for type adherence, splitting
+`interviews_context.py` (F5), changing `full_history` or the unrouted `interviewer_v13`.
+
+**Changed 2026-12-14:** hardened with `/slice AF1`. The code serves six interviewer prompts (plain, notes, résumé ×
+turn/stream), not one, so all six get a new version. The type reaches the model through the status block. Category
+comes from the planned type. The plan is seeded by the session id for variety, and level was dropped from its
+inputs. Type adherence is labelled by the maintainer on a blind sheet, and each eval has a named baseline row.
 
 ### AF2: Rubric v2 and follow-up gaps per type
 

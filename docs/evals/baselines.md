@@ -117,6 +117,20 @@ Filled from Langfuse on 2026-12-06 (experiments with the note "U5d topic order")
 
 **Reading these rows:** later changes to the résumé interview prompt compare with arm O's résumé setups; changes to the JD-only prompt compare with the U5n row for arm A (v5) or arm S here. Skill coverage and distinct competencies don't separate S from O (inside the earlier 0.18–0.28 spread); the blind ranking decides.
 
+## AF1 baselines (question types, v17-v19)
+
+Filled from Langfuse on 2026-12-15 (experiments with the note "AF1 types round 2"). Same model `gemini-3.5-flash-lite`. The case set is 39 cases (19 older, 20 typed: 4 per type); the generation runs use the 10 U5a setups. Comparison: `docs/evals/af1-question-types-vs-baseline.md`. From AF1 on the live interviewer prompts are v17 (stream) / v17_json (write) for the JD-only case, v18 / v18_json for neither, and v19 / v19_json for a résumé; they are the earlier v5 / v4, v7 / v7_json and v12 / v12_json plus a `# Question types` section. Later interviewer changes compare with these rows. Arm Z (v5, no type line) is the "before" in the same runs. Kept on 2026-12-15; AF1 is not released to candidates before AF2.
+
+| Eval | Prompt | Langfuse run (prefix) | Items | Score (r1 / r2) | Noise margin | Notes |
+|---|---|---|---|---|---|---|
+| write | interviewer_v17_json | `write/interviewer_v17_json/gemini-3.5-flash-lite/20261215-083039` | 39 | pass rate 1.00 / 1.00 | 0 | latency 2,792 / 3,424 ms; 0 errored, 0 length cut-offs |
+| stream | interviewer_v17 | `stream/interviewer_v17/gemini-3.5-flash-lite/20261215-090048` | 39 | pass rate 1.00 / 1.00 | 0 | time to first token 3,751 / 2,997 ms, latency 4,435 / 3,388 ms (slow day; compare latency with the U3b1 stage-3 row); 0 errored |
+| generation arm A (10 setups, typed) | interviewer_v17 | `generation/interviewer_v17/gemini-3.5-flash-lite/20261215-091958` (`r1`, `r2`, `arm-A`) | 10 | skill coverage 0.609 / 0.549 | 0.060 (these 2 repeats; use 0.175 from the U3b1 row) | valid 1.00 / 1.00; distinct competencies 2.9 / 3.3; ~1,650 prompt tokens (+~695 over arm Z); errored 0 / 0 |
+| generation arm Z (10 setups, pre-AF1) | interviewer_v5 | same runs, `arm-Z` | 10 | skill coverage 0.682 / 0.676 | 0.006 | valid 1.00 / 0.99; distinct competencies 3.5 / 3.3; ~954 prompt tokens; errored 0 / 0. Matches the U5a arm A row |
+| generation `--blocking` arm A | interviewer_v17_json | `generation/interviewer_v17_json/gemini-3.5-flash-lite/20261215-093600` (`r1`, `r2`, `arm-A`) | 10 | skill coverage 0.621 / 0.591 | 0.030 | valid 0.99 / 0.98; ~1,636 prompt tokens; errored 0 / 0 |
+| generation `--blocking` arms B, C | interviewer_v18_json | same runs, `arm-B`, `arm-C` | 10 | skill coverage B 0.625, C 0.558 (r1 only) | unknown | r2 errored on every item (likely a request limit); ~2,250 prompt tokens; reported only |
+| type adherence (maintainer's labels) | v17 / v17_json / v18_json | the type sheets of the runs above | 20 / 20 / 42 / 42 / 125 / 46 rows | write 1.00 / 0.95, stream 1.00 / 1.00, generation-stream 1.00 / 0.95, generation-blocking 0.93 / 0.98 | floors, not a margin: 0.90 overall, 0.80 per type | write r2 fails one floor (hypothetical 0.75, one miss of 4). Labelling line: a "what does it cost, when is it worth it" or "how do you decide when" question is concept, not opinion |
+
 ## Prompts with no eval baseline (gaps)
 
 U3 can't prove these unchanged until they have one:
