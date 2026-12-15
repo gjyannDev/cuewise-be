@@ -2,6 +2,9 @@
 __pycache__/
 *.pyc
 .env
+# Other env files hold secrets too (e.g. .env.worker, the LiveKit Cloud worker's secrets); only the example is tracked.
+.env.*
+!.env.example
 logs/
 *.log
 # AF1 eval type sheets (model output and the maintainer's labels), written to the repo root by the eval runs
