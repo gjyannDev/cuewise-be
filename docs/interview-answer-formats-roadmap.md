@@ -374,7 +374,7 @@ retry.
 ## Progress
 
 - [x] AF0: Spike: marking format parts - done 2026-12-14: 2 repeats on `gemini-3.5-flash-lite`, agreement 0.92 (hypothetical 0.78, the lowest type), valid quotes 0.97, injection held; branch `all_types`, so AF3 may show ✅/❌ for every type. Hypothetical sits one label above its bar and failed quotes make false ❌ (`docs/evals/af0-format-parts-spike.md`)
-- [ ] AF1: Question types and the planned mix
+- [x] AF1: Question types and the planned mix - done 2026-12-15: round 2 prompts v17-v19, 2 repeats on `gemini-3.5-flash-lite`; write and stream pass rate 1.00, skill coverage inside the margin, type adherence passes 7 of 8 sheets (write r2 hypothetical 0.75, one miss, accepted); about 695 more prompt tokens per question; reviewed (normal); must not be released before AF2 (`docs/evals/af1-question-types-vs-baseline.md`)
 - [ ] AF2: Rubric v2 and follow-up gaps per type
 - [ ] AF3: Format breakdown in feedback
 - [ ] AF4: Drill mode
