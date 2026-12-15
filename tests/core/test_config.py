@@ -26,6 +26,7 @@ def _example_keys() -> set[str]:
 def test_core_holds_only_app_database_and_auth_settings():  # AC1
     assert set(Settings.model_fields) == {
         "database_url",
+        "direct_url",
         "debug",
         "app_env",
         "jwt_secret_key",

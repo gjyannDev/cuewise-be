@@ -7,6 +7,7 @@ from pathlib import Path
 
 # Tests must not depend on a developer's .env; engine creation doesn't connect.
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://test:test@localhost:5432/test")
+os.environ.setdefault("DIRECT_URL", "postgresql+psycopg://test:test@localhost:5432/test")
 os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-" + "x" * 64)
 # Nor on their real LLM config (from the shell or .env): an env var beats .env, so these set a dummy Google provider
 # (the app refuses to start without one; no call is made with it: tests use the fake chat model). Live tests

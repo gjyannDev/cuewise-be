@@ -8,6 +8,7 @@ class Settings(SettingsGroup):
     the interview feedback settings in the interviews module."""
 
     database_url: str
+    direct_url: str
     debug: bool = False
     # Labels every Langfuse trace (development / production ...), so environments stay apart in one project.
     app_env: str = "development"

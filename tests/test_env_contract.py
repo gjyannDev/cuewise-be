@@ -18,6 +18,7 @@ from app.modules.interviews.constants.interviews_config import (
 
 INPUT = {
     "DATABASE_URL": "postgresql+psycopg://u:p@h:1/d",
+    "DIRECT_URL": "postgresql+psycopg://u:p@h:1/d",
     "DEBUG": "true",
     "APP_ENV": "staging-x",
     "JWT_SECRET_KEY": "k" * 40,
@@ -86,6 +87,7 @@ EXPECTED = {
     "DEEPGRAM_MODEL": "nova-x",
     "DEEPGRAM_TTS_ENCODING": "opus",
     "DEEPGRAM_TTS_MODEL": "aura-x",
+    "DIRECT_URL": "postgresql+psycopg://u:p@h:1/d",
     "EMBEDDING_BASE_URL": "https://emb.example/",
     "EMBEDDING_DIMENSIONS": "512",
     "EMBEDDING_MAX_RETRIES": "3",
@@ -138,6 +140,7 @@ EXPECTED = {
 
 CORE = {
     "DATABASE_URL",
+    "DIRECT_URL",
     "DEBUG",
     "APP_ENV",
     "JWT_SECRET_KEY",
