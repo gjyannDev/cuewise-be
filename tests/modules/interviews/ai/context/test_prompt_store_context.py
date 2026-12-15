@@ -81,7 +81,11 @@ def test_a_store_served_text_is_what_the_system_message_says_and_carries_its_lin
     built = build_context_manager(store=FakeStore()).build(INTERVIEWER_TASK, inputs())
 
     assert built.messages[0].content == "Langfuse text for backend at mid, 5 questions."
-    assert (built.source, built.link, built.prompt_version) == ("langfuse", LINK, "interviewer_v4")
+    assert (built.source, built.link, built.prompt_version) == (
+        "langfuse",
+        LINK,
+        "interviewer_v17_json",
+    )
     assert built.prompt is not None and built.inputs["messages"]
 
 
@@ -98,8 +102,12 @@ def old_system(version: str) -> str:
 def test_the_default_store_sends_the_repo_file_with_no_link():  # EC10, AC6
     built = build_context_manager().build(INTERVIEWER_TASK, inputs())
 
-    assert built.messages[0].content == old_system("interviewer_v4")
-    assert (built.source, built.link, built.prompt_version) == ("repo", None, "interviewer_v4")
+    assert built.messages[0].content == old_system("interviewer_v17_json")
+    assert (built.source, built.link, built.prompt_version) == (
+        "repo",
+        None,
+        "interviewer_v17_json",
+    )
 
 
 def test_a_pinned_version_sends_its_repo_file_and_never_asks_the_store():  # EC13

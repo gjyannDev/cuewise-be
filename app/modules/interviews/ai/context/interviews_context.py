@@ -36,6 +36,7 @@ from app.modules.interviews.ai.calls.interviews_feedback import (
     FeedbackThread,
     StoredResult,
 )
+from app.modules.interviews.ai.context.interviews_type_status import type_status_lines
 from app.modules.interviews.constants.interviews_constants import (
     DECISION_TASK,
     FEEDBACK_ANSWER_CAP,
@@ -63,6 +64,7 @@ from app.modules.interviews.constants.interviews_constants import (
     QuestionKind,
 )
 from app.modules.interviews.utils.interviews_knowledge_utils import ReferenceNote
+from app.modules.interviews.utils.interviews_plan_utils import PlannedQuestion
 from app.modules.interviews.utils.interviews_profile_utils import (
     candidate_profile_block,
 )
@@ -117,6 +119,8 @@ class InterviewerInputs(NamedTuple):
     # The owner's profile, read live this turn; None when the interview did not opt in or the profile is gone.
     # Main-question writes only, like the notes.
     candidate_profile: CandidateProfile | None = None
+    # Next-question writes of a typed interview: the type (and story angle) the app planned for this question.
+    planned: PlannedQuestion | None = None
 
 
 class SummaryInputs(NamedTuple):
@@ -217,6 +221,10 @@ class WindowLedger:
         if numbered:
             status = self._status(inputs, numbered[-1][0], ledger)
             history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
+        elif inputs.planned is not None:
+            # The first question has no earlier turns, so no status block yet: it carries only the planned type.
+            status = _status_block(type_status_lines(inputs.planned), [], "")
+            history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
 
         notes = sum(1 for _, turn in ledger if turn.note)
         return templated_output(resolved, values, history, _counts(len(recent), len(ledger), notes, inputs.summary_used))
@@ -247,6 +255,7 @@ class WindowLedger:
             lines = [f"You are about to ask question {current + 1} of {total}."]
             if current + 1 == total:
                 lines.append("This is the final question.")
+            lines.extend(type_status_lines(inputs.planned))
         return _status_block(lines, ledger, "Earlier questions no longer shown in full:")
 
 

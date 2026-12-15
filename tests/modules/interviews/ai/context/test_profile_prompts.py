@@ -33,8 +33,13 @@ def _render(template: str, role=JobRole.backend, level=Level.senior, interview_t
 def test_the_v12_versions_are_routed_for_profile_interviews():
     registry = prompt_registry()
 
-    assert registry.route("interviews/interviewer_stream", "profile") == "interviewer_v12"
-    assert registry.route("interviews/interviewer_turn", "profile") == "interviewer_v12_json"
+    assert (
+        registry.route("interviews/interviewer_stream", "profile") == "interviewer_v19"
+    )
+    assert (
+        registry.route("interviews/interviewer_turn", "profile")
+        == "interviewer_v19_json"
+    )
 
 
 @pytest.mark.parametrize(("version", "v7"), V8_PAIRS)

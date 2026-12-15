@@ -6,6 +6,10 @@ from sqlalchemy import text as sql_text
 from sqlalchemy.exc import IntegrityError
 
 from app.modules.auth.models.auth_model import User
+from app.modules.interviews.constants.interviews_formats import (
+    TYPE_CATEGORY,
+    QuestionType,
+)
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewQuestion,
     InterviewSession,
@@ -73,7 +77,6 @@ def test_session_written_without_the_flag_reads_as_false(db, make_user):  # AC3,
     assert saved.use_profile is False
 
 
-
 def test_start_creates_saved_session_and_returns_only_the_first_question(start_interview, make_user, db):  # AC2
     user = make_user()
 
@@ -125,13 +128,14 @@ def test_the_first_question_fits_the_setup(start_interview, make_user, db):  # A
         assert (stored.source, stored.category) == ("llm", "technical")
 
 
-def test_mixed_session_starts_with_a_behavioral_question(start_interview, make_user, db):  # AC4, EC9
+def test_mixed_session_starts_with_the_category_of_its_planned_type(
+    start_interview, make_user, db
+):  # AC4, EC9; AF1
     r = start_interview(make_user(), interview_type="mixed", question_count=5)
 
-    assert [q.category for q in _questions(db, r.json()["session"]["id"])] == ["behavioral"]
-
-
-
+    # Before AF1 the model chose the category and the test model chose behavioral; now the plan's first type does.
+    [first] = _questions(db, r.json()["session"]["id"])
+    assert first.category == TYPE_CATEGORY[QuestionType(first.question_type)].value
 
 
 # --- validation ---
@@ -296,9 +300,6 @@ def test_losing_a_concurrent_start_is_409_conflict(start_interview, make_user, d
     [only] = _sessions(db, user)
     assert str(only.id) == first["id"]
     assert _question_count(db) == 1
-
-
-
 
 
 # --- auth ---

@@ -98,7 +98,7 @@ def test_the_first_call_is_system_then_job_description_with_no_status():  # EC2
 
     assert [m.role for m in built.messages] == ["system", "user"]
     assert "<interview_status>" not in built.messages[1].content
-    assert built.prompt_version == "interviewer_v4"
+    assert built.prompt_version == "interviewer_v17_json"
 
 
 def test_fewer_turns_than_the_window_are_all_sent_with_no_ledger():  # EC1
@@ -178,9 +178,17 @@ def test_a_maximum_interview_stays_under_the_limit_and_beats_full_history_once_i
 
     for n in range(10):
         built = window(max_inputs(n))
-        assert built.report.dropped == 0 and built.report.estimated_tokens <= WINDOW_INPUT_LIMIT
-        if n >= 4:
-            assert built.report.estimated_tokens < full(max_inputs(n)).report.estimated_tokens
+        assert (
+            built.report.dropped == 0
+            and built.report.estimated_tokens <= WINDOW_INPUT_LIMIT
+        )
+        # The break-even moved from 4 turns to 5 when the AF1 round-2 prompts (v17-v19) grew the fixed system prompt:
+        # at 4 turns the one answer the window drops no longer pays for it. From 5 turns on the gap grows each turn.
+        if n >= 5:
+            assert (
+                built.report.estimated_tokens
+                < full(max_inputs(n)).report.estimated_tokens
+            )
 
 
 def test_over_the_limit_drops_ledger_entries_first_then_window_turns_never_the_latest():
@@ -235,8 +243,8 @@ def decide(data: InterviewerInputs):
     return CONTEXT.build(DECISION_TASK, data)
 
 
-def test_the_live_write_prompt_is_v4():  # AC9
-    assert window(inputs(0)).prompt_version == "interviewer_v4"
+def test_the_live_write_prompt_is_v14():  # AC9
+    assert window(inputs(0)).prompt_version == "interviewer_v17_json"
 
 
 def test_the_next_main_question_number_counts_main_questions_only():

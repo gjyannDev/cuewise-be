@@ -60,10 +60,10 @@ def test_the_routes_send_v12_for_a_resume_and_keep_the_others():  # AC5: the ran
     neither = CONTEXT_MANAGER.build(INTERVIEWER_STREAM_TASK, inputs(job_description=None, reference_notes=NOTES))
 
     assert [b.prompt_version for b in (jd_only, resume, resume_only, neither)] == [
-        "interviewer_v5",
-        "interviewer_v12",
-        "interviewer_v12",
-        "interviewer_v7",
+        "interviewer_v17",
+        "interviewer_v19",
+        "interviewer_v19",
+        "interviewer_v18",
     ]
 
 
@@ -93,7 +93,7 @@ def test_pinning_the_topic_order_leaves_the_neither_case_on_its_own_prompt():  #
 
     built = manager.build(INTERVIEWER_STREAM_TASK, inputs(job_description=None, reference_notes=NOTES))
 
-    assert built.prompt_version == "interviewer_v7"
+    assert built.prompt_version == "interviewer_v18"
 
 
 def test_the_topic_order_applies_to_main_questions_only():  # the follow-up rules are v5's, word for word
@@ -150,8 +150,13 @@ def test_only_the_prompts_the_ranking_kept_are_live():  # AC5: v12 won the résu
 def test_the_blocking_route_sends_the_json_twin_of_the_kept_prompt():
     registry = prompt_registry()
 
-    assert registry.route("interviews/interviewer_turn", "profile") == "interviewer_v12_json"
-    assert registry.route("interviews/interviewer_turn", "plain") == "interviewer_v4"
+    assert (
+        registry.route("interviews/interviewer_turn", "profile")
+        == "interviewer_v19_json"
+    )
+    assert (
+        registry.route("interviews/interviewer_turn", "plain") == "interviewer_v17_json"
+    )
 
 
 def test_v13_names_a_listed_item_with_you_listed_and_never_as_something_the_candidate_did():  # review R6

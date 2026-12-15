@@ -45,7 +45,9 @@ def opted_in(start_interview, make_user, store_profile, llm):
     return user, body["session"]["id"], body["current_question"]["id"]
 
 
-def test_each_main_write_of_a_turn_carries_the_profile(opted_in, answer, llm, db):  # AC4
+def test_each_main_write_of_a_turn_carries_the_profile(
+    opted_in, answer, llm, db
+):  # AC4
     user, session_id, question_id = opted_in
     llm.script()  # fresh call log for this turn
 
@@ -54,7 +56,7 @@ def test_each_main_write_of_a_turn_carries_the_profile(opted_in, answer, llm, db
     assert r.status_code < 300
     [write_call] = llm.fake.calls
     assert "<candidate_profile>" in sent(write_call) and "ZZOLD-project" in sent(write_call)
-    assert question_at(db, session_id, 2).prompt_version == "interviewer_v12_json"
+    assert question_at(db, session_id, 2).prompt_version == "interviewer_v19_json"
 
 
 def test_profile_deleted_mid_interview_makes_later_questions_profile_free(
@@ -69,7 +71,7 @@ def test_profile_deleted_mid_interview_makes_later_questions_profile_free(
     assert r.status_code < 300
     [write_call] = llm.fake.calls
     assert "<candidate_profile>" not in sent(write_call) and "ZZOLD" not in sent(write_call)
-    assert question_at(db, session_id, 2).prompt_version == "interviewer_v4"
+    assert question_at(db, session_id, 2).prompt_version == "interviewer_v17_json"
 
 
 def test_profile_replaced_mid_interview_is_used_from_the_next_question(
@@ -100,7 +102,9 @@ def test_a_follow_up_turn_and_its_decide_call_never_carry_the_profile(
     assert "ZZOLD" not in sent(decide_call) and "ZZOLD" not in sent(write_call)
 
 
-def test_the_streamed_turn_reads_the_profile_too(opted_in, stream_answer, llm, db):  # AC4 (stream route)
+def test_the_streamed_turn_reads_the_profile_too(
+    opted_in, stream_answer, llm, db
+):  # AC4 (stream route)
     user, session_id, question_id = opted_in
     llm.script()
 
@@ -109,7 +113,7 @@ def test_the_streamed_turn_reads_the_profile_too(opted_in, stream_answer, llm, d
     assert turn.status_code == 200
     [write_call] = llm.fake.calls
     assert "ZZOLD-project" in sent(write_call)
-    assert question_at(db, session_id, 2).prompt_version == "interviewer_v12"
+    assert question_at(db, session_id, 2).prompt_version == "interviewer_v19"
 
 
 def test_a_turn_logs_no_profile_content(opted_in, answer, llm, app_logs):  # AC10

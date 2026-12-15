@@ -3,6 +3,8 @@
 from enum import StrEnum
 from typing import NamedTuple
 
+from .interviews_constants import QuestionCategory
+
 
 class QuestionType(StrEnum):
     story = "story"
@@ -10,6 +12,21 @@ class QuestionType(StrEnum):
     opinion = "opinion"
     concept = "concept"
     design = "design"
+
+
+class VariantHint(StrEnum):
+    challenge = "challenge"
+    failure = "failure"
+
+
+# The category of a typed question comes from its type, never from the model's reply.
+TYPE_CATEGORY: dict[QuestionType, QuestionCategory] = {
+    QuestionType.story: QuestionCategory.behavioral,
+    QuestionType.hypothetical: QuestionCategory.behavioral,
+    QuestionType.opinion: QuestionCategory.behavioral,
+    QuestionType.concept: QuestionCategory.technical,
+    QuestionType.design: QuestionCategory.technical,
+}
 
 
 class FormatPart(StrEnum):

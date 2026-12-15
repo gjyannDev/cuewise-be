@@ -74,7 +74,10 @@ def test_a_next_question_decision_moves_on_and_stores_both_prompt_versions(
     assert body["reaction"] and body["current_question"]["question_kind"] == "main"
     assert body["current_question"]["main_number"] == 2
     q2 = rows(db, created["session"]["id"])[1]
-    assert (q2.prompt_version, q2.decision_prompt_version) == ("interviewer_v4", "follow_up_decision_v1")
+    assert (q2.prompt_version, q2.decision_prompt_version) == (
+        "interviewer_v17_json",
+        "follow_up_decision_v1",
+    )
     assert len(llm.decide.calls) == 1
 
 

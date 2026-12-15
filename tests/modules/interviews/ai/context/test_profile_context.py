@@ -92,27 +92,30 @@ GOLDEN_CASES = [
 ]
 
 # Recorded from the code before interviewer_v8 existed. A change here means a no-profile prompt changed.
+# AF1 (2026-12-14): the interviewer_turn and interviewer_stream hashes were re-recorded when their routes moved to
+# v14-v16 (question types), and again on 2026-12-15 for v17-v19 (sharper type definitions); the follow_up_decision
+# hashes are the originals.
 GOLDEN: dict[str, str] = {
-    "interviewer_turn/none/0/next": "38b4eb61be9fdb78",
-    "interviewer_turn/none/1/next": "6565580fbf2b9536",
-    "interviewer_turn/none/1/follow_up": "0ddc6572d3b0005d",
-    "interviewer_turn/none/4/next": "6e342e0d33504e5f",
-    "interviewer_turn/none/4/follow_up": "b1675bc6ca1f0c86",
-    "interviewer_turn/notes/0/next": "ae91488e00f61e07",
-    "interviewer_turn/notes/1/next": "52d08ad36fde2ee9",
-    "interviewer_turn/notes/1/follow_up": "0ddc6572d3b0005d",
-    "interviewer_turn/notes/4/next": "a5dfb93c75a4b20e",
-    "interviewer_turn/notes/4/follow_up": "b1675bc6ca1f0c86",
-    "interviewer_stream/none/0/next": "88b1b60a5705621d",
-    "interviewer_stream/none/1/next": "07a912ec6581f28e",
-    "interviewer_stream/none/1/follow_up": "1a67eddb0149d7da",
-    "interviewer_stream/none/4/next": "93affd964887240f",
-    "interviewer_stream/none/4/follow_up": "5c78ca844be4a48b",
-    "interviewer_stream/notes/0/next": "8fdf2ad87bff3254",
-    "interviewer_stream/notes/1/next": "fd3e78060c369722",
-    "interviewer_stream/notes/1/follow_up": "1a67eddb0149d7da",
-    "interviewer_stream/notes/4/next": "85d9a182bdfb3b21",
-    "interviewer_stream/notes/4/follow_up": "5c78ca844be4a48b",
+    "interviewer_turn/none/0/next": "bbfc9c12b3ad61ae",
+    "interviewer_turn/none/1/next": "f73573b8de8e887e",
+    "interviewer_turn/none/1/follow_up": "70d8596a21670ff4",
+    "interviewer_turn/none/4/next": "41c3ae104a678190",
+    "interviewer_turn/none/4/follow_up": "b8e753b8a33759a7",
+    "interviewer_turn/notes/0/next": "21501c99f00f3d3f",
+    "interviewer_turn/notes/1/next": "a64be3bd12545106",
+    "interviewer_turn/notes/1/follow_up": "70d8596a21670ff4",
+    "interviewer_turn/notes/4/next": "8789bf0bdc426513",
+    "interviewer_turn/notes/4/follow_up": "b8e753b8a33759a7",
+    "interviewer_stream/none/0/next": "9460f93df7b569a9",
+    "interviewer_stream/none/1/next": "12eb1bef68c9030f",
+    "interviewer_stream/none/1/follow_up": "11a48acc56e9932f",
+    "interviewer_stream/none/4/next": "07249faab6e6cc96",
+    "interviewer_stream/none/4/follow_up": "4452d0d518622f08",
+    "interviewer_stream/notes/0/next": "fec1e05955e8d565",
+    "interviewer_stream/notes/1/next": "3c1c037f7d830972",
+    "interviewer_stream/notes/1/follow_up": "11a48acc56e9932f",
+    "interviewer_stream/notes/4/next": "86f3c2231aacc9c5",
+    "interviewer_stream/notes/4/follow_up": "4452d0d518622f08",
     "follow_up_decision/none/1/next": "8d29ca5fa6842b68",
     "follow_up_decision/none/1/follow_up": "8d29ca5fa6842b68",
     "follow_up_decision/none/4/next": "0f455ad3cd474cde",
@@ -145,8 +148,8 @@ PROFILE = CandidateProfile(
     projects=[Project(name="ZZPROJECT-ledger", description="Double-entry.", technologies=["PostgreSQL"])],
 )
 V8_BY_TASK = [
-    (INTERVIEWER_TASK, "interviewer_v12_json"),
-    (INTERVIEWER_STREAM_TASK, "interviewer_v12"),
+    (INTERVIEWER_TASK, "interviewer_v19_json"),
+    (INTERVIEWER_STREAM_TASK, "interviewer_v19"),
 ]
 
 
@@ -191,7 +194,14 @@ def test_a_follow_up_write_never_carries_the_profile(task, notes):  # AC6
     built = CONTEXT_MANAGER.build(task, data)
 
     assert "ZZ" not in everything(built)
-    assert built.prompt_version not in ("interviewer_v8", "interviewer_v8_json", "interviewer_v12", "interviewer_v12_json")
+    assert built.prompt_version not in (
+        "interviewer_v8",
+        "interviewer_v8_json",
+        "interviewer_v12",
+        "interviewer_v12_json",
+        "interviewer_v19",
+        "interviewer_v19_json",
+    )
     # Byte-identical to the same follow-up without a profile.
     without = CONTEXT_MANAGER.build(task, data._replace(candidate_profile=None))
     assert (built.messages, built.prompt_version) == (without.messages, without.prompt_version)
@@ -228,12 +238,14 @@ def max_profile() -> CandidateProfile:
     )
 
 
-def manager_for(limit: int, *, allowance: int = 0, profile_allowance: int = 0) -> ContextManager:
-    plain = WindowLedger("interviewer_v4", limit=limit)
+def manager_for(
+    limit: int, *, allowance: int = 0, profile_allowance: int = 0
+) -> ContextManager:
+    plain = WindowLedger("interviewer_v17_json", limit=limit)
     strategy = WithInterviewData(
         plain,
-        "interviewer_v7_json",
-        "interviewer_v12_json",
+        "interviewer_v18_json",
+        "interviewer_v19_json",
         allowance=allowance,
         profile_allowance=profile_allowance,
     )
@@ -242,7 +254,9 @@ def manager_for(limit: int, *, allowance: int = 0, profile_allowance: int = 0) -
 
 def default_strategy() -> WithInterviewData:
     return WithInterviewData(
-        WindowLedger("interviewer_v4"), "interviewer_v7_json", "interviewer_v12_json"
+        WindowLedger("interviewer_v17_json"),
+        "interviewer_v18_json",
+        "interviewer_v19_json",
     )
 
 
@@ -278,14 +292,14 @@ def test_a_profile_interview_just_over_the_plain_limit_fits_with_the_profile_all
     built = manager_for(limit, profile_allowance=PROFILE_TOKEN_ALLOWANCE).build("w", data)
 
     assert built.report.dropped == 0 and built.report.counts["profile"] == 1
-    assert built.prompt_version == "interviewer_v12_json"
+    assert built.prompt_version == "interviewer_v19_json"
     assert manager_for(limit).build("w", data).report.counts["profile"] == 0  # without the allowance it would drop
 
 
 def test_over_the_limit_history_goes_first_then_the_profile_then_the_notes():
     data = inputs(8, candidate_profile=PROFILE)
     whole = CONTEXT_MANAGER.build(INTERVIEWER_TASK, data)
-    history = WindowLedger("interviewer_v4").droppable(data)
+    history = WindowLedger("interviewer_v17_json").droppable(data)
     assert history >= 1
 
     # Barely over: older history is trimmed, both blocks stay.
@@ -298,7 +312,7 @@ def test_over_the_limit_history_goes_first_then_the_profile_then_the_notes():
     no_profile = manager_for(estimate_tokens(full_trim.messages) - 1).build("w", data)
     assert no_profile.report.dropped == history + 1
     assert (no_profile.report.counts["profile"], no_profile.report.counts["reference_notes"]) == (0, len(NOTES))
-    assert no_profile.prompt_version == "interviewer_v7_json"
+    assert no_profile.prompt_version == "interviewer_v18_json"
     assert "<candidate_profile>" not in no_profile.messages[1].content
     assert "<reference_notes>" in no_profile.messages[1].content
 
@@ -306,16 +320,18 @@ def test_over_the_limit_history_goes_first_then_the_profile_then_the_notes():
     neither = manager_for(estimate_tokens(no_profile.messages) - 1).build("w", data)
     assert neither.report.dropped == history + 2
     assert (neither.report.counts["profile"], neither.report.counts["reference_notes"]) == (0, 0)
-    assert neither.prompt_version == "interviewer_v4"
+    assert neither.prompt_version == "interviewer_v17_json"
 
 
 def test_neither_block_can_make_the_input_too_large():  # never a bank fallback because of a block
     data = inputs(0, candidate_profile=max_profile())
-    plain_size = estimate_tokens(WindowLedger("interviewer_v4").build(data, 0).messages)
+    plain_size = estimate_tokens(
+        WindowLedger("interviewer_v17_json").build(data, 0).messages
+    )
 
     built = manager_for(plain_size).build("w", data)  # fits only with both blocks gone
 
-    assert built.prompt_version == "interviewer_v4"
+    assert built.prompt_version == "interviewer_v17_json"
     assert (built.report.counts["profile"], built.report.counts["reference_notes"]) == (0, 0)
 
 

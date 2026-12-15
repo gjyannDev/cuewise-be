@@ -96,14 +96,16 @@ def follow_up_json(question="What was the result for the team?") -> str:
 # --- Step 5: the turn's progress and outcome ---
 
 
-async def test_a_move_on_turn_reports_deciding_its_action_writing_and_the_question(llm, clock):
+async def test_a_move_on_turn_reports_deciding_its_action_writing_and_the_question(
+    llm, clock
+):
     events = await collect(make_interviewer(llm, clock))
 
     assert kinds(events) == [TurnPhase.deciding, "action:next_question", TurnPhase.writing, "Delta", "Settled"]
     outcome = events[-1].outcome
     assert outcome.action == TurnAction.next_question
     assert outcome.written is not None and outcome.written.reply is not None
-    assert outcome.written.prompt_version == "interviewer_v5"
+    assert outcome.written.prompt_version == "interviewer_v17"
 
 
 async def test_a_follow_up_is_reported_only_after_its_write_succeeds(llm, clock, decision_json):  # EC13

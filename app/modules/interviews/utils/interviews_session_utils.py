@@ -16,6 +16,7 @@ from ..constants.interviews_constants import (
     Level,
     QuestionCategory,
 )
+from ..constants.interviews_formats import QuestionType
 from ..dependencies.models.interviews_model import InterviewSession
 from ..repositories.interviews_repository import InterviewsRepository
 from .interviews_knowledge_utils import ReferenceNote
@@ -44,6 +45,8 @@ class Thread(NamedTuple):
     main_id: uuid.UUID
     main_number: int
     category: QuestionCategory
+    # The main question's planned type, copied to its follow-ups; None for an untyped interview.
+    question_type: QuestionType | None = None
 
 
 def owned_session(repo: InterviewsRepository, user: User, session_id: uuid.UUID) -> InterviewSession:

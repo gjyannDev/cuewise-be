@@ -42,6 +42,7 @@ from ..dependencies.models.interviews_model import (
 from ..repositories.interviews_repository import InterviewsRepository
 from ..schemas.interviews_schema import CustomInterviewCreateIn, InterviewCreateIn
 from ..services.interviews_retrieval_service import RetrievalService
+from ..utils.interviews_plan_utils import plan_questions
 from ..utils.interviews_profile_utils import profile_query_text
 from ..utils.interviews_session_utils import (
     InterviewSetup,
@@ -125,6 +126,8 @@ class InterviewsService:
         trace = self.tracer.trace(
             "start-interview", user_id=str(user.id), session_id=str(session.id), input=data.model_dump(mode="json")
         )
+        # The app plans the mix of question types; the model only words each question (AF1).
+        planned = plan_questions(data.interview_type, question_count, session.id)[0]
         with trace:
             self.repo.release()
             summary = self._summarize(setup)
@@ -148,11 +151,11 @@ class InterviewsService:
                     for note in retrieval.notes
                 ]
             try:
-                written = self.interviewer.first_question(setup.session_id, interviewer_inputs(setup, []))
+                written = self.interviewer.first_question(setup.session_id, interviewer_inputs(setup, [], planned))
             except InterviewerFailedError as exc:
                 # No interview exists yet: the candidate starts again.
                 raise InterviewerUnavailableError(INTERVIEWER_UNAVAILABLE_MESSAGE) from exc
-            first = llm_question(written, written.results, FIRST_POSITION, 1)
+            first = llm_question(written, written.results, FIRST_POSITION, 1, question_type=planned.question_type)
             self.repo.start(session, [first], note_refs)
             return InterviewState(session, first)
 

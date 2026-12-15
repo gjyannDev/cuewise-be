@@ -14,14 +14,21 @@ from app.modules.interviews.constants.interviews_constants import (
     QuestionKind,
     QuestionSource,
 )
+from app.modules.interviews.constants.interviews_formats import (
+    TYPE_CATEGORY,
+    QuestionType,
+)
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewQuestion,
 )
+from app.modules.interviews.utils.interviews_plan_utils import PlannedQuestion
 from app.modules.interviews.utils.interviews_session_utils import InterviewSetup, Thread
 from app.modules.interviews.utils.interviews_utils import QuestionTurn
 
 
-def interviewer_inputs(setup: InterviewSetup, turns: Sequence[QuestionTurn]) -> InterviewerInputs:
+def interviewer_inputs(
+    setup: InterviewSetup, turns: Sequence[QuestionTurn], planned: PlannedQuestion | None = None
+) -> InterviewerInputs:
     return InterviewerInputs(
         role=setup.role,
         level=setup.level,
@@ -32,6 +39,7 @@ def interviewer_inputs(setup: InterviewSetup, turns: Sequence[QuestionTurn]) -> 
         summary_used=setup.job_description_summary is not None,
         reference_notes=setup.reference_notes,
         candidate_profile=setup.profile,
+        planned=planned,
     )
 
 
@@ -43,21 +51,30 @@ def llm_question(
     *,
     kind: QuestionKind = QuestionKind.main,
     thread: Thread | None = None,
+    question_type: QuestionType | None = None,
     decision_version: str | None = None,
 ) -> InterviewQuestion:
     """A question the LLM wrote; `results` is every call of the turn, so the stored usage is what the turn cost.
 
-    A follow-up takes its thread's main question as parent and its category, whatever the model would have chosen.
+    A follow-up takes its thread's main question as parent, category and type, whatever the model would have chosen.
+    A typed main question (`question_type` set) takes its category from the type, not from the reply.
     """
     reply = written.reply
     assert reply is not None
+    if thread is not None:
+        question_type, category = thread.question_type, thread.category
+    elif question_type is not None:
+        category = TYPE_CATEGORY[question_type]
+    else:
+        category = reply.category
     return InterviewQuestion(
         position=position,
         main_number=main_number,
         kind=kind,
         parent_question_id=thread.main_id if thread else None,
         text=reply.question,
-        category=thread.category if thread else reply.category,
+        category=category,
+        question_type=question_type,
         source=QuestionSource.llm,
         model=written.results[-1].model,
         prompt_version=written.prompt_version,

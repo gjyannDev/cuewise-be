@@ -449,7 +449,7 @@ def test_the_streamed_question_is_the_saved_one_and_never_shows_its_category(
     assert turn.question() == done["current_question"]["text"] == "Tell me about a time you led a project?"
     assert not any("CATEGORY" in d or "behavioral" in d for d in deltas)
     saved = db.get(InterviewQuestion, uuid.UUID(done["current_question"]["id"]))
-    assert saved.prompt_version == "interviewer_v5"
+    assert saved.prompt_version == "interviewer_v17"
 
 
 def test_a_draft_that_fails_its_checks_is_reset_before_the_next_one(stream_answer, started, db, llm):  # AC14, EC7

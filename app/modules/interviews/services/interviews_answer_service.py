@@ -52,6 +52,7 @@ from ..constants.interviews_constants import (
     SessionStatus,
     TurnPhase,
 )
+from ..constants.interviews_formats import QuestionType
 from ..dependencies.models.interviews_model import (
     InterviewMessage,
     InterviewQuestion,
@@ -59,6 +60,7 @@ from ..dependencies.models.interviews_model import (
 )
 from ..repositories.interviews_repository import InterviewsRepository
 from ..schemas.interviews_schema import AnswerIn
+from ..utils.interviews_plan_utils import PlannedQuestion, plan_questions
 from ..utils.interviews_session_utils import (
     InterviewSetup,
     Thread,
@@ -89,6 +91,9 @@ class TurnContext(NamedTuple):
     answer: InterviewMessage
     # For the request's trace; read here because `session` reloads from the DB once its transaction has ended.
     user_id: uuid.UUID
+    # The type the app planned for the next main question; None for an untyped interview (older, custom) or when the
+    # answered question is the last main one.
+    planned: PlannedQuestion | None = None
 
 
 class Reaction(NamedTuple):
@@ -218,7 +223,14 @@ class AnswerService:
             if question.kind == QuestionKind.main
             else next(q for q in asked if q.id == question.parent_question_id)
         )
-        thread = Thread(main.id, main.main_number, QuestionCategory(main.category))
+        main_type = QuestionType(main.question_type) if main.question_type else None
+        thread = Thread(main.id, main.main_number, QuestionCategory(main.category), main_type)
+        # Typed only when the interview's first main question was typed: one from before AF1 stays untyped to its end.
+        plan = (
+            plan_questions(setup.interview_type, setup.question_count, session.id)
+            if asked[0].question_type is not None
+            else []
+        )
         ctx = TurnContext(
             session=session,
             setup=setup,
@@ -241,6 +253,7 @@ class AnswerService:
                 content=data.answer,
             ),
             user_id=user.id,
+            planned=plan[thread.main_number] if thread.main_number < len(plan) else None,
         )
         self.repo.release()
         return ctx
@@ -251,7 +264,7 @@ class AnswerService:
         return not ctx.custom and ctx.stored_next is None
 
     def turn_inputs(self, ctx: TurnContext) -> InterviewerInputs:
-        return interviewer_inputs(ctx.setup, ctx.history)
+        return interviewer_inputs(ctx.setup, ctx.history, ctx.planned)
 
     def completes_without_llm(self, ctx: TurnContext) -> bool:
         """For a turn that doesn't use the interviewer: a stored next question never completes; otherwise the last
@@ -307,6 +320,7 @@ class AnswerService:
                     outcome.results,
                     position + 1,
                     thread.main_number + 1,
+                    question_type=ctx.planned.question_type if ctx.planned else None,
                     decision_version=outcome.decision_prompt_version,
                 )
 

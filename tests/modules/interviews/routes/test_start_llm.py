@@ -55,7 +55,9 @@ def result(text, prompt_tokens=100, completion_tokens=20, latency_ms=900):
     )
 
 
-def test_the_llm_writes_the_first_question(start_interview, make_user, llm, reply_json, db):  # AC1
+def test_the_llm_writes_the_first_question(
+    start_interview, make_user, llm, reply_json, db
+):  # AC1
     llm.script(reply_json("Tell me about a time you had to learn a new tool quickly.", "behavioral"))
 
     r = start_interview(make_user(), interview_type="behavioral", question_count=3)
@@ -66,7 +68,11 @@ def test_the_llm_writes_the_first_question(start_interview, make_user, llm, repl
     assert current["category"] == "behavioral" and current["position"] == 1
     assert set(current) == {"id", "position", "text", "category", "question_kind", "main_number"}
     [q] = stored_questions(db, r.json()["session"]["id"])
-    assert (q.source, q.prompt_version, q.model) == ("llm", "interviewer_v4", "fake-model")
+    assert (q.source, q.prompt_version, q.model) == (
+        "llm",
+        "interviewer_v17_json",
+        "fake-model",
+    )
     assert len(llm.fake.calls) == 1
 
 
@@ -88,7 +94,13 @@ def test_the_first_call_carries_the_setup_and_the_job_description_as_data(
     [call] = llm.fake.calls
     system, opening = call
     assert system.role == "system" and "4 questions" in system.content and "technical" in system.content
-    assert "<interview_status>" not in opening.content  # the first call has no answer, so no status block yet
+    # The first call has no answer, so its status block (AF1) holds only the planned type: no question counter, no ledger.
+    status = (
+        opening.content.split("<interview_status>")[1]
+        .split("</interview_status>")[0]
+        .strip()
+    )
+    assert status.startswith("This question's type: ") and status.count("\n") == 0
     assert JOB_DESCRIPTION not in system.content
     assert opening.role == "user" and "<job_description>" in opening.content and JOB_DESCRIPTION in opening.content
 
@@ -179,7 +191,9 @@ def test_no_retry_when_too_little_time_is_left(start_interview, make_user, llm, 
     assert_unavailable(r, db)
 
 
-def test_every_call_logs_one_line_without_any_content(start_interview, make_user, llm, reply_json, app_logs):  # AC12
+def test_every_call_logs_one_line_without_any_content(
+    start_interview, make_user, llm, reply_json, app_logs
+):  # AC12
     llm.script(result("garbage"), result(reply_json("What is the CAP theorem?")))
 
     start_interview(make_user(), interview_type="technical", job_description=JOB_DESCRIPTION)
@@ -189,8 +203,15 @@ def test_every_call_logs_one_line_without_any_content(start_interview, make_user
     assert ok.levelno == logging.INFO and "outcome=ok" in ok.getMessage()
     for line in (invalid, ok):
         message = line.getMessage()
-        assert "prompt_version=interviewer_v4" in message and "prompt_tokens=100" in message
-        assert "garbage" not in message and "CAP theorem" not in message and "payments" not in message
+        assert (
+            "prompt_version=interviewer_v17_json" in message
+            and "prompt_tokens=100" in message
+        )
+        assert (
+            "garbage" not in message
+            and "CAP theorem" not in message
+            and "payments" not in message
+        )
 
 
 def test_cache_and_reasoning_tokens_are_logged_when_reported(start_interview, make_user, llm, reply_json, app_logs):

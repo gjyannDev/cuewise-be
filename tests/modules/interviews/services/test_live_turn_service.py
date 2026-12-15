@@ -17,9 +17,12 @@ from app.modules.auth.services.auth_service import AuthService
 from app.modules.interviews.constants.interviews_constants import (
     ACKNOWLEDGEMENTS,
     MAX_ANSWER_LENGTH,
+    InterviewType,
 )
+from app.modules.interviews.constants.interviews_formats import TYPE_CATEGORY
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
+    InterviewQuestion,
     InterviewSession,
 )
 from app.modules.interviews.repositories.interviews_repository import (
@@ -38,6 +41,7 @@ from app.modules.interviews.services.interviews_live_turn_service import (
     SpeakAfterSave,
     TurnStages,
 )
+from app.modules.interviews.utils.interviews_plan_utils import plan_questions
 from tests.fakes.fakes_provider import FakeStream
 
 pytestmark = pytest.mark.anyio
@@ -166,6 +170,25 @@ async def test_a_turn_ends_with_the_saved_reaction_and_next_question_and_saves_a
     next_question = resumed.question_text
     assert last.question_id == resumed.question_id
     assert last.text.endswith(next_question)
+
+
+async def test_the_live_voice_turn_stores_a_typed_main_question(
+    live_turns, started, db
+):  # AC8, EC12
+    _, created = started
+    session_id = uuid.UUID(created["session"]["id"])
+    call = opened(live_turns, created)
+
+    await run_turn(live_turns, call)
+
+    second = db.scalars(
+        select(InterviewQuestion).where(
+            InterviewQuestion.session_id == session_id, InterviewQuestion.position == 2
+        )
+    ).one()
+    expected = plan_questions(InterviewType.behavioral, 3, session_id)[1].question_type
+    assert second.question_type == expected.value
+    assert second.category == TYPE_CATEGORY[expected].value
 
 
 async def test_nothing_the_model_wrote_is_spoken_before_the_save_even_after_a_reset(live_turns, started, llm):  # AC7
@@ -299,8 +322,6 @@ async def test_a_long_answer_that_says_repeat_is_an_answer(live_turns, started, 
 
     assert [type(e) for e in events] == [Acknowledge, SpeakAfterSave]
     assert candidate_rows(db) == 1
-
-
 
 
 async def test_the_completing_turn_is_the_saved_closing_alone(live_turns, started, db):  # EC16

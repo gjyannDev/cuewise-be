@@ -114,7 +114,16 @@ def test_a_write_retry_is_skipped_below_the_retry_minimum(
 
 
 def test_usage_of_both_calls_is_summed_and_every_call_logs_metadata_only(
-    start_interview, make_user, answer, llm, budget, clock, reply_json, decision_json, app_logs, db
+    start_interview,
+    make_user,
+    answer,
+    llm,
+    budget,
+    clock,
+    reply_json,
+    decision_json,
+    app_logs,
+    db,
 ):  # AC10, AC19; the fake clock keeps "30000 left" exact (the real clock needs under 0.5 ms before the decide call)
     owner, session_id, q1 = start(start_interview, make_user)
     secret_note = "Talked about the SECRET-NOTE project."
@@ -134,7 +143,10 @@ def test_usage_of_both_calls_is_summed_and_every_call_logs_metadata_only(
     decide_line = next(line for line in lines if "task=follow_up_decision" in line)
     write_line = next(line for line in lines if "task=interviewer_turn" in line and "SECRET" not in line)
     assert "action=next_question" in decide_line and "gap=-" in decide_line and "budget_left_ms=30000" in decide_line
-    assert "budget_left_ms=" in write_line and "prompt_version=interviewer_v4" in write_line
+    assert (
+        "budget_left_ms=" in write_line
+        and "prompt_version=interviewer_v17_json" in write_line
+    )
     for line in lines:
         assert "SECRET" not in line
     assert json.loads(decision_json())["action"] == "next_question"

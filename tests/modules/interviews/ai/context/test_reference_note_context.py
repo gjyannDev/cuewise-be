@@ -72,14 +72,23 @@ def first_user(built) -> str:
 
 @pytest.mark.parametrize(
     ("task", "version"),
-    [(INTERVIEWER_TASK, "interviewer_v7_json"), (INTERVIEWER_STREAM_TASK, "interviewer_v7")],
+    [
+        (INTERVIEWER_TASK, "interviewer_v18_json"),
+        (INTERVIEWER_STREAM_TASK, "interviewer_v18"),
+    ],
 )
-def test_a_main_question_write_gets_the_notes_after_the_job_description_in_rank_order(task, version):  # AC17
+def test_a_main_question_write_gets_the_notes_after_the_job_description_in_rank_order(
+    task, version
+):  # AC17
     built = CONTEXT_MANAGER.build(task, inputs(notes=tuple(reversed(NOTES))))
 
     assert built.prompt_version == version
     text = first_user(built)
-    assert text.index("</job_description>") < text.index("<reference_notes>") < text.index("</reference_notes>")
+    assert (
+        text.index("</job_description>")
+        < text.index("<reference_notes>")
+        < text.index("</reference_notes>")
+    )
     assert text.index("API design") < text.index("Caching")
     assert built.report.counts["reference_notes"] == 2
     # The roles still alternate: the notes share the job description's message.
@@ -89,18 +98,23 @@ def test_a_main_question_write_gets_the_notes_after_the_job_description_in_rank_
 def test_the_first_question_gets_the_notes_too():  # AC17: the first question is a main-question write
     built = CONTEXT_MANAGER.build(INTERVIEWER_TASK, inputs(n_turns=0))
 
-    assert "<reference_notes>" in first_user(built) and built.prompt_version == "interviewer_v7_json"
+    assert (
+        "<reference_notes>" in first_user(built)
+        and built.prompt_version == "interviewer_v18_json"
+    )
 
 
 @pytest.mark.parametrize(
     ("task", "plain"),
     [
-        (INTERVIEWER_TASK, WindowLedger("interviewer_v4")),
-        (INTERVIEWER_STREAM_TASK, WindowLedger("interviewer_v5", text_replies=True)),
+        (INTERVIEWER_TASK, WindowLedger("interviewer_v17_json")),
+        (INTERVIEWER_STREAM_TASK, WindowLedger("interviewer_v17", text_replies=True)),
     ],
 )
 @pytest.mark.parametrize("n_turns", [0, 1, 4])
-def test_without_notes_the_output_is_exactly_todays(task, plain, n_turns):  # AC17: no-notes prompts unchanged
+def test_without_notes_the_output_is_exactly_todays(
+    task, plain, n_turns
+):  # AC17: no-notes prompts unchanged
     data = inputs(n_turns, notes=())
 
     built = CONTEXT_MANAGER.build(task, data)
@@ -116,7 +130,7 @@ def test_a_follow_up_write_gets_no_notes_and_the_plain_prompt(task):  # AC17
     built = CONTEXT_MANAGER.build(task, data)
 
     assert "<reference_notes>" not in "".join(m.content for m in built.messages)
-    assert built.prompt_version in ("interviewer_v4", "interviewer_v5")
+    assert built.prompt_version in ("interviewer_v17_json", "interviewer_v17")
 
 
 def test_the_decide_call_gets_no_notes():  # AC17
@@ -154,21 +168,25 @@ def test_the_largest_interview_with_six_maximum_notes_keeps_the_notes(task):  # 
 
 def test_over_the_limit_even_without_history_the_notes_go_and_the_question_is_still_written():  # EC26
     data = inputs(n_turns=0)
-    without = WindowLedger("interviewer_v4").build(data, 0)
+    without = WindowLedger("interviewer_v17_json").build(data, 0)
     limit = sum(len(m.content) for m in without.messages) // 4 + 1  # fits without the notes, not with them
-    plain = WindowLedger("interviewer_v4", limit=limit)
-    notes_aware = WithInterviewData(plain, "interviewer_v7_json", "interviewer_v8_json", allowance=0)
+    plain = WindowLedger("interviewer_v17_json", limit=limit)
+    notes_aware = WithInterviewData(
+        plain, "interviewer_v18_json", "interviewer_v8_json", allowance=0
+    )
     manager = ContextManager({"w": Task(default="w", strategies={"w": notes_aware})})
 
     built = manager.build("w", data)
 
-    assert built.prompt_version == "interviewer_v4"
+    assert built.prompt_version == "interviewer_v17_json"
     assert built.messages == without.messages and built.report.counts["reference_notes"] == 0
 
 
 def test_interviews_without_notes_keep_the_plain_limit():  # AC17: the allowance is for notes only
-    plain = WindowLedger("interviewer_v4")
-    notes_aware = WithInterviewData(plain, "interviewer_v7_json", "interviewer_v8_json")
+    plain = WindowLedger("interviewer_v17_json")
+    notes_aware = WithInterviewData(
+        plain, "interviewer_v18_json", "interviewer_v8_json"
+    )
     with_notes = notes_aware.limit_for(inputs())
 
     assert notes_aware.limit_for(inputs(notes=())) == plain.limit == WINDOW_INPUT_LIMIT
@@ -179,8 +197,22 @@ def test_older_history_is_trimmed_before_the_notes():  # AC29: notes are the las
     data = inputs(n_turns=8)
     with_notes = CONTEXT_MANAGER.build(INTERVIEWER_TASK, data)
     limit = with_notes.report.estimated_tokens - 20
-    plain = WindowLedger("interviewer_v4", limit=limit)
-    manager = ContextManager({"w": Task(default="w", strategies={"w": WithInterviewData(plain, "interviewer_v7_json", "interviewer_v8_json", allowance=0)})})
+    plain = WindowLedger("interviewer_v17_json", limit=limit)
+    manager = ContextManager(
+        {
+            "w": Task(
+                default="w",
+                strategies={
+                    "w": WithInterviewData(
+                        plain,
+                        "interviewer_v18_json",
+                        "interviewer_v8_json",
+                        allowance=0,
+                    )
+                },
+            )
+        }
+    )
 
     built = manager.build("w", data)
 
@@ -220,6 +252,6 @@ async def test_a_reset_retry_in_a_stream_reuses_the_same_notes(llm, clock):  # E
     settled = events[-1]
     assert isinstance(settled, Settled)
     written = settled.outcome.written
-    assert written is not None and written.prompt_version == "interviewer_v7"
+    assert written is not None and written.prompt_version == "interviewer_v18"
     first, retry = llm.fake.calls
     assert first == retry and "<reference_notes>" in first[1].content

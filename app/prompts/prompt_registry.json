@@ -436,6 +436,198 @@
       "status": "experiment",
       "route": "interviews/interviewer_turn/profile"
     },
+    "interviewer_v14": {
+      "file": "interviewer_v14.md",
+      "sha256": "9c614c376032bd190af265e000d45b3434d68650233c142a5ac53e1a7a919d27",
+      "date": "2026-12-14",
+      "note": "AF1: v5 plus a question-types section. The app plans each main question's type and sends it in the status block; the model writes that type at the candidate's level.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/plain"
+    },
+    "interviewer_v14_json": {
+      "file": "interviewer_v14_json.md",
+      "sha256": "06bc7f959ba1dc2ed361aebdfee69a9fc549575b71dc0bb34cc5e9ec28cfa9ee",
+      "date": "2026-12-14",
+      "note": "v14 in v4's JSON format (AF1).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/plain"
+    },
+    "interviewer_v15": {
+      "file": "interviewer_v15.md",
+      "sha256": "4e73b0297bc04035376fa49bad308d0e69f9db5f6af5ac3bc4cf06e51c7eada1",
+      "date": "2026-12-14",
+      "note": "AF1: v7 (reference notes) plus the same question-types section as v14.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/notes"
+    },
+    "interviewer_v15_json": {
+      "file": "interviewer_v15_json.md",
+      "sha256": "3360aec9e8aff529d97263d5d20cca76e1870eb7ecf941751f616f8fd47b8bda",
+      "date": "2026-12-14",
+      "note": "v15 in v4's JSON format (AF1).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/notes"
+    },
+    "interviewer_v16": {
+      "file": "interviewer_v16.md",
+      "sha256": "de1e32b77641e780997eb21d4c695d4e5dd1d464ca4aff520e74fb5635ad1767",
+      "date": "2026-12-14",
+      "note": "AF1: v12 (résumé, U5d topic order) plus the same question-types section as v14.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/profile"
+    },
+    "interviewer_v16_json": {
+      "file": "interviewer_v16_json.md",
+      "sha256": "8d2980955df5ddaab5aaa8d6f4a99ba571fac324d57780fcca8afde12132e00b",
+      "date": "2026-12-14",
+      "note": "v16 in v4's JSON format (AF1).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/profile"
+    },
+    "interviewer_v17": {
+      "file": "interviewer_v17.md",
+      "sha256": "3a282a01e3ad08f45ad6da34aa3cea510d1e0ad3c8acd0644b7719abff340f96",
+      "date": "2026-12-15",
+      "note": "AF1 round 2: v14 with sharper type definitions. The eval of v14-v16 wrote concept where opinion was planned and design where concept was planned: opinion now names the sides and the candidate defends one, concept explains the thing itself, and a question that asks what the candidate would build or run is design. Without a type line the section does not apply.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/plain"
+    },
+    "interviewer_v17_json": {
+      "file": "interviewer_v17_json.md",
+      "sha256": "d2aa5cb6660a9b3a5c0bf6540922719486a33cf2b2102f1ba6bba5ecf7a9750f",
+      "date": "2026-12-15",
+      "note": "v17 in v4's JSON format (AF1 round 2).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/plain"
+    },
+    "interviewer_v18": {
+      "file": "interviewer_v18.md",
+      "sha256": "3d2ad2031812f020673b33e33f2c3e2f94e6ab5376b328d4b330ae35e53620df",
+      "date": "2026-12-15",
+      "note": "AF1 round 2: v15 (reference notes) with the same question-types section as v17.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/notes"
+    },
+    "interviewer_v18_json": {
+      "file": "interviewer_v18_json.md",
+      "sha256": "6f7f95ce33caacef9217b251a65c0cf1fcd60b2db7142b2ddcef11f1e493b302",
+      "date": "2026-12-15",
+      "note": "v18 in v4's JSON format (AF1 round 2).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/notes"
+    },
+    "interviewer_v19": {
+      "file": "interviewer_v19.md",
+      "sha256": "a18e5405c3884559979f7a780061661b52a459726841f25fe5f8bec02a855282",
+      "date": "2026-12-15",
+      "note": "AF1 round 2: v16 (résumé, U5d topic order) with the same question-types section as v17.",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_stream/profile"
+    },
+    "interviewer_v19_json": {
+      "file": "interviewer_v19_json.md",
+      "sha256": "ae94a0db1fb61155454504b5c5ca06fb35df04b87470a1b85183d78768a5c007",
+      "date": "2026-12-15",
+      "note": "v19 in v4's JSON format (AF1 round 2).",
+      "variables": [
+        "category_rule",
+        "interview_type",
+        "level",
+        "level_guidance",
+        "question_count",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/interviewer_turn/profile"
+    },
     "job_description_summary_v1": {
       "file": "job_description_summary_v1.md",
       "sha256": "bb69fc2d6741359f173ac936fb70cab9a01ee3db0b4651590101f270cb0e79b4",
@@ -471,14 +663,14 @@
   },
   "routes": {
     "interviews/interviewer_turn": {
-      "plain": "interviewer_v4",
-      "notes": "interviewer_v7_json",
-      "profile": "interviewer_v12_json"
+      "plain": "interviewer_v17_json",
+      "notes": "interviewer_v18_json",
+      "profile": "interviewer_v19_json"
     },
     "interviews/interviewer_stream": {
-      "plain": "interviewer_v5",
-      "notes": "interviewer_v7",
-      "profile": "interviewer_v12"
+      "plain": "interviewer_v17",
+      "notes": "interviewer_v18",
+      "profile": "interviewer_v19"
     },
     "interviews/full_history": "interviewer_v1",
     "interviews/follow_up_decision": "follow_up_decision_v1",

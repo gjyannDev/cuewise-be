@@ -88,6 +88,9 @@ class InterviewQuestion(UUIDPrimaryKeyMixin, Base):
     position: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(32))
+    # QuestionType (story, hypothetical, ...) of a typed main question, copied to its follow-ups. Null for questions
+    # from before AF1 and for custom interviews; a plain string like category, so new values need no migration.
+    question_type: Mapped[str | None] = mapped_column(String(32))
     source: Mapped[str] = mapped_column(
         String(16), default=QuestionSource.llm, server_default=QuestionSource.llm.value
     )
