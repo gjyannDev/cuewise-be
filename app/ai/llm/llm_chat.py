@@ -112,7 +112,9 @@ def complete_structured[T](
         model,
         prompt,
         inputs,
-        lambda bound: bound.with_structured_output(schema, method="json_schema", include_raw=True),
+        lambda bound: bound.with_structured_output(
+            schema, method="json_schema", include_raw=True
+        ),
         max_tokens=max_tokens,
         budget_seconds=budget_seconds,
         labels=labels,
@@ -146,7 +148,11 @@ def _run(
     clock: Callable[[], float],
     sleep: Callable[[float], None],
 ) -> tuple[Any, LLMResult]:
-    per_call_timeout = timeout_seconds if timeout_seconds is not None else ai_settings.llm.timeout_seconds
+    per_call_timeout = (
+        timeout_seconds
+        if timeout_seconds is not None
+        else ai_settings.llm.timeout_seconds
+    )
     policy = RetryPolicy(
         max_retries=ai_settings.llm.max_retries if max_retries is None else max_retries,
         task="chat",
@@ -156,8 +162,12 @@ def _run(
     )
     chain = as_chain(model)
     tracer = _tracer_of(model)
-    params: dict[str, int | float] = {"max_tokens": max_tokens} | ({"temperature": temperature} if temperature is not None else {})
-    trace = ChatTrace(tracer, labels, params, prompt_link) if tracer is not None else None
+    params: dict[str, int | float] = {"max_tokens": max_tokens} | (
+        {"temperature": temperature} if temperature is not None else {}
+    )
+    trace = (
+        ChatTrace(tracer, labels, params, prompt_link) if tracer is not None else None
+    )
     config = {"callbacks": [trace]} if trace is not None else None
     temperature_update = {"temperature": temperature} if temperature is not None else {}
 
@@ -167,16 +177,29 @@ def _run(
         # drops the bound kwargs (test_langchain_behaviour.py). The timeout never runs past the time left.
         # `max_output_tokens` is the Gemini integration's name for the token cap.
         limited = member.model_copy(
-            update={"timeout": min(per_call_timeout, remaining), "max_output_tokens": max_tokens} | temperature_update
+            update={
+                "timeout": min(per_call_timeout, remaining),
+                "max_output_tokens": max_tokens,
+            }
+            | temperature_update
         )
         try:
             output = (prompt | finish(limited)).invoke(dict(inputs), config=config)  # type: ignore[arg-type]
-        except Exception as exc:  # every vendor/framework error leaves ai as an LLMError
+        except (
+            Exception
+        ) as exc:  # every vendor/framework error leaves ai as an LLMError
             raise to_llm_error(exc) from exc
         message = output["raw"] if isinstance(output, dict) else output
         if not isinstance(message, AIMessage) or not message.text.strip():
-            finish_reason = message.response_metadata.get("finish_reason") if isinstance(message, AIMessage) else None
-            raise LLMBadResponseError("LLM returned an empty message", finish_reason=_finish_reason(finish_reason))
+            finish_reason = (
+                message.response_metadata.get("finish_reason")
+                if isinstance(message, AIMessage)
+                else None
+            )
+            raise LLMBadResponseError(
+                "LLM returned an empty message",
+                finish_reason=_finish_reason(finish_reason),
+            )
         return output, message
 
     def attempt(remaining: float) -> tuple[Any, AIMessage, str, BaseChatModel]:
@@ -203,13 +226,21 @@ def _run(
 
     task = labels.get("task")
     try:
-        done = policy.call(attempt, budget=budget_seconds, task=task if isinstance(task, str) else None)
+        done = policy.call(
+            attempt, budget=budget_seconds, task=task if isinstance(task, str) else None
+        )
     except LLMError as exc:
         if trace is not None:
             trace.fail(exc)
         raise
     output, message, provider, answered = done.value
-    result = _result(message, answered, provider=provider, attempts=done.attempts, latency_ms=done.latency_ms)
+    result = _result(
+        message,
+        answered,
+        provider=provider,
+        attempts=done.attempts,
+        latency_ms=done.latency_ms,
+    )
     if trace is not None:
         trace.succeed(result)
     return output, result
@@ -223,7 +254,14 @@ def _tracer_of(model: ChatModel):
     return handle.tracer if handle is not None and handle.tracer.enabled else None
 
 
-def _result(message: AIMessage, model: BaseChatModel, *, provider: str, attempts: int, latency_ms: int) -> LLMResult:
+def _result(
+    message: AIMessage,
+    model: BaseChatModel,
+    *,
+    provider: str,
+    attempts: int,
+    latency_ms: int,
+) -> LLMResult:
     usage = message.usage_metadata or {}
     output_details = usage.get("output_token_details") or {}
     input_details = usage.get("input_token_details") or {}
