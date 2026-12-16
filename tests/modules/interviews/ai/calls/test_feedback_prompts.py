@@ -18,7 +18,7 @@ from app.modules.interviews.constants.interviews_constants import (
     QUOTE_MAX_LENGTH,
     QUOTE_MIN_LENGTH,
     REASON_MAX_LENGTH,
-    Criterion,
+    V1_CRITERIA,
     InterviewType,
     JobRole,
     Level,
@@ -49,15 +49,21 @@ def test_every_prompt_has_its_own_role_line():  # the test fakes route calls by 
         for name in prompt_registry().versions
         if prompt_registry().entry(name).status != "archived"  # a new version keeps its role line, the old one is archived
     ]
-    feedback = [prompt_registry().text(v).splitlines()[1].split("{{")[0] for v in ("feedback_score_v3", "feedback_write_v2")]
+    feedback = {
+        v: prompt_registry().text(v).splitlines()[1].split("{{")[0]
+        for v in ("feedback_score_v3", "feedback_write_v2")
+    }
 
-    for marker in feedback:
-        assert len(marker) > 20 and role_lines.count(marker) == 1
+    for version, marker in feedback.items():
+        # v3 (untyped) and v4 (typed) are both live and share their role line on purpose: the fixture routes both to
+        # the score reply.
+        expected = 2 if version == "feedback_score_v3" else 1
+        assert len(marker) > 20 and role_lines.count(marker) == expected
 
 
 def test_the_rubric_anchors_five_levels_for_every_criterion_and_both_level_groups():
     assert FEEDBACK_RUBRIC.version == FEEDBACK_RUBRIC_VERSION
-    assert set(FEEDBACK_RUBRIC.criteria) == set(Criterion)
+    assert set(FEEDBACK_RUBRIC.criteria) == V1_CRITERIA
     for criterion, entry in FEEDBACK_RUBRIC.criteria.items():
         assert criterion in CATEGORY_CRITERIA[entry.category]
         assert sorted(entry.levels) == [1, 2, 3, 4, 5] and all(text.strip() for text in entry.levels.values())
@@ -94,7 +100,7 @@ def test_the_score_prompt_renders_fully_with_only_the_interviews_criteria(level,
     wanted = {c for category in categories for c in CATEGORY_CRITERIA[category]}
     assert "{{" not in text
     assert all(f'"{c.value}"' in text for c in wanted)
-    assert all(f'"{c.value}"' not in text for c in set(Criterion) - wanted)
+    assert all(f'"{c.value}"' not in text for c in set(V1_CRITERIA) - wanted)
     group = {Level.intern: LevelGroup.early, Level.junior: LevelGroup.early}.get(level, LevelGroup.experienced)
     for c in wanted:
         assert FEEDBACK_RUBRIC.criteria[c].expectations[group] in text
@@ -139,7 +145,8 @@ def test_the_registry_is_valid_and_the_feedback_routes_send_the_new_versions():
     registry = prompt_registry()
 
     assert registry.validate() == []
-    assert registry.route("interviews/feedback_score") == "feedback_score_v3"
+    assert registry.route("interviews/feedback_score", "untyped") == "feedback_score_v3"
+    assert registry.route("interviews/feedback_score", "typed") == "feedback_score_v4"
     assert registry.route("interviews/feedback_write") == "feedback_write_v2"
 
 

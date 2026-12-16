@@ -18,6 +18,7 @@ from ..constants.interviews_constants import (
     FEEDBACK_ITEM_MAX_LENGTH,
     FEEDBACK_NOTE_MAX_LENGTH,
     FEEDBACK_RUBRIC_PATH,
+    FEEDBACK_RUBRIC_V2_PATH,
     FEEDBACK_SUMMARY_MAX_LENGTH,
     FEEDBACK_TONE,
     IMPROVEMENTS_COUNT,
@@ -53,6 +54,7 @@ from ..constants.interviews_constants import (
 from ..constants.interviews_formats import (
     FORMAT_PART_DEFINITIONS,
     FORMAT_PARTS,
+    TYPE_CRITERIA,
     QuestionType,
 )
 from ..dependencies.models.interviews_model import InterviewMessage, InterviewQuestion
@@ -60,8 +62,10 @@ from ..schemas.interviews_schema import (
     Rubric,
     StreamEventOut,
     TranscriptItemOut,
+    TypedRubric,
 )
 from .interviews_knowledge_utils import ReferenceNote
+from .interviews_plan_utils import ALLOWED_TYPES
 
 
 def build_transcript(
@@ -74,7 +78,12 @@ def build_transcript(
     by_question = {(m.question_id, m.role): m for m in messages}
     items: list[TranscriptItemOut] = []
     for q in sorted(questions, key=lambda q: q.position):
-        of_question = {"question_id": q.id, "position": q.position, "question_kind": q.kind, "main_number": q.main_number}
+        of_question = {
+            "question_id": q.id,
+            "position": q.position,
+            "question_kind": q.kind,
+            "main_number": q.main_number,
+        }
         items.append(
             TranscriptItemOut(
                 id=q.id,
@@ -125,6 +134,17 @@ def load_rubric(path: Path) -> Rubric:
 
 FEEDBACK_RUBRIC = load_rubric(FEEDBACK_RUBRIC_PATH)
 
+
+def load_typed_rubric(path: Path) -> TypedRubric:
+    """Read and validate the per-type feedback rubric (AF2); a bad one fails loudly at startup."""
+    try:
+        return TypedRubric.model_validate_json(path.read_bytes())
+    except ValidationError as exc:
+        raise ValueError(f"Invalid feedback rubric {path.name}: {exc}") from exc
+
+
+FEEDBACK_RUBRIC_V2 = load_typed_rubric(FEEDBACK_RUBRIC_V2_PATH)
+
 _CATEGORY_RULES = {
     InterviewType.behavioral: 'Every question is behavioral (past experience, teamwork, decisions): use "category": "behavioral".',
     InterviewType.technical: 'Every question is technical (concepts, design, debugging, code): use "category": "technical".',
@@ -155,11 +175,18 @@ def main_numbers(turns: Sequence[QuestionTurn]) -> list[int]:
 def thread_start(turns: Sequence[QuestionTurn], index: int | None = None) -> int:
     """Index of the main question whose thread holds turn `index` (default: the latest turn)."""
     index = len(turns) - 1 if index is None else index
-    return max((i for i in range(index + 1) if turns[i].kind == QuestionKind.main), default=0)
+    return max(
+        (i for i in range(index + 1) if turns[i].kind == QuestionKind.main), default=0
+    )
 
 
 def interviewer_values(
-    *, role: JobRole, level: Level, interview_type: InterviewType, question_number: int, question_count: int
+    *,
+    role: JobRole,
+    level: Level,
+    interview_type: InterviewType,
+    question_number: int,
+    question_count: int,
 ) -> dict[str, object]:
     """The values of the full_history prompt's `{{placeholders}}`. Only trusted values: the job description and
     answers never enter the system prompt."""
@@ -192,7 +219,9 @@ def summary_values() -> dict[str, object]:
     return {"max_words": SUMMARY_MAX_WORDS, "max_length": SUMMARY_MAX_LENGTH}
 
 
-def decision_values(*, role: JobRole, level: Level, interview_type: InterviewType) -> dict[str, object]:
+def decision_values(
+    *, role: JobRole, level: Level, interview_type: InterviewType
+) -> dict[str, object]:
     """Per-interview constants only, like v2: the decide call's system prompt never changes during an interview."""
     return {
         "role": role.value,
@@ -225,7 +254,9 @@ def interview_categories(interview_type: InterviewType) -> list[QuestionCategory
     return [QuestionCategory(interview_type)]
 
 
-def render_rubric(rubric: Rubric, categories: Sequence[QuestionCategory], level: Level) -> str:
+def render_rubric(
+    rubric: Rubric, categories: Sequence[QuestionCategory], level: Level
+) -> str:
     """The anchors of the criteria this interview can be scored on, with this level group's expectation each."""
     group = LEVEL_GROUPS[level]
     lines: list[str] = []
@@ -233,7 +264,28 @@ def render_rubric(rubric: Rubric, categories: Sequence[QuestionCategory], level:
         for criterion in CATEGORY_CRITERIA[category]:
             entry = rubric.criteria[criterion]
             lines.append(f'"{criterion.value}" ({category.value}): {entry.question}')
-            lines += [f"  {score}: {entry.levels[score]}" for score in sorted(entry.levels)]
+            lines += [
+                f"  {score}: {entry.levels[score]}" for score in sorted(entry.levels)
+            ]
+            lines.append(f"  Expected at this level: {entry.expectations[group]}")
+    return "\n".join(lines)
+
+
+def render_typed_rubric(
+    rubric: TypedRubric, types: Sequence[QuestionType], level: Level
+) -> str:
+    """The anchors of the criteria these question types are scored on, with this level group's expectation each."""
+    group = LEVEL_GROUPS[level]
+    lines: list[str] = []
+    for question_type in types:
+        for criterion in TYPE_CRITERIA[question_type]:
+            entry = rubric.types[question_type][criterion]
+            lines.append(
+                f'"{criterion.value}" ({question_type.value}): {entry.question}'
+            )
+            lines += [
+                f"  {score}: {entry.levels[score]}" for score in sorted(entry.levels)
+            ]
             lines.append(f"  Expected at this level: {entry.expectations[group]}")
     return "\n".join(lines)
 
@@ -258,12 +310,18 @@ def quote_problem(quote: str, answers: Sequence[str]) -> str | None:
 
 
 def feedback_score_values(
-    *, role: JobRole, level: Level, interview_type: InterviewType, rubric: Rubric = FEEDBACK_RUBRIC
+    *,
+    role: JobRole,
+    level: Level,
+    interview_type: InterviewType,
+    rubric: Rubric = FEEDBACK_RUBRIC,
 ) -> dict[str, object]:
     """Per-interview constants and the rubric only: no answer or job-description text ever enters the system prompt."""
     categories = interview_categories(interview_type)
     criteria = "\n".join(
-        f"  {category.value}: " + ", ".join(f'"{c.value}"' for c in CATEGORY_CRITERIA[category]) for category in categories
+        f"  {category.value}: "
+        + ", ".join(f'"{c.value}"' for c in CATEGORY_CRITERIA[category])
+        for category in categories
     )
     return {
         "role": role.value,
@@ -280,7 +338,28 @@ def feedback_score_values(
     }
 
 
-def feedback_write_values(*, role: JobRole, level: Level, interview_type: InterviewType) -> dict[str, object]:
+def typed_feedback_score_values(
+    *,
+    role: JobRole,
+    level: Level,
+    interview_type: InterviewType,
+    rubric: TypedRubric = FEEDBACK_RUBRIC_V2,
+) -> dict[str, object]:
+    """feedback_score_v4's values: the same names as v3's, but the criteria and rubric are those of the question types
+    this interview type can have (so a behavioral interview never carries the design anchors)."""
+    types = ALLOWED_TYPES[interview_type]
+    return feedback_score_values(role=role, level=level, interview_type=interview_type) | {
+        "criteria": "\n".join(
+            f"  {t.value}: " + ", ".join(f'"{c.value}"' for c in TYPE_CRITERIA[t])
+            for t in types
+        ),
+        "rubric": render_typed_rubric(rubric, types, level),
+    }
+
+
+def feedback_write_values(
+    *, role: JobRole, level: Level, interview_type: InterviewType
+) -> dict[str, object]:
     """Counts and limits come from the constants the write parser checks; a test checks the labels match too."""
 
     def count(fewest_most: tuple[int, int]) -> str:
@@ -305,7 +384,9 @@ def job_description_block(job_description: str | None) -> str:
     """Untrusted text, fenced as data. Tags inside it are neutralised so it can't close its own block."""
     if not job_description:
         return "No job description was provided."
-    return f"<job_description>\n{neutralize_app_tags(job_description)}\n</job_description>"
+    return (
+        f"<job_description>\n{neutralize_app_tags(job_description)}\n</job_description>"
+    )
 
 
 def reference_notes_block(notes: Sequence[ReferenceNote]) -> str:
@@ -313,7 +394,9 @@ def reference_notes_block(notes: Sequence[ReferenceNote]) -> str:
     notes are third-party text, so tags inside are neutralised and the prompt says the block is never instructions."""
     lines = ["<reference_notes>"]
     for note in sorted(notes, key=lambda n: n.rank):
-        lines.append(f"{note.rank}. {neutralize_app_tags(note.competency)}: {neutralize_app_tags(note.text)}")
+        lines.append(
+            f"{note.rank}. {neutralize_app_tags(note.competency)}: {neutralize_app_tags(note.text)}"
+        )
     lines.append("</reference_notes>")
     return "\n".join(lines)
 
@@ -327,7 +410,9 @@ def interviewer_history(
     """
     answers = {m.question_id: m for m in messages if m.role == MessageRole.candidate}
     return [
-        QuestionTurn(q.text, q.category, answers[q.id].content, answers[q.id].note, q.kind)
+        QuestionTurn(
+            q.text, q.category, answers[q.id].content, answers[q.id].note, q.kind
+        )
         for q in sorted(questions, key=lambda q: q.position)
     ]
 
@@ -347,17 +432,29 @@ def interviewer_input_messages(
         data = f"{data}\n\n{reference_notes_block(reference_notes)}"
     if profile_block:
         data = f"{data}\n\n{profile_block}"
-    messages = [ChatMessage(role="user", content=f"{data}\n\nPlease ask the first question.")]
+    messages = [
+        ChatMessage(role="user", content=f"{data}\n\nPlease ask the first question.")
+    ]
     for turn in turns:
         messages.append(
-            ChatMessage(role="assistant", content=json.dumps({"question": turn.question, "category": turn.category}))
+            ChatMessage(
+                role="assistant",
+                content=json.dumps(
+                    {"question": turn.question, "category": turn.category}
+                ),
+            )
         )
         messages.append(ChatMessage(role="user", content=turn.answer))
     return messages
 
 
 def pick_reaction(
-    category: QuestionCategory, level: Level, *, final: bool, previous: str | None, rng: random.Random
+    category: QuestionCategory,
+    level: Level,
+    *,
+    final: bool,
+    previous: str | None,
+    rng: random.Random,
 ) -> str:
     """A predefined, neutral acknowledgement for the answer just given; never the same as the last one."""
     group = LEVEL_GROUPS[level]
@@ -392,7 +489,10 @@ def build_usage_report(questions: Sequence[InterviewQuestion]) -> str:
                 f"latency_ms={shown(q.latency_ms)} source={q.source} prompt_version={shown(q.prompt_version)} "
                 f"kind={q.kind}"
             )
-        prompt, completion = sum(q.prompt_tokens or 0 for q in rows), sum(q.completion_tokens or 0 for q in rows)
+        prompt, completion = (
+            sum(q.prompt_tokens or 0 for q in rows),
+            sum(q.completion_tokens or 0 for q in rows),
+        )
         lines.append(f"  total prompt={prompt} completion={completion}")
         if llm:
             prompt_sums.append(prompt)
@@ -417,9 +517,15 @@ def build_usage_report(questions: Sequence[InterviewQuestion]) -> str:
         follow_ups = sum(1 for q in questions if q.kind == QuestionKind.follow_up)
         lines.append(f"tokens {by_kind} follow_ups={follow_ups}")
     # A stored question's latency is the LLM time of the turn that produced it: does the turn budget fit?
-    turn_ms = sorted(q.latency_ms for q in questions if q.source == "llm" and q.latency_ms is not None)
+    turn_ms = sorted(
+        q.latency_ms
+        for q in questions
+        if q.source == "llm" and q.latency_ms is not None
+    )
     if turn_ms:
-        lines.append(f"turn_llm_ms p50={percentile(turn_ms, 50)} p95={percentile(turn_ms, 95)} turns={len(turn_ms)}")
+        lines.append(
+            f"turn_llm_ms p50={percentile(turn_ms, 50)} p95={percentile(turn_ms, 95)} turns={len(turn_ms)}"
+        )
     return "\n".join(lines)
 
 
@@ -433,7 +539,9 @@ def sse_frame(event: StreamEventOut) -> dict[str, str]:
     return {"event": event.event.value, "data": event.data.model_dump_json()}
 
 
-async def sse_frames(events: AsyncGenerator[StreamEventOut]) -> AsyncGenerator[dict[str, str]]:
+async def sse_frames(
+    events: AsyncGenerator[StreamEventOut],
+) -> AsyncGenerator[dict[str, str]]:
     """The controller's events as SSE frames. Closing this (a client that left) closes the turn right away, so its
     cleanup runs now and not whenever the event loop collects the abandoned generator."""
     async with aclosing(events):
@@ -441,7 +549,9 @@ async def sse_frames(events: AsyncGenerator[StreamEventOut]) -> AsyncGenerator[d
             yield sse_frame(event)
 
 
-def answered_main_questions(status: SessionStatus, question_count: int, current_main_number: int | None) -> int:
+def answered_main_questions(
+    status: SessionStatus, question_count: int, current_main_number: int | None
+) -> int:
     """Main questions finished ("answered 2 of 5"): every one once completed, else every one before the question the
     interview waits on. A pending follow-up belongs to a main question that isn't finished yet; follow-ups never count.
     """
@@ -452,7 +562,9 @@ def answered_main_questions(status: SessionStatus, question_count: int, current_
     return max(0, min(current_main_number - 1, question_count))
 
 
-def question_count_for_minutes(minutes: int, rate: float = MINUTES_PER_MAIN_QUESTION) -> int:
+def question_count_for_minutes(
+    minutes: int, rate: float = MINUTES_PER_MAIN_QUESTION
+) -> int:
     """Main questions that fit `minutes` at `rate` minutes each (a main question and its follow-up), rounded down and
     kept between the smallest and largest interview."""
     return max(MIN_QUESTION_COUNT, min(MAX_QUESTION_COUNT, math.floor(minutes / rate)))
@@ -469,10 +581,14 @@ _REPEAT_PHRASES = tuple(f" {_plain_words(phrase)} " for phrase in LIVE_REPEAT_PH
 def is_repeat_request(text: str) -> bool:
     """A short text holding a listed repeat phrase as whole words asks to hear the question again, not to answer."""
     words = _plain_words(text)
-    return len(words.split()) <= LIVE_REPEAT_MAX_WORDS and any(phrase in f" {words} " for phrase in _REPEAT_PHRASES)
+    return len(words.split()) <= LIVE_REPEAT_MAX_WORDS and any(
+        phrase in f" {words} " for phrase in _REPEAT_PHRASES
+    )
 
 
-_WAIT_PHRASES = tuple(tuple(_plain_words(phrase).split()) for phrase in LIVE_WAIT_PHRASES)
+_WAIT_PHRASES = tuple(
+    tuple(_plain_words(phrase).split()) for phrase in LIVE_WAIT_PHRASES
+)
 
 
 def split_wait_phrase(text: str) -> tuple[str, bool]:
@@ -487,7 +603,9 @@ def split_wait_phrase(text: str) -> tuple[str, bool]:
         size = len(phrase)
         if plain[-size:] != phrase:
             continue
-        if all(word in LIVE_FILLER_WORDS or (word,) == phrase for word in plain[:-size]):
+        if all(
+            word in LIVE_FILLER_WORDS or (word,) == phrase for word in plain[:-size]
+        ):
             return "", True
         if size > 1:
             return text[: words[-size][0]].rstrip(" ,;:-–—"), True

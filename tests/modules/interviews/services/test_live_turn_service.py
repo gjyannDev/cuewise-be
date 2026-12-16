@@ -191,6 +191,26 @@ async def test_the_live_voice_turn_stores_a_typed_main_question(
     assert second.category == TYPE_CATEGORY[expected].value
 
 
+async def test_the_live_voice_turn_decides_with_v2_and_the_threads_type(
+    live_turns, started, db, llm, decision_json
+):  # AF2 EC12
+    llm.script_decide(decision_json("follow_up", "partial_answer"))
+    _, created = started
+    session_id = uuid.UUID(created["session"]["id"])
+    call = opened(live_turns, created)
+    first_type = plan_questions(InterviewType.behavioral, 3, session_id)[0].question_type
+
+    await run_turn(live_turns, call)
+
+    follow_up = db.scalars(
+        select(InterviewQuestion).where(
+            InterviewQuestion.session_id == session_id, InterviewQuestion.position == 2
+        )
+    ).one()
+    assert follow_up.decision_prompt_version == "follow_up_decision_v2"
+    assert f"This question's type: {first_type.value}." in llm.decide.calls[-1][-1].content
+
+
 async def test_nothing_the_model_wrote_is_spoken_before_the_save_even_after_a_reset(live_turns, started, llm):  # AC7
     _, created = started
     call = opened(live_turns, created)

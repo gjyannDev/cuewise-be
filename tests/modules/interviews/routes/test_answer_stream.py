@@ -265,7 +265,7 @@ def test_a_follow_up_streams_no_reaction(
     stream_answer, started, db, llm, decision_json
 ):  # EC13
     owner, session_id, q1 = started
-    llm.script_decide(decision_json("follow_up", "missing_result"))
+    llm.script_decide(decision_json("follow_up", "partial_answer"))
     llm.script(follow_up_json())
 
     turn = stream_answer(owner, session_id, q1["id"])
@@ -280,7 +280,7 @@ def test_a_follow_up_that_cannot_be_written_ends_the_turn_in_an_error(
     stream_answer, started, db, llm, decision_json
 ):  # EC3, EC14: no fallback question is asked any more
     owner, session_id, q1 = started
-    llm.script_decide(decision_json("follow_up", "missing_result"))
+    llm.script_decide(decision_json("follow_up", "partial_answer"))
     # Invalid in both formats (two questions): both drafts are taken back, then the turn fails.
     llm.script(follow_up_json("What happened? And why?"), follow_up_json("What did you do? And then?"))
 

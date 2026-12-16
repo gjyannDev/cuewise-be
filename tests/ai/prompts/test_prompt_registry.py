@@ -171,8 +171,8 @@ def test_the_real_registry_is_consistent():  # AC1, AC5
 
     assert registry.validate() == []
     assert (
-        len(list(PROMPTS_DIR.glob("*.md"))) == 41
-    )  # C3 added feedback_score_v3 and feedback_write_v2; U5d added interviewer_v11, v12, v13 and their JSON twins; AF0 added format_parts_v1; AF1 added interviewer_v14-v19 and their JSON twins
+        len(list(PROMPTS_DIR.glob("*.md"))) == 43
+    )  # C3 added feedback_score_v3 and feedback_write_v2; U5d added interviewer_v11, v12, v13 and their JSON twins; AF0 added format_parts_v1; AF1 added interviewer_v14-v19 and their JSON twins; AF2 added feedback_score_v4 and follow_up_decision_v2
 
 
 # --- helpers that patch the fixture's files ---

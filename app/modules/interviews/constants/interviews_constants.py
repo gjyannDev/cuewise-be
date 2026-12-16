@@ -106,6 +106,13 @@ class FollowUpGap(StrEnum):
     no_how = "no_how"
     no_example = "no_example"
     partial_answer = "partial_answer"
+    # AF2: the gaps of typed questions (which type may use which is TYPE_GAPS in interviews_formats).
+    no_approach = "no_approach"
+    no_validation = "no_validation"
+    no_reason = "no_reason"
+    missing_context = "missing_context"
+    no_why = "no_why"
+    no_obstacle = "no_obstacle"
 
 
 class MessageKind(StrEnum):
@@ -161,6 +168,10 @@ class Criterion(StrEnum):
     depth = "depth"
     trade_offs = "trade_offs"
     clarity = "clarity"
+    # AF2: the criteria of typed questions (which type uses which is TYPE_CRITERIA in interviews_formats).
+    judgment = "judgment"
+    reasoning = "reasoning"
+    example = "example"
 
 
 # Bank and reference-note role tag: a question or note tagged "general" is eligible for every JobRole.
@@ -248,15 +259,17 @@ JOB_TERMS = (
 )
 JOB_TERMS_MIN_HITS = 3
 # The one text of the retryable error (start, answer, streamed answer): generic, no vendor or provider named.
-INTERVIEWER_UNAVAILABLE_MESSAGE = "The interviewer couldn't write the next question right now. Please try again."
-JOB_URL_UNREACHABLE_MESSAGE = "We couldn't open that link. Please paste the job description instead."
+INTERVIEWER_UNAVAILABLE_MESSAGE = (
+    "The interviewer couldn't write the next question right now. Please try again."
+)
+JOB_URL_UNREACHABLE_MESSAGE = (
+    "We couldn't open that link. Please paste the job description instead."
+)
 JOB_URL_UNREADABLE_MESSAGE = "We couldn't read a job description from that page. Please paste the job description instead."
 # Paste fallback for sites that block our fetch: the candidate copies the whole page from their own browser. A page's
 # clipboard HTML can be large (inline styles), so the cap matches the fetch byte cap rather than the 2000-char result.
 JOB_PASTE_MAX_CHARS = 1_000_000
-JOB_TEXT_UNREADABLE_MESSAGE = (
-    "We couldn't find a job description in what you pasted. Please paste just the job description into the box."
-)
+JOB_TEXT_UNREADABLE_MESSAGE = "We couldn't find a job description in what you pasted. Please paste just the job description into the box."
 # A start with use_profile and no stored profile (resume-aware-interview AC2).
 PROFILE_REQUIRED_MESSAGE = (
     "This interview is set to use your résumé, but you haven't uploaded one yet. Upload a résumé first, "
@@ -580,7 +593,9 @@ ACKNOWLEDGEMENTS: tuple[str, ...] = (
 )
 LIVE_OPENING_LINE = "Hello, let's begin."
 LIVE_OUTAGE_LINE = "I'm having trouble on my side. Please rejoin in a moment and we'll pick up from this question."
-LIVE_NO_INTERVIEW_LINE = "This interview isn't open anymore. Please start or resume one from your list."
+LIVE_NO_INTERVIEW_LINE = (
+    "This interview isn't open anymore. Please start or resume one from your list."
+)
 # U8b2b: a short answer containing one of these phrases is a request to hear the question again, not an answer.
 # A false repeat costs one repeated question; a missed one saves "can you repeat that?" and moves the interview on.
 LIVE_REPEAT_PHRASES: tuple[str, ...] = (
@@ -617,7 +632,22 @@ LIVE_WAIT_PHRASES: tuple[str, ...] = (
 # Words that carry no answer when they are all that comes before a wait phrase ("Hmm, give me a second", "Oh wait"): the
 # phrase then stands alone, so nothing is gathered and a one-word phrase still counts. Lowercase, without punctuation.
 LIVE_FILLER_WORDS: frozenset[str] = frozenset(
-    {"um", "uh", "er", "ah", "oh", "hmm", "hm", "mm", "okay", "ok", "so", "well", "right", "alright"}
+    {
+        "um",
+        "uh",
+        "er",
+        "ah",
+        "oh",
+        "hmm",
+        "hm",
+        "mm",
+        "okay",
+        "ok",
+        "so",
+        "well",
+        "right",
+        "alright",
+    }
 )
 
 # --- End-of-interview feedback: a score call (closed JSON), then a write call (plain text) ---
@@ -635,6 +665,8 @@ CATEGORY_CRITERIA: dict[QuestionCategory, tuple[Criterion, ...]] = {
         Criterion.clarity,
     ),
 }
+# The criteria feedback_rubric_v1 covers (by category); the AF2 criteria belong to rubric v2 only.
+V1_CRITERIA = frozenset(c for criteria in CATEGORY_CRITERIA.values() for c in criteria)
 SCORE_MIN = 1
 SCORE_MAX = 5
 # The code pre-check (no LLM call): a main question's answer of this many words is substantive, and at least this share
@@ -682,6 +714,9 @@ FEEDBACK_CHECKS = {
 # Ground truth for every score: never edit a shipped version in place, stored feedback names it.
 FEEDBACK_RUBRIC_VERSION = "feedback_rubric_v1"
 FEEDBACK_RUBRIC_PATH = MODULE_DIR / "data" / f"{FEEDBACK_RUBRIC_VERSION}.json"
+# AF2: the rubric of typed interviews, by question type. Untyped interviews keep v1.
+FEEDBACK_RUBRIC_V2_VERSION = "feedback_rubric_v2"
+FEEDBACK_RUBRIC_V2_PATH = MODULE_DIR / "data" / f"{FEEDBACK_RUBRIC_V2_VERSION}.json"
 # Estimated tokens. The largest allowed interview (10 main questions with 2 follow-ups each, 500-character questions,
 # 2,000-character answers) plus the prompt and rubric is about 22,000; nothing can be dropped, so over this it fails.
 FEEDBACK_SCORE_INPUT_LIMIT = 25000
@@ -702,6 +737,9 @@ CRITERION_LABELS: dict[Criterion, str] = {
     Criterion.depth: "Depth",
     Criterion.trade_offs: "Trade-offs",
     Criterion.clarity: "Clarity",
+    Criterion.judgment: "Judgment",
+    Criterion.reasoning: "Reasoning",
+    Criterion.example: "Example",
 }
 # The template text's advice when the write call fails: one practical tip per criterion (each under the item limit).
 CRITERION_TIPS: dict[Criterion, str] = {
@@ -713,6 +751,9 @@ CRITERION_TIPS: dict[Criterion, str] = {
     Criterion.depth: "Explain how it works underneath, not only what it is called.",
     Criterion.trade_offs: "Name an alternative you considered and why you chose one over the other.",
     Criterion.clarity: "Start with a one-sentence answer, then add the detail in a clear order.",
+    Criterion.judgment: "Say what you would check or do first, and why that order makes sense.",
+    Criterion.reasoning: "Give the reason behind your position, not only the position.",
+    Criterion.example: "Back your point with one concrete example from real work.",
 }
 
 # --- Knowledge-base RAG (Slice 8a): reference notes picked once at interview start, stored per interview ---

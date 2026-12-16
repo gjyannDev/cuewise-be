@@ -30,6 +30,8 @@ from app.modules.interviews.constants.interviews_constants import (
     CRITERION_TIPS,
     FEEDBACK_ITEM_MAX_LENGTH,
     FEEDBACK_NOTE_MAX_LENGTH,
+    FEEDBACK_RUBRIC_V2_VERSION,
+    FEEDBACK_RUBRIC_VERSION,
     FEEDBACK_SUMMARY_MAX_LENGTH,
     IMPROVEMENTS_COUNT,
     IMPROVEMENTS_LABEL,
@@ -49,6 +51,10 @@ from app.modules.interviews.constants.interviews_constants import (
     MessageRole,
     QuestionCategory,
     QuestionKind,
+)
+from app.modules.interviews.constants.interviews_formats import (
+    TYPE_CRITERIA,
+    QuestionType,
 )
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewMessage,
@@ -72,6 +78,8 @@ class FeedbackThread(NamedTuple):
     category: QuestionCategory
     question: str
     turns: tuple[ThreadTurn, ...]
+    # AF2: the main question's type (follow-ups share it); None for a question from before AF1 or a custom interview.
+    question_type: QuestionType | None = None
 
 
 def build_threads(
@@ -88,12 +96,26 @@ def build_threads(
         if turn.kind == QuestionKind.main or not threads:
             threads.append(
                 FeedbackThread(
-                    q.main_number, QuestionCategory(q.category), q.text, (turn,)
+                    q.main_number,
+                    QuestionCategory(q.category),
+                    q.text,
+                    (turn,),
+                    QuestionType(q.question_type) if q.question_type else None,
                 )
             )
         else:
             threads[-1] = threads[-1]._replace(turns=(*threads[-1].turns, turn))
     return threads
+
+
+def is_typed(threads: Sequence[FeedbackThread]) -> bool:
+    """AF2: an interview of typed questions is scored by type (rubric v2); no interview mixes typed and untyped ones."""
+    return bool(threads) and threads[0].question_type is not None
+
+
+def rubric_version(threads: Sequence[FeedbackThread]) -> str:
+    """The rubric these threads are scored with, stored on the feedback row."""
+    return FEEDBACK_RUBRIC_V2_VERSION if is_typed(threads) else FEEDBACK_RUBRIC_VERSION
 
 
 def assess_evidence(threads: Sequence[FeedbackThread]) -> bool:
@@ -172,7 +194,11 @@ def parse_score_reply(raw: str, threads: Sequence[FeedbackThread]) -> ScoreResul
 
 
 def _question_score(raw: _RawQuestion, thread: FeedbackThread) -> QuestionScore:
-    criteria = CATEGORY_CRITERIA[thread.category]
+    criteria = (
+        TYPE_CRITERIA[thread.question_type]
+        if thread.question_type
+        else CATEGORY_CRITERIA[thread.category]
+    )
     if set(raw.scores) != {c.value for c in criteria}:
         raise InvalidReplyError("criteria")
     if any(not SCORE_MIN <= value <= SCORE_MAX for value in raw.scores.values()):
@@ -398,6 +424,8 @@ class StoredQuestion(BaseModel):
 
     main_number: int
     category: QuestionCategory
+    # AF2: set for a typed question, so the write call can name it; None reads old stored rows as before.
+    question_type: QuestionType | None = None
     # The main question's text: the write call and the client need it, the answers they never get.
     question: str
     scores: dict[Criterion, int]
@@ -429,7 +457,10 @@ class StoredResult(BaseModel):
 
     def with_text(self, text: WriteText) -> StoredResult:
         return StoredResult(
-            questions=[q.model_copy(update={"note": text.notes.get(q.main_number)}) for q in self.questions],
+            questions=[
+                q.model_copy(update={"note": text.notes.get(q.main_number)})
+                for q in self.questions
+            ],
             summary=text.summary,
             strengths=list(text.strengths),
             improvements=list(text.improvements),
@@ -437,7 +468,9 @@ class StoredResult(BaseModel):
         )
 
 
-def stored_scores(threads: Sequence[FeedbackThread], scores: Sequence[QuestionScore]) -> StoredResult:
+def stored_scores(
+    threads: Sequence[FeedbackThread], scores: Sequence[QuestionScore]
+) -> StoredResult:
     """The validated scores with their questions' text and category, ready to store before the write call runs."""
     by_number = {t.main_number: t for t in threads}
     return StoredResult(
@@ -445,9 +478,15 @@ def stored_scores(threads: Sequence[FeedbackThread], scores: Sequence[QuestionSc
             StoredQuestion(
                 main_number=s.main_number,
                 category=by_number[s.main_number].category,
+                question_type=by_number[s.main_number].question_type,
                 question=by_number[s.main_number].question,
                 scores=s.scores,
-                evidence=[StoredEvidence(criterion=e.criterion, quote=e.quote, reason=e.reason) for e in s.evidence],
+                evidence=[
+                    StoredEvidence(
+                        criterion=e.criterion, quote=e.quote, reason=e.reason
+                    )
+                    for e in s.evidence
+                ],
             )
             for s in scores
         ]

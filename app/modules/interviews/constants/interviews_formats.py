@@ -3,7 +3,7 @@
 from enum import StrEnum
 from typing import NamedTuple
 
-from .interviews_constants import QuestionCategory
+from .interviews_constants import Criterion, FollowUpGap, QuestionCategory
 
 
 class QuestionType(StrEnum):
@@ -27,6 +27,104 @@ TYPE_CATEGORY: dict[QuestionType, QuestionCategory] = {
     QuestionType.concept: QuestionCategory.technical,
     QuestionType.design: QuestionCategory.technical,
 }
+
+
+# AF2: what the score call rates for each type (feedback_rubric_v2), structure first.
+TYPE_CRITERIA: dict[QuestionType, tuple[Criterion, ...]] = {
+    QuestionType.story: (
+        Criterion.structure,
+        Criterion.specificity,
+        Criterion.ownership,
+        Criterion.outcome,
+    ),
+    QuestionType.hypothetical: (
+        Criterion.structure,
+        Criterion.judgment,
+        Criterion.trade_offs,
+        Criterion.clarity,
+    ),
+    QuestionType.opinion: (
+        Criterion.structure,
+        Criterion.reasoning,
+        Criterion.example,
+        Criterion.clarity,
+    ),
+    QuestionType.concept: (
+        Criterion.structure,
+        Criterion.correctness,
+        Criterion.depth,
+        Criterion.clarity,
+    ),
+    QuestionType.design: (
+        Criterion.structure,
+        Criterion.correctness,
+        Criterion.trade_offs,
+        Criterion.depth,
+    ),
+}
+
+# AF2: the gaps a follow-up may name, by type. A story adds no_obstacle only when its question invited SOAR.
+UNTYPED_GAPS: frozenset[FollowUpGap] = frozenset(
+    {
+        FollowUpGap.missing_situation,
+        FollowUpGap.missing_own_action,
+        FollowUpGap.missing_result,
+        FollowUpGap.no_tradeoff,
+        FollowUpGap.no_how,
+        FollowUpGap.no_example,
+        FollowUpGap.partial_answer,
+    }
+)
+TYPE_GAPS: dict[QuestionType, frozenset[FollowUpGap]] = {
+    QuestionType.story: frozenset(
+        {
+            FollowUpGap.missing_situation,
+            FollowUpGap.missing_own_action,
+            FollowUpGap.missing_result,
+            FollowUpGap.partial_answer,
+        }
+    ),
+    QuestionType.hypothetical: frozenset(
+        {
+            FollowUpGap.no_approach,
+            FollowUpGap.no_validation,
+            FollowUpGap.no_tradeoff,
+            FollowUpGap.partial_answer,
+        }
+    ),
+    QuestionType.opinion: frozenset(
+        {FollowUpGap.no_reason, FollowUpGap.no_example, FollowUpGap.partial_answer}
+    ),
+    QuestionType.concept: frozenset(
+        {
+            FollowUpGap.no_how,
+            FollowUpGap.no_why,
+            FollowUpGap.no_example,
+            FollowUpGap.partial_answer,
+        }
+    ),
+    QuestionType.design: frozenset(
+        {
+            FollowUpGap.missing_context,
+            FollowUpGap.no_tradeoff,
+            FollowUpGap.no_how,
+            FollowUpGap.partial_answer,
+        }
+    ),
+}
+# The writer's status block says what a new gap means; the seven old gaps are explained in the interviewer prompts.
+GAP_MEANINGS: dict[FollowUpGap, str] = {
+    FollowUpGap.no_approach: "the answer gives no overall approach: what they would do first, and why",
+    FollowUpGap.no_validation: "the answer does not say how they would check it worked or what could go wrong",
+    FollowUpGap.no_reason: "the answer states a position with no reason behind it",
+    FollowUpGap.missing_context: "the answer skips the problem, requirements and constraints the design answers",
+    FollowUpGap.no_why: "the answer says what it is and how it works, but not why it matters or when to use it",
+    FollowUpGap.no_obstacle: "the answer names no difficulty or complication met along the way",
+}
+
+# The prompt-registry variants of the decide and score routes: untyped keeps v1 / v3, typed uses v2 / v4.
+UNTYPED_VARIANT = "untyped"
+TYPED_VARIANT = "typed"
 
 
 class FormatPart(StrEnum):

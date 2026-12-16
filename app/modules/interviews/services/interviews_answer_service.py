@@ -94,6 +94,9 @@ class TurnContext(NamedTuple):
     # The type the app planned for the next main question; None for an untyped interview (older, custom) or when the
     # answered question is the last main one.
     planned: PlannedQuestion | None = None
+    # AF2: the plan entry of the CURRENT thread's main question (what the decide call and a follow-up write judge by);
+    # None for an untyped interview.
+    thread_planned: PlannedQuestion | None = None
 
 
 class Reaction(NamedTuple):
@@ -254,6 +257,7 @@ class AnswerService:
             ),
             user_id=user.id,
             planned=plan[thread.main_number] if thread.main_number < len(plan) else None,
+            thread_planned=plan[thread.main_number - 1] if 0 < thread.main_number <= len(plan) else None,
         )
         self.repo.release()
         return ctx
@@ -264,7 +268,7 @@ class AnswerService:
         return not ctx.custom and ctx.stored_next is None
 
     def turn_inputs(self, ctx: TurnContext) -> InterviewerInputs:
-        return interviewer_inputs(ctx.setup, ctx.history, ctx.planned)
+        return interviewer_inputs(ctx.setup, ctx.history, ctx.planned, ctx.thread_planned)
 
     def completes_without_llm(self, ctx: TurnContext) -> bool:
         """For a turn that doesn't use the interviewer: a stored next question never completes; otherwise the last

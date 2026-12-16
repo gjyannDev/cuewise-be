@@ -28,6 +28,7 @@ from ..constants.interviews_constants import (
     MIN_QUESTION_COUNT,
     SCORE_MAX,
     SCORE_MIN,
+    V1_CRITERIA,
     Criterion,
     FeedbackStatus,
     InterviewMode,
@@ -44,16 +45,16 @@ from ..constants.interviews_constants import (
     StreamEvent,
     TurnPhase,
 )
+from ..constants.interviews_formats import TYPE_CRITERIA, QuestionType
 
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class RubricCriterion(BaseModel):
-    """One criterion of the feedback rubric: what it asks, an anchor per score, and what each level group needs."""
+class RubricEntry(BaseModel):
+    """What one criterion asks, an anchor per score, and what each level group needs."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    category: QuestionCategory
     question: NonBlankStr
     levels: dict[int, NonBlankStr]
     expectations: dict[LevelGroup, NonBlankStr]
@@ -67,6 +68,12 @@ class RubricCriterion(BaseModel):
         return self
 
 
+class RubricCriterion(RubricEntry):
+    """One criterion of the v1 feedback rubric, which belongs to a category."""
+
+    category: QuestionCategory
+
+
 class Rubric(BaseModel):
     """The feedback rubric file: ground truth for every score, versioned like a prompt."""
 
@@ -77,11 +84,39 @@ class Rubric(BaseModel):
 
     @model_validator(mode="after")
     def _covers_every_criterion(self) -> Self:
-        if set(self.criteria) != set(Criterion):
-            raise ValueError(f"missing criteria: {sorted(set(Criterion) - set(self.criteria))}")
-        wrong = [c for c, entry in self.criteria.items() if c not in CATEGORY_CRITERIA[entry.category]]
+        if set(self.criteria) != V1_CRITERIA:
+            raise ValueError(
+                f"missing criteria: {sorted(V1_CRITERIA - set(self.criteria))}"
+            )
+        wrong = [
+            c
+            for c, entry in self.criteria.items()
+            if c not in CATEGORY_CRITERIA[entry.category]
+        ]
         if wrong:
             raise ValueError(f"criteria in the wrong category: {wrong}")
+        return self
+
+
+class TypedRubric(BaseModel):
+    """The v2 feedback rubric file (AF2): the criteria of each question type, with that type's own anchors."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: NonBlankStr
+    types: dict[QuestionType, dict[Criterion, RubricEntry]]
+
+    @model_validator(mode="after")
+    def _each_type_has_exactly_its_criteria(self) -> Self:
+        if set(self.types) != set(QuestionType):
+            raise ValueError(
+                f"needs every question type: {sorted(set(QuestionType) - set(self.types))}"
+            )
+        for question_type, entries in self.types.items():
+            if set(entries) != set(TYPE_CRITERIA[question_type]):
+                raise ValueError(
+                    f"{question_type.value} needs exactly {[c.value for c in TYPE_CRITERIA[question_type]]}"
+                )
         return self
 
 
@@ -94,7 +129,9 @@ class InterviewCreateIn(BaseModel):
     interview_type: InterviewType
     # Exactly one length field (checked below). strict: reject "3", 2.5 and 10.0 instead of coercing them.
     duration_minutes: int | None = Field(default=None, strict=True)
-    question_count: int | None = Field(default=None, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT, strict=True)
+    question_count: int | None = Field(
+        default=None, ge=MIN_QUESTION_COUNT, le=MAX_QUESTION_COUNT, strict=True
+    )
     # Untrusted text a later story puts into prompts: trimmed, bounded, blank stored as null.
     job_description: Annotated[
         str | None,
@@ -108,7 +145,9 @@ class InterviewCreateIn(BaseModel):
     @classmethod
     def _minutes_are_a_choice(cls, v: int | None) -> int | None:
         if v is not None and v not in DURATION_MINUTES_CHOICES:
-            raise ValueError(f"duration_minutes must be one of {DURATION_MINUTES_CHOICES}")
+            raise ValueError(
+                f"duration_minutes must be one of {DURATION_MINUTES_CHOICES}"
+            )
         return v
 
     @model_validator(mode="after")
@@ -142,7 +181,10 @@ class CustomInterviewCreateIn(BaseModel):
             Annotated[
                 str,
                 StringConstraints(
-                    strict=True, strip_whitespace=True, max_length=CUSTOM_QUESTION_MAX_LENGTH, pattern=r"^[^\x00]*$"
+                    strict=True,
+                    strip_whitespace=True,
+                    max_length=CUSTOM_QUESTION_MAX_LENGTH,
+                    pattern=r"^[^\x00]*$",
                 ),
             ]
         ],
@@ -212,7 +254,12 @@ class AnswerIn(BaseModel):
     # The question being answered; must be the session's current one, so a double-click can't answer the next.
     question_id: UUID
     # Untrusted text that goes to the LLM: trimmed and bounded (it is resent on every later turn).
-    answer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_ANSWER_LENGTH)]
+    answer: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=MAX_ANSWER_LENGTH
+        ),
+    ]
 
 
 class ReactionOut(BaseModel):
@@ -294,7 +341,9 @@ class JobUrlIn(BaseModel):
 
     url: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=JOB_URL_MAX_LENGTH),
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=JOB_URL_MAX_LENGTH
+        ),
         AfterValidator(_job_url),
     ]
 
@@ -305,7 +354,12 @@ class JobTextIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=JOB_PASTE_MAX_CHARS)]
+    content: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=JOB_PASTE_MAX_CHARS
+        ),
+    ]
     format: JobTextFormat
 
 
@@ -316,7 +370,9 @@ class JobUrlOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     text: str
-    truncated: bool = Field(description=f"True when the text was cut to {JOB_DESCRIPTION_MAX_LENGTH} characters.")
+    truncated: bool = Field(
+        description=f"True when the text was cut to {JOB_DESCRIPTION_MAX_LENGTH} characters."
+    )
 
 
 # --- End-of-interview feedback (POST and GET /interviews/{id}/feedback) ---

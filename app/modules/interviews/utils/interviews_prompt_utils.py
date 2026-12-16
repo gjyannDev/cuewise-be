@@ -21,6 +21,7 @@ from .interviews_utils import (
     interviewer_v2_values,
     interviewer_values,
     summary_values,
+    typed_feedback_score_values,
 )
 
 _SETUP = {"role": JobRole.backend, "level": Level.senior, "interview_type": InterviewType.mixed}
@@ -33,7 +34,8 @@ _SUPPLIED: dict[str, Callable[[], Mapping[str, object]]] = {
     "interviews/follow_up_decision": lambda: decision_values(**_SETUP),
     "interviews/format_parts": lambda: format_parts_values(QuestionType.story),
     "interviews/job_description_summary": summary_values,
-    "interviews/feedback_score": lambda: feedback_score_values(**_SETUP),
+    "interviews/feedback_score/untyped": lambda: feedback_score_values(**_SETUP),
+    "interviews/feedback_score/typed": lambda: typed_feedback_score_values(**_SETUP),
     "interviews/feedback_write": lambda: feedback_write_values(**_SETUP),
     # The résumé prompt takes no values: the résumé itself is the user message.
     "profile/profile_extract": dict,
@@ -50,14 +52,14 @@ def check_prompts(registry: PromptRegistry | None = None) -> None:
     problems = registry.validate()
     for path, variant in registry.routes():
         name = registry.langfuse_name(path, variant)
-        if path not in _SUPPLIED:
+        if (supplier := _SUPPLIED.get(name) or _SUPPLIED.get(path)) is None:
             problems.append(f"{name}: the startup check knows no values for this route")
             continue
         version = registry.route(path, variant)
         entry = registry.versions.get(version)
         if entry is None:
             continue  # validate() already named it
-        supplied = set(_SUPPLIED[path]())
+        supplied = set(supplier())
         declared = set(entry.variables)
         problems += [
             f"{name}: {version} declares {{{{{v}}}}} but the call supplies no value for it" for v in sorted(declared - supplied)

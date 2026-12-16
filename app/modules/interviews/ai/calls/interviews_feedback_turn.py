@@ -30,6 +30,7 @@ from app.modules.interviews.ai.calls.interviews_feedback import (
     WriteText,
     parse_score_reply,
     parse_write_reply,
+    rubric_version,
 )
 from app.modules.interviews.ai.context.interviews_context import (
     FeedbackScoreInputs,
@@ -48,7 +49,6 @@ from app.modules.interviews.ai.turn.interviews_turn_log import (
 )
 from app.modules.interviews.constants.interviews_constants import (
     FEEDBACK_CHECKS,
-    FEEDBACK_RUBRIC_VERSION,
     FEEDBACK_SCORE_STEP,
     FEEDBACK_SCORE_TASK,
     FEEDBACK_WRITE_STEP,
@@ -189,7 +189,7 @@ class FeedbackGenerator:
         left. Any other failure ends it: the feedback fails rather than show invented or partial scores."""
         with self.tracer.step(
             FEEDBACK_SCORE_STEP,
-            metadata={"rubric_version": FEEDBACK_RUBRIC_VERSION, "budget_left_ms": round(deadline.remaining() * 1000)},
+            metadata={"rubric_version": rubric_version(inputs.threads), "budget_left_ms": round(deadline.remaining() * 1000)},
         ) as step:
             try:
                 built = self.context.build(FEEDBACK_SCORE_TASK, inputs)

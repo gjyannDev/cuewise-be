@@ -207,7 +207,7 @@ def test_follow_ups_do_not_count_as_answered_questions(
         reply_json("Tell me about a deadline you missed?", "behavioral"),
         json.dumps({"question": "What was the result for the team?"}),
     )
-    llm.script_decide(decision_json(), decision_json("follow_up", "missing_result"))
+    llm.script_decide(decision_json(), decision_json("follow_up", "partial_answer"))
     created = start_interview(owner, question_count=2).json()
     session_id, current = created["session"]["id"], created["current_question"]
     current = answer(owner, session_id, current["id"]).json()["current_question"]

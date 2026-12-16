@@ -87,7 +87,7 @@ def test_a_follow_up_question_is_spoken_the_same_way(
 ):
     owner = make_user()
     llm.script(reply_json("How would you design a rate limiter?", "technical"), '{"question": "Which algorithm, and why?"}')
-    llm.script_decide(decision_json("follow_up", "no_tradeoff", "Named Redis only."))
+    llm.script_decide(decision_json("follow_up", "partial_answer", "Named Redis only."))
     created = start_interview(owner, interview_type="technical", question_count=3).json()
     session_id = created["session"]["id"]
     follow = answer(owner, session_id, created["current_question"]["id"], text="I'd use Redis.").json()["current_question"]

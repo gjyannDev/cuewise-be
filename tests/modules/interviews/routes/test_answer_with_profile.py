@@ -91,7 +91,7 @@ def test_a_follow_up_turn_and_its_decide_call_never_carry_the_profile(
     opted_in, answer, llm, decision_json
 ):  # AC6
     user, session_id, question_id = opted_in
-    llm.script_decide(decision_json("follow_up", "missing_result"))
+    llm.script_decide(decision_json("follow_up", "partial_answer"))
     llm.script(json.dumps({"question": "What changed for the team after that?"}))
 
     r = answer(user, session_id, question_id)

@@ -30,6 +30,7 @@ from ..ai.calls.interviews_feedback import (
     assess_evidence,
     build_threads,
     compute_overall,
+    rubric_version,
     stored_scores,
     template_text,
 )
@@ -152,10 +153,11 @@ class FeedbackService:
         if existing is not None and existing.status == FeedbackStatus.generated:
             return existing, False
 
-        claim = self._claim(interview.session_id, existing)
         threads = build_threads(
             self.repo.list_session_questions(interview.session_id), self.repo.list_messages(interview.session_id)
         )
+        rubric = rubric_version(threads)
+        claim = self._claim(interview.session_id, existing, rubric)
         # Plain values from here on: no connection sits idle in a transaction during the LLM calls.
         self.repo.release()
 
@@ -165,7 +167,7 @@ class FeedbackService:
             session_id=str(interview.session_id),
             input={"interview_id": str(interview.session_id)},
             tags=["feedback"],
-            metadata={"rubric_version": FEEDBACK_RUBRIC_VERSION},
+            metadata={"rubric_version": rubric},
         ) as trace_id:
             try:
                 outcome = self._run(interview, threads, claim)
@@ -185,7 +187,7 @@ class FeedbackService:
         assert feedback is not None
         return feedback, True
 
-    def _claim(self, session_id: uuid.UUID, existing: InterviewFeedback | None) -> _Claim:
+    def _claim(self, session_id: uuid.UUID, existing: InterviewFeedback | None, rubric: str) -> _Claim:
         started_at = self.now()
         if existing is None:
             feedback_id = uuid.uuid7()
@@ -193,7 +195,7 @@ class FeedbackService:
                 id=feedback_id,
                 session_id=session_id,
                 status=FeedbackStatus.generating,
-                rubric_version=FEEDBACK_RUBRIC_VERSION,
+                rubric_version=rubric,
                 started_at=started_at,
             )
             if not self.repo.insert_feedback(row):
@@ -214,7 +216,7 @@ class FeedbackService:
         quotes_rejected = truncated = 0
         if stored is None:
             if not assess_evidence(threads):
-                return self._insufficient(claim, session_id, {})
+                return self._insufficient(claim, session_id, {"rubric_version": rubric_version(threads)})
             scored = self.generator.score(
                 session_id,
                 FeedbackScoreInputs(
@@ -231,7 +233,7 @@ class FeedbackService:
             score_results, quotes_rejected, truncated = scored.results, scored.quotes_rejected, scored.truncated
             usage = _usage("score", scored.results) | {
                 "score_prompt_version": scored.prompt_version,
-                "rubric_version": FEEDBACK_RUBRIC_VERSION,
+                "rubric_version": rubric_version(threads),
             }
             if scored.result is None:
                 self._write(claim, status=FeedbackStatus.failed, failure_reason=scored.failure, finished_at=self.now(), **usage)

@@ -21,6 +21,7 @@ from app.modules.interviews.constants.interviews_constants import (
     InterviewType,
     QuestionCategory,
 )
+from app.modules.interviews.constants.interviews_formats import UNTYPED_GAPS
 from app.modules.interviews.utils.interviews_utils import APP_TAG
 
 _QUESTION_MARKS = ("?", "？")
@@ -161,8 +162,11 @@ class Decision(NamedTuple):
     note_dropped: str | None = None
 
 
-def parse_decision_reply(raw: str) -> Decision:
-    """The decide call suggests; the code still applies the follow-up cap and the time check afterwards."""
+def parse_decision_reply(
+    raw: str, allowed: frozenset[FollowUpGap] = UNTYPED_GAPS
+) -> Decision:
+    """The decide call suggests; the code still applies the follow-up cap and the time check afterwards. `allowed` are the
+    gaps this question's type may name (AF2); the default is the seven of an untyped question."""
     try:
         reply = _RawDecision.model_validate(load_object(raw))
     except ValidationError as exc:
@@ -171,6 +175,8 @@ def parse_decision_reply(raw: str) -> Decision:
         raise InvalidReplyError("missing_gap")
     if reply.action == FollowUpAction.next_question and reply.gap is not None:
         raise InvalidReplyError("unexpected_gap")
+    if reply.gap is not None and reply.gap not in allowed:
+        raise InvalidReplyError("gap_not_allowed")
 
     if reply.note is None:
         return Decision(reply.action, reply.gap)

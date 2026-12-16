@@ -167,13 +167,13 @@ def test_decide_summary_and_feedback_each_ask_for_their_own_route_and_carry_the_
 
     store = FakeStore("Decide {{role}} {{max_follow_ups}} {{level_guidance}}")
     decision = build_context_manager(store=store).build(DECISION_TASK, inputs())
-    assert store.asked == [("interviews/follow_up_decision", None)]
+    assert store.asked == [("interviews/follow_up_decision", "untyped")]
     assert decision.messages[0].content.startswith("Decide backend ") and decision.link is LINK
 
     store = FakeStore("Score {{role}} {{score_min}}-{{score_max}}")
     score_inputs = FeedbackScoreInputs(JobRole.backend, Level.mid, InterviewType.technical, None, [], False, False)
     score = build_context_manager(store=store).build(FEEDBACK_SCORE_TASK, score_inputs)
-    assert store.asked == [("interviews/feedback_score", None)]
+    assert store.asked == [("interviews/feedback_score", "untyped")]
     assert score.messages[0].content == "Score backend 1-5" and score.link is LINK
 
     store = FakeStore("Write {{role}} {{tone}}")

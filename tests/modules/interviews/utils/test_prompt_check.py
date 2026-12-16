@@ -72,7 +72,7 @@ def test_a_route_to_an_archived_version_is_refused(folder):  # EC9
 def test_a_variable_the_call_does_not_supply_is_named(folder):  # AC3, AC4, EC6
     append_to(folder, "follow_up_decision_v1", "\n{{shoe_size}}", declare="shoe_size")
 
-    with pytest.raises(PromptCheckError, match=r"interviews/follow_up_decision: follow_up_decision_v1 declares \{\{shoe_size\}\} but"):
+    with pytest.raises(PromptCheckError, match=r"interviews/follow_up_decision/untyped: follow_up_decision_v1 declares \{\{shoe_size\}\} but"):
         check_prompts(load_registry(folder))
 
 

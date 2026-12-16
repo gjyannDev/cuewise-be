@@ -14,11 +14,11 @@ from app.modules.interviews.constants.interviews_constants import (
     SUMMARY_MAX_LENGTH,
     SUMMARY_MAX_WORDS,
     FollowUpAction,
-    FollowUpGap,
     InterviewType,
     JobRole,
     Level,
 )
+from app.modules.interviews.constants.interviews_formats import UNTYPED_GAPS
 from app.modules.interviews.utils.interviews_utils import (
     decision_values,
     interviewer_v2_values,
@@ -129,7 +129,7 @@ def test_the_decide_prompt_renders_fully_and_names_every_action_and_gap(level, i
     )
 
     assert "{{" not in text
-    assert all(f'"{value}"' in text for value in [*FollowUpAction, *FollowUpGap])
+    assert all(f'"{value}"' in text for value in [*FollowUpAction, *UNTYPED_GAPS])
     assert LEVEL_GUIDANCE[level] in text and "<interview_status>" in text
 
 

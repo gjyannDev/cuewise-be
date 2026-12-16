@@ -244,7 +244,7 @@ def test_a_follow_up_is_written_without_the_notes(
 ):  # AC17
     user = make_user()
     body = start_interview(user, job_description=JOB).json()
-    llm.script_decide(decision_json("follow_up", "no_example"))
+    llm.script_decide(decision_json("follow_up", "partial_answer"))
     llm.script('{"question": "Can you give a concrete example of that?"}')
 
     response = answer(user, body["session"]["id"], body["current_question"]["id"])

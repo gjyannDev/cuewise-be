@@ -27,7 +27,10 @@ from app.modules.interviews.utils.interviews_utils import QuestionTurn
 
 
 def interviewer_inputs(
-    setup: InterviewSetup, turns: Sequence[QuestionTurn], planned: PlannedQuestion | None = None
+    setup: InterviewSetup,
+    turns: Sequence[QuestionTurn],
+    planned: PlannedQuestion | None = None,
+    thread_planned: PlannedQuestion | None = None,
 ) -> InterviewerInputs:
     return InterviewerInputs(
         role=setup.role,
@@ -40,6 +43,7 @@ def interviewer_inputs(
         reference_notes=setup.reference_notes,
         candidate_profile=setup.profile,
         planned=planned,
+        thread_planned=thread_planned,
     )
 
 

@@ -19,7 +19,7 @@
         "score_min"
       ],
       "status": "archived",
-      "route": "interviews/feedback_score"
+      "route": "interviews/feedback_score/untyped"
     },
     "feedback_score_v2": {
       "file": "feedback_score_v2.md",
@@ -40,7 +40,7 @@
         "score_min"
       ],
       "status": "archived",
-      "route": "interviews/feedback_score"
+      "route": "interviews/feedback_score/untyped"
     },
     "feedback_score_v3": {
       "file": "feedback_score_v3.md",
@@ -61,7 +61,28 @@
         "score_min"
       ],
       "status": "live",
-      "route": "interviews/feedback_score"
+      "route": "interviews/feedback_score/untyped"
+    },
+    "feedback_score_v4": {
+      "file": "feedback_score_v4.md",
+      "sha256": "7597362f4364b359b011395142ef75af821170f02193c8871c5faf07e81e65c0",
+      "date": "2026-12-16",
+      "note": "AF2: scores each thread on the criteria of its question type (feedback_rubric_v2); a hypothetical or opinion answer is not marked down for lacking a past situation, and any STAR variant counts the same. Typed interviews only; untyped ones keep v3.",
+      "variables": [
+        "criteria",
+        "interview_type",
+        "level",
+        "level_group",
+        "quote_max",
+        "quote_min",
+        "reason_max",
+        "role",
+        "rubric",
+        "score_max",
+        "score_min"
+      ],
+      "status": "live",
+      "route": "interviews/feedback_score/typed"
     },
     "feedback_write_v1": {
       "file": "feedback_write_v1.md",
@@ -116,7 +137,22 @@
         "role"
       ],
       "status": "live",
-      "route": "interviews/follow_up_decision"
+      "route": "interviews/follow_up_decision/untyped"
+    },
+    "follow_up_decision_v2": {
+      "file": "follow_up_decision_v2.md",
+      "sha256": "b2619340f14fe3286057b772ce0c9114c2e53ea3ab96dcf561417bf99c4b8d2e",
+      "date": "2026-12-16",
+      "note": "AF2: the gaps a follow-up may name depend on the question's type (story, hypothetical, opinion, concept, design); a hypothetical or opinion answer is never probed for a past situation or result. Typed interviews only; untyped ones keep v1.",
+      "variables": [
+        "interview_type",
+        "level",
+        "level_guidance",
+        "max_follow_ups",
+        "role"
+      ],
+      "status": "live",
+      "route": "interviews/follow_up_decision/typed"
     },
     "format_parts_v1": {
       "file": "format_parts_v1.md",
@@ -673,10 +709,16 @@
       "profile": "interviewer_v19"
     },
     "interviews/full_history": "interviewer_v1",
-    "interviews/follow_up_decision": "follow_up_decision_v1",
+    "interviews/follow_up_decision": {
+      "untyped": "follow_up_decision_v1",
+      "typed": "follow_up_decision_v2"
+    },
     "interviews/format_parts": "format_parts_v1",
     "interviews/job_description_summary": "job_description_summary_v2",
-    "interviews/feedback_score": "feedback_score_v3",
+    "interviews/feedback_score": {
+      "untyped": "feedback_score_v3",
+      "typed": "feedback_score_v4"
+    },
     "interviews/feedback_write": "feedback_write_v2",
     "profile/profile_extract": "profile_extract_v1"
   },

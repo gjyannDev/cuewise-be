@@ -33,6 +33,7 @@ from app.modules.interviews.constants.interviews_constants import (
     DECISION_TASK,
     WRITE_RESERVE_SECONDS,
 )
+from app.modules.interviews.utils.interviews_type_rules_utils import allowed_gaps
 
 
 def decide(
@@ -61,6 +62,10 @@ def decide(
         )
         return None, [], None
     version = built.prompt_version
+    planned = inputs.thread_planned
+    allowed = allowed_gaps(
+        planned.question_type if planned else None, planned.variant if planned else None
+    )
     # Never past the write call's reserve: leftover time goes to the question the candidate sees.
     end = clock() + min(
         DECIDE_MAX_SECONDS, deadline.remaining() - WRITE_RESERVE_SECONDS
@@ -93,7 +98,7 @@ def decide(
         results.append(result)
         try:
             # The parser first, for its precise reason codes; then the schema, which an accepted reply must still fit.
-            decision = parse_decision_reply(result.text)
+            decision = parse_decision_reply(result.text, allowed)
             if outcome.value is None:
                 raise InvalidReplyError("schema")
         except InvalidReplyError as exc:

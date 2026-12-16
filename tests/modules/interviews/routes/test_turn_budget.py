@@ -90,7 +90,7 @@ def test_no_write_call_starts_below_its_minimum_and_the_turn_ends(
 ):  # AC13, AC20, EC6
     owner, session_id, q1 = start(start_interview, make_user)
     llm.script_decide(
-        decision_json("follow_up", "no_how"), on_call=lambda: clock.advance(30.0 - MIN_SECONDS_FOR_WRITE + 1)
+        decision_json("follow_up", "partial_answer"), on_call=lambda: clock.advance(30.0 - MIN_SECONDS_FOR_WRITE + 1)
     )
 
     r = answer(owner, session_id, q1)

@@ -35,6 +35,7 @@ from app.ai.tracing.tracing_tracer import REDACT_LABEL
 from app.modules.interviews.ai.calls.interviews_feedback import (
     FeedbackThread,
     StoredResult,
+    is_typed,
 )
 from app.modules.interviews.ai.context.interviews_type_status import type_status_lines
 from app.modules.interviews.constants.interviews_constants import (
@@ -63,6 +64,11 @@ from app.modules.interviews.constants.interviews_constants import (
     Level,
     QuestionKind,
 )
+from app.modules.interviews.constants.interviews_formats import (
+    GAP_MEANINGS,
+    TYPED_VARIANT,
+    UNTYPED_VARIANT,
+)
 from app.modules.interviews.utils.interviews_knowledge_utils import ReferenceNote
 from app.modules.interviews.utils.interviews_plan_utils import PlannedQuestion
 from app.modules.interviews.utils.interviews_profile_utils import (
@@ -81,6 +87,7 @@ from app.modules.interviews.utils.interviews_utils import (
     neutralize_app_tags,
     summary_values,
     thread_start,
+    typed_feedback_score_values,
 )
 from app.modules.profile.schemas.profile_schema import CandidateProfile
 
@@ -121,6 +128,9 @@ class InterviewerInputs(NamedTuple):
     candidate_profile: CandidateProfile | None = None
     # Next-question writes of a typed interview: the type (and story angle) the app planned for this question.
     planned: PlannedQuestion | None = None
+    # AF2: the type (and story angle) of the thread the decide call judges and a follow-up write digs into: the
+    # planned entry of the thread's main question; None when the interview is untyped.
+    thread_planned: PlannedQuestion | None = None
 
 
 class SummaryInputs(NamedTuple):
@@ -249,7 +259,7 @@ class WindowLedger:
             used = len(inputs.turns) - 1 - thread_start(inputs.turns)
             lines = [
                 f"Write follow-up {used + 1} of at most {MAX_FOLLOW_UPS} on question {current} of {total}.",
-                f"The gap in the latest answer: {inputs.gap}.",
+                f"The gap in the latest answer: {inputs.gap}{_gap_meaning(inputs.gap)}.",
             ]
         else:
             lines = [f"You are about to ask question {current + 1} of {total}."]
@@ -373,7 +383,13 @@ class FollowUpDecision:
         turns = inputs.turns
         start = thread_start(turns)
         ledger = list(zip(main_numbers(turns), turns, strict=True))[dropped:start]
-        resolved = resolve_prompt(self.store, DECISION_ROUTE, None, self.version)
+        # AF2: a typed thread is judged by its type's gaps (v2); an untyped one as before (v1).
+        resolved = resolve_prompt(
+            self.store,
+            DECISION_ROUTE,
+            TYPED_VARIANT if inputs.thread_planned else UNTYPED_VARIANT,
+            self.version,
+        )
         values = decision_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         history: list[ChatMessage] = []
         for turn in turns[start:]:
@@ -381,11 +397,22 @@ class FollowUpDecision:
             history.append(ChatMessage(role="user", content=neutralize_app_tags(turn.answer)))
         left = max(0, MAX_FOLLOW_UPS - (len(turns) - 1 - start))
         status = _status_block(
-            [f"Follow-ups left for this question: {left} of {MAX_FOLLOW_UPS}."], ledger, "Earlier questions:"
+            [
+                f"Follow-ups left for this question: {left} of {MAX_FOLLOW_UPS}.",
+                *type_status_lines(inputs.thread_planned),
+            ],
+            ledger,
+            "Earlier questions:",
         )
         history[-1] = ChatMessage(role="user", content=f"{history[-1].content}\n\n{status}")
         notes = sum(1 for _, turn in ledger if turn.note)
         return templated_output(resolved, values, history, _counts(len(turns) - start, len(ledger), notes, inputs.summary_used))
+
+
+def _gap_meaning(gap: FollowUpGap | None) -> str:
+    """The six AF2 gaps are new to the writer: say what each means (built from the app's own text). The seven old
+    gaps are explained in the interviewer prompts and keep their exact line."""
+    return f" ({GAP_MEANINGS[gap]})" if gap in GAP_MEANINGS else ""
 
 
 def _status_block(lines: list[str], ledger: Sequence[tuple[int, QuestionTurn]], heading: str) -> str:
@@ -465,12 +492,18 @@ class FeedbackScore:
         return 0
 
     def build(self, inputs: FeedbackScoreInputs, dropped: int) -> StrategyOutput:
-        resolved = resolve_prompt(self.store, FEEDBACK_SCORE_ROUTE, None, self.version)
-        values = feedback_score_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
+        # AF2: an interview of typed questions (never mixed with untyped ones) is scored by type; the others as before.
+        typed = is_typed(inputs.threads)
+        resolved = resolve_prompt(
+            self.store, FEEDBACK_SCORE_ROUTE, TYPED_VARIANT if typed else UNTYPED_VARIANT, self.version
+        )
+        make_values = typed_feedback_score_values if typed else feedback_score_values
+        values = make_values(role=inputs.role, level=inputs.level, interview_type=inputs.interview_type)
         parts = [job_description_block(inputs.job_description)]
         truncated = 0
         for thread in inputs.threads:
-            lines = ["<question_thread>", f"Main question {thread.main_number} ({thread.category.value})"]
+            kind = thread.question_type or thread.category
+            lines = ["<question_thread>", f"Main question {thread.main_number} ({kind.value})"]
             for turn in thread.turns:
                 label = "Question" if turn.kind == QuestionKind.main else "Follow-up"
                 answer = neutralize_app_tags(turn.answer)
@@ -517,8 +550,9 @@ class FeedbackWrite:
         lines = ["<feedback_scores>", f"Overall: {inputs.overall:.1f} out of 5 (computed by the app)"]
         questions = inputs.result.questions
         for q in questions:
+            kind = f"{q.category.value}, {q.question_type.value}" if q.question_type else q.category.value
             lines += [
-                f"Main question {q.main_number} ({q.category.value}):",
+                f"Main question {q.main_number} ({kind}):",
                 "<question>",
                 neutralize_app_tags(q.question),
                 "</question>",
