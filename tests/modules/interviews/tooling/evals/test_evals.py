@@ -34,6 +34,7 @@ from app.modules.interviews.tooling.evals.interviews_evals import (
     EVAL_CASES_PATH,
     CaseResult,
     EvalCase,
+    cases_for_task,
     check_decision,
     check_reply,
     check_streamed_reply,
@@ -570,7 +571,7 @@ def test_main_runs_the_streamed_task_and_prints_the_first_token(capsys):  # AC18
 
 def test_the_shipped_cases_have_typed_cases_for_every_type_and_the_old_ones_stay_untyped():  # AC10
     cases = load_cases(EVAL_CASES_PATH)
-    typed = [c for c in cases if c.setup.planned_type]
+    typed = [c for c in cases if c.setup.planned_type and not c.expect]  # the AF1 cases; AF2's are labelled
 
     assert {c.setup.planned_type for c in typed} == set(QuestionType)
     assert {c.setup.interview_type for c in typed} == set(InterviewType)
@@ -582,7 +583,7 @@ def test_the_shipped_cases_have_typed_cases_for_every_type_and_the_old_ones_stay
         for c in typed
         if c.setup.planned_type is not QuestionType.story
     )
-    assert len(cases) - len(typed) == 19 and not any(c.expect for c in typed)
+    assert len([c for c in cases if not c.setup.planned_type]) == 19
 
 
 def test_a_typed_case_sends_its_type_and_angle_in_the_status_block_and_an_untyped_one_does_not():  # AC9, AC10
@@ -662,7 +663,11 @@ def run_task(experiments, task, argv, provider):
 
 
 def write_cases():
-    return load_cases(EVAL_CASES_PATH)
+    return cases_for_task(load_cases(EVAL_CASES_PATH), "write")
+
+
+def stream_cases():
+    return cases_for_task(load_cases(EVAL_CASES_PATH), "stream")
 
 
 def test_every_check_is_scored_on_each_write_case(experiments):  # eval-langfuse AC1
@@ -767,7 +772,7 @@ def test_stream_shares_the_write_dataset_but_runs_as_its_own_task(
 
     [run] = experiments.client.experiments
     assert set(experiments.client.datasets) == {"interviews-eval/write"}
-    assert run["item_ids"] == [f"write:{c.id}" for c in write_cases()]
+    assert run["item_ids"] == [f"write:{c.id}" for c in stream_cases()]
     assert (
         run["run_name"].startswith("stream/interviewer_v17/")
         and run["metadata"]["task"] == "stream"
@@ -783,7 +788,7 @@ def test_streamed_calls_run_inside_their_case(experiments):  # eval-langfuse EC3
 
     run_task(experiments, "stream", [], provider)
 
-    assert seen == [f"write:{c.id}" for c in write_cases()]
+    assert seen == [f"write:{c.id}" for c in stream_cases()]
 
 
 def test_each_case_shows_what_was_judged(experiments):  # readable results
@@ -950,7 +955,8 @@ def test_each_run_carries_what_produced_it(experiments):  # AC2, EC11
 
     first, second = (r["metadata"] for r in experiments.client.experiments)
     assert first["task"] == "decide" and first["commit"] == "abc1234" and first["model"] == "m1"
-    assert first["prompt.decision"] == "follow_up_decision_v1"
+    # AF2: the run mixes the original untyped cases (v1) with the typed ones (v2); the label says both.
+    assert first["prompt.decision"] == "follow_up_decision_v1+v2"
     assert (first["repeat"], second["repeat"]) == ("1", "2")
     assert first["note"] == "baseline"  # also in the metadata, wherever the UI shows the description
     assert all(isinstance(v, str) for v in first.values())
@@ -960,7 +966,7 @@ def test_the_run_name_says_which_prompt_and_model_it_tested(experiments):  # Ste
     run_decide(experiments, ["--model", "m1", "--repeat", "2"], FakeProvider(default=decision))
 
     names = [r["run_name"] for r in experiments.client.experiments]
-    assert all(name.startswith(f"decide/{"follow_up_decision_v1"}/m1/") for name in names)
+    assert all(name.startswith("decide/follow_up_decision_v1+v2/m1/") for name in names)
     assert [name.rsplit("/", 1)[1] for name in names] == ["r1", "r2"]
 
 

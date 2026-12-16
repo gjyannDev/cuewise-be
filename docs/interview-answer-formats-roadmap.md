@@ -221,20 +221,53 @@ answer is no longer marked down by the STAR rubric.
   (hypothetical), `no_reason` (opinion), `missing_context` (design), `no_why` (concept: says what and how, but not why or when it
   matters) and `no_obstacle` (story, only when the main
   question invited SOAR); `missing_situation` and `missing_result` are never chosen for hypothetical or opinion
-  answers. The decide call reads the type; the writer's follow-up rules list the new gaps.
-- **The score prompt** (default): `feedback_score_v4` reads each thread's type and its criteria from v2.
+  answers. The decide call reads the type and the variant hint (so it knows when SOAR was invited) as lines in its
+  code-built status block, like AF1's writer lines.
+- **Which decide prompt a session uses** (default): typed sessions → `follow_up_decision_v2`; untyped → v1, unchanged
+  (the "old interviews keep working" rule; AF1 never mixes typed and untyped in one session). `FollowUpGap` gains the
+  six values; v2's parser rejects a gap that is not allowed for the thread's type.
+- **How the writer learns the new gaps** (decided 2026-12-16, the maintainer): no new interviewer prompts. The code
+  puts the gap's one-line meaning next to its name in the writer's status block (`_status` in
+  `ai/context/interviews_context.py`, the meanings in a code dict beside `FollowUpGap`), e.g. "no_approach: what they
+  would do first, and why". v17/v18/v19 (+ `_json`) and their cacheable system prefix stay as they are.
+- **The score prompt** (default): `feedback_score_v4` reads each thread's type and its criteria from v2, for typed
+  interviews only; untyped interviews stay on `feedback_score_v3` + v1. The system prompt renders only the types the
+  interview type allows, so it stays a per-interview prefix.
+- **New criteria** (default): `Criterion` gains `judgment`, `reasoning` and `example`, with entries in
+  `CRITERION_LABELS`; a `TYPE_CRITERIA` map sits beside `CATEGORY_CRITERIA` (which stays for v1).
+- **The write call** (default): `feedback_write_v2` is reused; the `<feedback_scores>` block adds each question's type
+  and the criteria names it already carries. A `feedback_write_v3` is an idea, tried only if the eval shows the writer
+  misreads the new criteria.
+- **The client** (default, found 2026-12-16): `cuewise-fe` validates `scores` with a closed enum
+  (`FEEDBACK_CRITERIA` in `src/modules/interviews/constants.ts`); an unknown criterion makes the whole feedback
+  response invalid. AF2 adds the three criteria and labels there, and the FE change ships before or with the BE.
 
 **Done when:**
 - unit tests show typed threads get v2 criteria, untyped threads get v1, and the parser rejects criteria from the
   wrong type
+- unit tests show typed sessions route to `follow_up_decision_v2` and untyped to v1, a gap not allowed for the type is
+  rejected, and the writer's status block carries the gap's meaning
 - the feedback eval gains cases per type (including a good hypothetical answer with no past situation, which must
-  score ≥ 4 on structure) and the decide eval gains cases per new gap; 2 repeats each; feedback pass rate and decide
-  accuracy stay inside the noise margin of their baseline rows on the original cases (compared by case id), written
-  to `docs/evals/af2-rubric-v2-vs-baseline.md`; new baseline rows recorded
+  score ≥ 4 on structure) and the decide eval gains cases per new gap; 2 repeats each on `gemini-3.5-flash-lite`;
+  feedback pass rate stays inside the margin of the `feedback_score_v3 + feedback_write_v2` row (original ten by id
+  1.00 / 0.90, margin 0.10) and decide accuracy inside the "decide (current)" row (0.933, margin 0.067), both on the
+  original cases compared by case id
+- the write eval gains one follow-up case per new gap; pass rate stays inside the AF1 write row (v17, 1.00)
+- all of it written, with Langfuse run names, scores per repeat and verdicts, to
+  `docs/evals/af2-rubric-v2-vs-baseline.md`; new baseline rows recorded in `docs/evals/baselines.md`
+- FE: the three criteria parse and show their labels (client test); `npm test`, `npm run lint`, `npx tsc --noEmit`
+  pass
 - `uv run pytest` and ruff pass
 
 **Not included:** showing format parts (AF3), changing the score scale, the write call's wording beyond the new
-criteria labels and tips, per-question rubrics for custom interviews.
+criteria labels and tips, per-question rubrics for custom interviews, new interviewer prompt versions (v20+),
+changing v1 decide or `feedback_score_v3` behaviour for untyped interviews, splitting `interviews_context.py` (F5).
+
+**Release gate:** AF1 and AF2 ship together; AF1 must not reach candidates before AF2.
+
+**Changed 2026-12-16:** hardened with `/slice AF2` after AF1 was built. The writer learns the new gaps from the
+status block, not new prompts. Decide and score route by typed/untyped like the feedback rubric. The client's closed
+criteria enum is in scope. Each eval names its baseline row.
 
 ### AF3: Format breakdown in feedback
 

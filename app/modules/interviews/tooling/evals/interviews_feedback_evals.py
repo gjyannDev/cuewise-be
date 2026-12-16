@@ -65,7 +65,17 @@ from app.modules.interviews.constants.interviews_constants import (
     QuestionKind,
     TextSource,
 )
-from app.modules.interviews.tooling.evals.interviews_evals import DATASET_PREFIX, Check
+from app.modules.interviews.constants.interviews_formats import (
+    TYPE_CRITERIA,
+    TYPED_VARIANT,
+    UNTYPED_VARIANT,
+    QuestionType,
+)
+from app.modules.interviews.tooling.evals.interviews_evals import (
+    DATASET_PREFIX,
+    Check,
+    joined_versions,
+)
 
 FEEDBACK_EVAL_CASES_PATH = MODULE_DIR / "data" / "feedback_eval_cases.json"
 FEEDBACK_DATASET = f"{DATASET_PREFIX}/feedback"
@@ -117,6 +127,9 @@ class FeedbackEvalQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: QuestionCategory
+    # AF2: the question's planned type; set, the thread is scored on the type's criteria (rubric v2, feedback_score_v4).
+    # An interview never mixes typed and untyped questions, so a case sets it on every question or on none.
+    question_type: QuestionType | None = None
     turns: list[FeedbackEvalTurn] = Field(min_length=1)
 
 
@@ -156,13 +169,17 @@ class FeedbackEvalCase(BaseModel):
     def _labels_fit_the_case(self) -> Self:
         if (self.expect_overall is None) == (not self.expect_insufficient):
             raise ValueError("a case expects either an overall band or an insufficient result")
+        if len({q.question_type is None for q in self.questions}) > 1:
+            raise ValueError("an interview never mixes typed and untyped questions")
         for key in self.expect_criteria:
             number, _, criterion = key.partition(":")
             if not number.isdigit() or not 1 <= int(number) <= len(self.questions):
                 raise ValueError(f"{key}: no such main question")
-            category = self.questions[int(number) - 1].category
-            if criterion not in {c.value for c in CATEGORY_CRITERIA[category]}:
-                raise ValueError(f"{key}: not a criterion of a {category.value} question")
+            question = self.questions[int(number) - 1]
+            criteria = TYPE_CRITERIA[question.question_type] if question.question_type else CATEGORY_CRITERIA[question.category]
+            if criterion not in {c.value for c in criteria}:
+                kind = question.question_type or question.category
+                raise ValueError(f"{key}: not a criterion of a {kind.value} question")
         return self
 
     def threads(self) -> list[FeedbackThread]:
@@ -172,6 +189,7 @@ class FeedbackEvalCase(BaseModel):
                 q.category,
                 q.turns[0].question,
                 tuple(ThreadTurn(t.question, t.answer, t.kind) for t in q.turns),
+                question_type=q.question_type,
             )
             for number, q in enumerate(self.questions, start=1)
         ]
@@ -226,6 +244,15 @@ def load_feedback_cases(path: Path) -> list[FeedbackEvalCase]:
             raise ValueError(f"{case.id}: lower_than must name an earlier case, got {case.lower_than!r}")
         seen.add(case.id)
     return cases
+
+
+def score_versions(cases: Sequence[FeedbackEvalCase]) -> str:
+    """The score prompt versions of these cases, each through the app's own variant (typed -> v4, untyped -> v3); a run
+    that mixes both is labelled with both, e.g. `feedback_score_v3+v4`."""
+    registry = prompt_registry()
+    typed = {case.questions[0].question_type is not None for case in cases}
+    variants = [v for v, is_typed in ((UNTYPED_VARIANT, False), (TYPED_VARIANT, True)) if is_typed in typed]
+    return joined_versions([registry.route("interviews/feedback_score", v) for v in variants])
 
 
 def level_gap_check(
@@ -551,7 +578,7 @@ def run_feedback(
     """Every case, in file order, once per repeat; each repeat is one Langfuse experiment run of the feedback dataset.
     The console is unchanged apart from its last line, which names the runs (or says why nothing was recorded)."""
     cases = load_feedback_cases(FEEDBACK_EVAL_CASES_PATH)
-    score_version = prompt_registry().route("interviews/feedback_score")
+    score_version = score_versions(cases)
     print(
         f"feedback: score_max_tokens={settings.score_max_tokens} "
         f"write_max_tokens={settings.write_max_tokens} temperature={settings.score_temperature} "

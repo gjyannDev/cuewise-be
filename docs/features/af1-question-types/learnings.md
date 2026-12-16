@@ -91,6 +91,6 @@ Model `gemini-3.5-flash-lite`, 2 repeats, all runs by the maintainer. Run names 
 
 ## 9. Go deeper / Still open
 - Spec: `docs/features/af1-question-types/spec.md`. Plan: `plan.md`. Roadmap: `docs/interview-answer-formats-roadmap.md`.
-- **Pending (step 8, yours):** run the write, stream and generation evals (arm A against arm Z) and the blocking generation run, label the sheets, run `--task type_labels`, then write `docs/evals/af1-question-types-vs-baseline.md` and add the baseline rows. Link that file from here when it exists.
+- **Eval results (step 8, done 2026-12-15):** `docs/evals/af1-question-types-vs-baseline.md`, with the new rows in `docs/evals/baselines.md`.
 - **Release gate:** AF1 must not reach candidates before AF2.
 - Next: AF2 (rubric v2 and follow-up gaps per type), so hypothetical and opinion answers are no longer scored with the STAR rubric. Roadmap: `docs/interview-answer-formats-roadmap.md`.

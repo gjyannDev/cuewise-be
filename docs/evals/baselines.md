@@ -131,6 +131,18 @@ Filled from Langfuse on 2026-12-15 (experiments with the note "AF1 types round 2
 | generation `--blocking` arms B, C | interviewer_v18_json | same runs, `arm-B`, `arm-C` | 10 | skill coverage B 0.625, C 0.558 (r1 only) | unknown | r2 errored on every item (likely a request limit); ~2,250 prompt tokens; reported only |
 | type adherence (maintainer's labels) | v17 / v17_json / v18_json | the type sheets of the runs above | 20 / 20 / 42 / 42 / 125 / 46 rows | write 1.00 / 0.95, stream 1.00 / 1.00, generation-stream 1.00 / 0.95, generation-blocking 0.93 / 0.98 | floors, not a margin: 0.90 overall, 0.80 per type | write r2 fails one floor (hypothetical 0.75, one miss of 4). Labelling line: a "what does it cost, when is it worth it" or "how do you decide when" question is concept, not opinion |
 
+## AF2 baselines (rubric v2, follow-up gaps per type)
+
+Filled from Langfuse on 2026-12-16 (experiments with the note "AF2 rubric v2"). Same model `gemini-3.5-flash-lite`, commit `42a906c-dirty`. The case sets grew: decide 23 (15 untyped + 8 typed), feedback 18 (13 untyped + 5 typed), write 45 (39 AF1 + 6 follow-up). Compare original cases by id with the rows above; the typed and follow-up cases have no older baseline, so these rows are theirs. Comparison: `docs/evals/af2-rubric-v2-vs-baseline.md`.
+
+| Eval | Prompt | Langfuse run (prefix) | Items | Score (r1 / r2) | Noise margin | Notes |
+|---|---|---|---|---|---|---|
+| decide | follow_up_decision_v1 + v2 | `decide/follow_up_decision_v1+v2/gemini-3.5-flash-lite/20261216-133212` (`r1`, `r2`) | 23 | accuracy 0.957 / 0.957 (original 15: 0.933 / 0.933; typed 8: 1.00 / 1.00) | 0.067 for the 15 (one case); 0.125 for the 8 (one case) | under-probing 0 / 0, over-probing 0 / 0, errored 0 / 0; the one miss is the original `partial-technical-junior` (`no_how` against `partial_answer`); v1 ~762 in / 37 out, v2 ~1,204 in / 44 out per call |
+| feedback | feedback_score_v3 + v4, feedback_write_v2 | `feedback/feedback_score_v3+v4/gemini-3.5-flash-lite/20261216-143347` (`r1`, `r2`) | 18 | pass rate 0.889 / 0.778 (original ten by id: 1.00 / 0.90; 13 untyped: 1.000 / 0.846; typed 5: 0.60 / 0.60) | 0.077 for the 13 (one case); 0.20 for the 5 (one case) | overall in band 1.00 / 1.00, valid replies 1.00 / 1.00, quotes rejected 0 / 0; template text 2 / 3. **Known defect:** the two strong typed cases fail `write_valid` (the writer gives 1 improvement, the rule wants 2 to 3); re-baseline the typed rows when that is decided. v3 ~1,602 in, v4 ~3,827 in per call |
+| write | interviewer_v17_json | `write/interviewer_v17_json/gemini-3.5-flash-lite/20261216-144510` (`r1`, `r2`) | 45 | pass rate 1.00 / 1.00 (39 AF1 cases and 6 follow-up cases) | 0 | latency 2,916 / 2,585 ms; 0 errored, 0 length cut-offs; ~1,569 prompt tokens |
+
+**Reading these rows:** the write row replaces the AF1 write row for the 39 older cases (same score) and adds the 6 follow-up cases. The stream row is unchanged (no stream code changed). Later changes to the decide, score or follow-up write path compare with these rows by case id.
+
 ## Prompts with no eval baseline (gaps)
 
 U3 can't prove these unchanged until they have one:

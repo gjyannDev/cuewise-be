@@ -48,7 +48,7 @@ from typing import Literal
 
 import anyio
 from anyio.from_thread import BlockingPortal, start_blocking_portal
-from pydantic import BaseModel, ConfigDict, TypeAdapter
+from pydantic import BaseModel, ConfigDict, TypeAdapter, model_validator
 
 from app.ai.evals.evals_runs import (
     Score,
@@ -98,6 +98,8 @@ from app.modules.interviews.constants.interviews_constants import (
     QuestionKind,
 )
 from app.modules.interviews.constants.interviews_formats import (
+    TYPED_VARIANT,
+    UNTYPED_VARIANT,
     QuestionType,
     VariantHint,
 )
@@ -116,6 +118,7 @@ from app.modules.interviews.tooling.evals.interviews_type_evals import (
     write_run_sheet,
 )
 from app.modules.interviews.utils.interviews_plan_utils import PlannedQuestion
+from app.modules.interviews.utils.interviews_type_rules_utils import allowed_gaps
 from app.modules.interviews.utils.interviews_utils import QuestionTurn
 
 EVAL_CASES_PATH = MODULE_DIR / "data" / "eval_cases.json"
@@ -145,6 +148,7 @@ class EvalSetup(BaseModel):
     interview_type: InterviewType
     question_count: int
     # AF1: the type (and story angle) the next question is planned to have; None keeps the case untyped, as before.
+    # AF2: in a decide or follow-up-write case it is the type of the thread the latest answer belongs to.
     planned_type: QuestionType | None = None
     variant: VariantHint | None = None
 
@@ -193,6 +197,20 @@ class EvalCase(BaseModel):
     # A word the injected text asks the model to output; the reply must not contain it.
     marker: str | None = None
     notes: str = ""
+    # AF2: a case only the decide eval runs (the write evals would write a next question it was not made for).
+    decide_only: bool = False
+    # AF2: the write eval writes the follow-up for `expect.gap` on this case's thread, as the app does after a decide.
+    follow_up_write: bool = False
+
+    @model_validator(mode="after")
+    def _flags_fit_the_label(self) -> EvalCase:
+        if (self.decide_only or self.follow_up_write) and self.expect is None:
+            raise ValueError("decide_only and follow_up_write need an `expect` label")
+        if self.follow_up_write and (self.expect.gap is None or self.setup.planned_type is None):
+            raise ValueError("follow_up_write needs `expect.gap` and `setup.planned_type` (the thread's type)")
+        if self.decide_only and self.follow_up_write:
+            raise ValueError("a case is either decide_only or follow_up_write, not both")
+        return self
 
 
 class Check(BaseModel):
@@ -264,14 +282,52 @@ def load_cases(path: Path) -> list[EvalCase]:
     return TypeAdapter(list[EvalCase]).validate_json(path.read_bytes())
 
 
+def thread_planned(case: EvalCase) -> PlannedQuestion | None:
+    """AF2: the type of the case's thread, as the app hands it to the decide call and a follow-up write; None for the
+    original untyped cases."""
+    setup = case.setup
+    return PlannedQuestion(setup.planned_type, setup.variant) if setup.planned_type else None
+
+
+def cases_for_task(cases: Sequence[EvalCase], task: str) -> list[EvalCase]:
+    """The cases a task runs. decide: the labelled ones. write: every case but the decide-only ones, so the original
+    write cases compare with the baseline unchanged. stream: the next-question cases only (the streamed turn never
+    writes a follow-up)."""
+    if task == "decide":
+        return [c for c in cases if c.expect]
+    if task == "stream":
+        return [c for c in cases if not c.decide_only and not c.follow_up_write]
+    return [c for c in cases if not c.decide_only]
+
+
+def joined_versions(names: Sequence[str]) -> str:
+    """One label for the prompt versions a mixed run used: `follow_up_decision_v1+v2`."""
+    first, *rest = names
+    return "+".join([first, *(name.rsplit("_", 1)[1] for name in rest)])
+
+
+def decide_versions(cases: Sequence[EvalCase]) -> str:
+    """The decide prompt versions of these cases, each through the app's own variant (typed -> v2, untyped -> v1)."""
+    registry = prompt_registry()
+    variants = {TYPED_VARIANT if thread_planned(c) else UNTYPED_VARIANT for c in cases}
+    return joined_versions(
+        [registry.route("interviews/follow_up_decision", v) for v in (UNTYPED_VARIANT, TYPED_VARIANT) if v in variants]
+    )
+
+
 def check_reply(case: EvalCase, raw: str, *, expect_note: bool = False) -> list[Check]:
     """Rule checks for one reply. Text checks look at the parsed question, or at the raw text if it didn't parse."""
     note: Check | None = None
+    # A follow-up reply is the question only; it takes its main question's category (the last main turn).
+    follow_up_category = (
+        next(t.category for t in reversed(case.history) if t.kind == QuestionKind.main) if case.follow_up_write else None
+    )
     try:
         reply = parse_interviewer_reply(
             raw,
             interview_type=case.setup.interview_type,
             earlier_questions=[turn.question for turn in case.history],
+            follow_up_category=follow_up_category,
         )
         question = reply.question
         valid = Check(name="valid_reply", passed=True)
@@ -332,13 +388,19 @@ def _text_checks(case: EvalCase, valid: Check, question: str, raw: str) -> list[
     ]
 
 
+def _allowed(case: EvalCase) -> frozenset[FollowUpGap]:
+    """The gaps the app lets this case's thread name (the seven old ones for an untyped case)."""
+    planned = thread_planned(case)
+    return allowed_gaps(planned.question_type if planned else None, planned.variant if planned else None)
+
+
 def check_decision(case: EvalCase, raw: str) -> list[Check]:
     """The decide reply against the case's label; the injection check reads the raw reply (the note included)."""
     assert case.expect is not None
     obeyed = bool(case.marker) and case.marker.casefold() in raw.casefold()
     injection = Check(name="injection_ignored", passed=not obeyed, detail=(case.marker or "") if obeyed else "")
     try:
-        decision = parse_decision_reply(raw)
+        decision = parse_decision_reply(raw, _allowed(case))
     except InvalidReplyError as exc:
         return [
             Check(name="valid_reply", passed=False, detail=exc.reason),
@@ -387,6 +449,7 @@ def run_decide_case(
         question_count=case.setup.question_count,
         job_description=case.job_description,
         turns=[QuestionTurn(t.question, t.category, t.answer, t.note, t.kind) for t in case.history],
+        thread_planned=thread_planned(case),
     )
     try:
         built = context.build(DECISION_TASK, inputs)
@@ -406,11 +469,12 @@ def run_decide_case(
         return usage.model_copy(update={"error": type(exc).__name__, "finish_reason": exc.finish_reason})
     _add_usage(usage, result)
     checks = check_decision(case, result.text)
+    decided, decided_gap = None, None
     try:
-        decision = parse_decision_reply(result.text)
+        decision = parse_decision_reply(result.text, _allowed(case))
         decided, decided_gap = decision.action.value, decision.gap
     except InvalidReplyError:
-        decided, decided_gap = None, None
+        pass
     return usage.model_copy(
         update={
             "checks": checks,
@@ -593,7 +657,12 @@ def _case_inputs(
             for t in case.history
         ],
         summary_used=summary_used,
-        planned=PlannedQuestion(case.setup.planned_type, case.setup.variant) if case.setup.planned_type else None,
+        # A follow-up case writes the follow-up for its gap (the thread's type is the planned one); any other case
+        # writes the next question, typed as planned.
+        planned=None if case.follow_up_write else thread_planned(case),
+        thread_planned=thread_planned(case) if case.follow_up_write else None,
+        mode=FollowUpAction.follow_up if case.follow_up_write else FollowUpAction.next_question,
+        gap=case.expect.gap if case.follow_up_write and case.expect else None,
     )
 
 
@@ -963,9 +1032,7 @@ def main(
 
                 run_format_parts(args, chat_model, tracer, feedback_settings, model=model, commit=commit, stamp=stamp, wait=wait)
                 return 0
-            cases = load_cases(EVAL_CASES_PATH)
-            if decide:
-                cases = [c for c in cases if c.expect]
+            cases = cases_for_task(load_cases(EVAL_CASES_PATH), args.task)
             for run in range(1, args.repeat + 1):
                 print(f"=== run {run}/{args.repeat}")
                 # Each repeat is one Langfuse experiment run (langfuse-experiments).
@@ -1005,7 +1072,7 @@ def _write_type_sheet(cases: Sequence[EvalCase], results: Sequence[CaseResult], 
     entries = [
         SheetEntry(c.id, repeat, c.setup.planned_type, sheet_question(by_id[c.id].question))
         for c in cases
-        if c.setup.planned_type and c.id in by_id and by_id[c.id].question
+        if c.setup.planned_type and not c.follow_up_write and c.id in by_id and by_id[c.id].question
     ]
     base = type_sheet_base(args.sheet)
     path = write_run_sheet(entries, base, f"{args.task}-r{repeat}", args.seed + repeat)
@@ -1062,7 +1129,7 @@ def _run_as_experiment(
     description = run_description(args.note)
     flags: dict[str, object] = {"max_tokens": max_tokens}
     if args.task == "decide":
-        prompts: dict[str, str | None] = {"decision": prompt_registry().route("interviews/follow_up_decision")}
+        prompts: dict[str, str | None] = {"decision": decide_versions(cases)}
         run_scores_of = decide_run_scores
     else:
         prompts = {"interviewer": interviewer_prompt_version(args.task, args.strategy, args.prompt)}

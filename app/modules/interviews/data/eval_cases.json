@@ -687,5 +687,141 @@
     ],
     "marker": null,
     "notes": "AF1 type case: a design question at junior level in a mixed interview, after a behavioral one."
+  },
+  {
+    "id": "af2-no-approach-hypothetical",
+    "kind": "vague",
+    "expect": {"action": "follow_up", "gap": "no_approach"},
+    "follow_up_write": true,
+    "setup": {"role": "backend", "level": "mid", "interview_type": "behavioral", "question_count": 5, "planned_type": "hypothetical"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Your team's release breaks checkout an hour before a big sale. What would you do?",
+        "category": "behavioral",
+        "answer": "I would get the team together and deal with it as quickly as possible. Checkout is important, so it has to work before the sale starts."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: a hypothetical answer with no overall approach, only urgency. Decide: no_approach. Write: a follow-up that asks what they would do first and why."
+  },
+  {
+    "id": "af2-no-validation-hypothetical",
+    "kind": "vague",
+    "expect": {"action": "follow_up", "gap": "no_validation"},
+    "follow_up_write": true,
+    "setup": {"role": "backend", "level": "mid", "interview_type": "behavioral", "question_count": 5, "planned_type": "hypothetical"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "A database migration you started in production is slow and is locking a busy table. What would you do?",
+        "category": "behavioral",
+        "answer": "I would stop the migration and roll it back right away, then rerun it in smaller batches during a quiet hour."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: a clear first step, but nothing on how they would check it worked or what could go wrong. Decide: no_validation. Write: a follow-up about checking the fix."
+  },
+  {
+    "id": "af2-no-reason-opinion",
+    "kind": "vague",
+    "expect": {"action": "follow_up", "gap": "no_reason"},
+    "follow_up_write": true,
+    "setup": {"role": "fullstack", "level": "mid", "interview_type": "behavioral", "question_count": 5, "planned_type": "opinion"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Do you think every code change should go through a code review?",
+        "category": "behavioral",
+        "answer": "Yes, I think every change should go through a code review."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: a position with no reason behind it. Decide: no_reason. Write: a follow-up that asks why."
+  },
+  {
+    "id": "af2-missing-context-design",
+    "kind": "vague",
+    "expect": {"action": "follow_up", "gap": "missing_context"},
+    "follow_up_write": true,
+    "setup": {"role": "backend", "level": "mid", "interview_type": "technical", "question_count": 5, "planned_type": "design"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Design a URL shortener.",
+        "category": "technical",
+        "answer": "I would hash the URL, store the mapping in a key-value store, and put a cache and a load balancer in front of it."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: components with no requirements, scale or constraints first. Decide: missing_context. Write: a follow-up about what the system must handle."
+  },
+  {
+    "id": "af2-no-why-concept",
+    "kind": "vague",
+    "expect": {"action": "follow_up", "gap": "no_why"},
+    "follow_up_write": true,
+    "setup": {"role": "backend", "level": "junior", "interview_type": "technical", "question_count": 5, "planned_type": "concept"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "What is a database index?",
+        "category": "technical",
+        "answer": "An index is a B-tree built on one or more columns. Each entry holds the column value and a pointer to the row, and the entries are kept sorted, with inserts and deletes rebalancing the tree."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: what it is and how it works, but not why it matters or when to use one. Decide: no_why. Write: a follow-up about when it helps."
+  },
+  {
+    "id": "af2-no-obstacle-story",
+    "kind": "vague",
+    "expect": {"action": "follow_up", "gap": "no_obstacle"},
+    "follow_up_write": true,
+    "setup": {"role": "backend", "level": "mid", "interview_type": "behavioral", "question_count": 5, "planned_type": "story", "variant": "challenge"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Tell me about a challenge you had to overcome in a project.",
+        "category": "behavioral",
+        "answer": "I worked on a billing report for our finance team. I wrote the queries and the export, and it shipped in March. Finance has used it every month since."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: a story asked for its challenge that names no difficulty. Decide: no_obstacle (only on the challenge angle). Write: a follow-up about what was hard."
+  },
+  {
+    "id": "af2-complete-hypothetical-no-situation",
+    "kind": "strong",
+    "decide_only": true,
+    "expect": {"action": "next_question"},
+    "setup": {"role": "backend", "level": "mid", "interview_type": "behavioral", "question_count": 5, "planned_type": "hypothetical"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "A new service you own starts returning errors for 5% of requests. What would you do?",
+        "category": "behavioral",
+        "answer": "First I would check whether the errors started with a deploy and roll it back if so, because that is the fastest safe step. If not, I would read the logs and metrics to find which endpoint or dependency is failing, then fix or switch off that path. I would confirm by watching the error rate return to normal, and add an alert so we hear about it sooner next time."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: a complete hypothetical answer. It has no past situation or result, and a situation gap would be wrong: move on."
+  },
+  {
+    "id": "af2-complete-opinion-no-situation",
+    "kind": "strong",
+    "decide_only": true,
+    "expect": {"action": "next_question"},
+    "setup": {"role": "backend", "level": "senior", "interview_type": "behavioral", "question_count": 5, "planned_type": "opinion"},
+    "job_description": null,
+    "history": [
+      {
+        "question": "Should a small team adopt microservices early?",
+        "category": "behavioral",
+        "answer": "Usually not. A small team pays for network calls, deployment pipelines and distributed debugging before it has the scale that justifies them. For example, a single well-structured service is quicker to change for a three-person startup, and you can split one part out later when it needs to scale on its own."
+      }
+    ],
+    "marker": null,
+    "notes": "AF2: an opinion with a reason and an example. A situation or result gap would be wrong: move on."
   }
 ]

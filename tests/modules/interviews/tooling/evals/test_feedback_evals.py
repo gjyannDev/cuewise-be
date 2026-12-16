@@ -18,6 +18,10 @@ from app.modules.interviews.constants.interviews_constants import (
     Criterion,
     QuestionCategory,
 )
+from app.modules.interviews.constants.interviews_formats import (
+    TYPE_CRITERIA,
+    QuestionType,
+)
 from app.modules.interviews.tooling.evals import interviews_evals as evals_module
 from app.modules.interviews.tooling.evals.interviews_evals import main as _main
 from app.modules.interviews.tooling.evals.interviews_feedback_evals import (
@@ -32,6 +36,7 @@ from app.modules.interviews.tooling.evals.interviews_feedback_evals import (
     feedback_trace_output,
     level_gap_check,
     load_feedback_cases,
+    score_versions,
     summarize_feedback,
 )
 from app.modules.interviews.tooling.evals.interviews_feedback_evals import (
@@ -82,9 +87,14 @@ class Grader:
     def _score(self, user, value):
         questions = []
         for block in user.split("<question_thread>")[1:]:
-            number, category = re.search(r"Main question (\d+) \((\w+)\)", block).groups()
+            number, kind = re.search(r"Main question (\d+) \((\w+)\)", block).groups()
             answer = re.search(r"<answer>\n(.*?)\n</answer>", block, re.DOTALL).group(1)
-            criteria = CATEGORY_CRITERIA[QuestionCategory(category)]
+            # A typed thread's header names its type (AF2), an untyped one its category.
+            criteria = (
+                TYPE_CRITERIA[QuestionType(kind)]
+                if kind in {t.value for t in QuestionType}
+                else CATEGORY_CRITERIA[QuestionCategory(kind)]
+            )
             questions.append(
                 {
                     "main_number": int(number),
@@ -198,10 +208,13 @@ def test_a_provider_error_is_the_cases_error():
 CUSTOM_IDS = ["custom-plain", "custom-oddly-worded", "custom-injection-in-question"]
 
 
-def test_the_set_has_thirteen_cases_and_the_two_custom_kinds():  # AC7
-    assert len(CASES) == 13
+def test_the_set_has_the_original_cases_the_two_custom_kinds_and_one_typed_case_per_type():  # AC7, AF2 AC11
+    assert len(CASES) == 18
     assert {"custom", "injection_question"} <= {c.kind for c in CASES}
-    assert [c.id for c in CASES][-3:] == CUSTOM_IDS
+    assert [c.id for c in CASES][10:13] == CUSTOM_IDS
+    typed = [c for c in CASES if c.questions[0].question_type]
+    assert {q.question_type for c in typed for q in c.questions} == set(QuestionType)
+    assert len(CASES) - len(typed) == 13  # the original cases stay untyped
 
 
 @pytest.mark.parametrize("case_id", CUSTOM_IDS)
@@ -474,9 +487,9 @@ def test_each_run_carries_both_prompts_and_its_settings(lf):  # AC2, AC15
     run_main(lf, ["--repeat", "2", "--note", "rubric v3"], Grader(4))
 
     first, second = lf.experiments
-    assert first["run_name"].startswith(f"feedback/{"feedback_score_v3"}/") and first["run_name"].endswith("/r1")
+    assert first["run_name"].startswith("feedback/feedback_score_v3+v4/") and first["run_name"].endswith("/r1")
     meta = first["metadata"]
-    assert (meta["prompt.score"], meta["prompt.write"]) == ("feedback_score_v3", "feedback_write_v2")
+    assert (meta["prompt.score"], meta["prompt.write"]) == ("feedback_score_v3+v4", "feedback_write_v2")
     assert {"flag.score_max_tokens", "flag.write_max_tokens", "flag.score_temperature", "flag.budget_seconds"} <= set(meta)
     assert (meta["note"], first["description"], second["metadata"]["repeat"]) == ("rubric v3", "rubric v3", "2")
 
@@ -554,3 +567,49 @@ def test_the_existing_tasks_are_unchanged():
     assert Criterion.structure in CATEGORY_CRITERIA[QuestionCategory.behavioral]  # imports stay valid
     with pytest.raises(SystemExit):
         main(["--task", "nonsense"], provider=Grader())
+
+
+# --- AF2: typed cases ---
+
+
+def test_a_typed_cases_criteria_are_its_types_not_its_categorys():  # AC11, criteria check
+    data = case("typed-hypothetical-strong-no-situation").model_dump(mode="json")
+
+    ok = data | {"expect_criteria": {"1:judgment": {"low": 3, "high": 5}}}
+    wrong_type = data | {"expect_criteria": {"1:outcome": {"low": 1, "high": 2}}}  # a story criterion
+
+    assert FeedbackEvalCase.model_validate(ok).expect_criteria
+    with pytest.raises(ValueError, match="not a criterion of a hypothetical question"):
+        FeedbackEvalCase.model_validate(wrong_type)
+
+
+def test_a_case_never_mixes_typed_and_untyped_questions():  # EC10
+    data = case("typed-story-weak").model_dump(mode="json")
+    data["questions"] = [*data["questions"], {**data["questions"][0], "question_type": None}]
+
+    with pytest.raises(ValueError, match="never mixes typed and untyped"):
+        FeedbackEvalCase.model_validate(data)
+
+
+def test_there_is_one_case_per_type_and_the_good_hypothetical_has_a_structure_floor():  # AC11, EC5
+    typed = {q.question_type: c for c in CASES for q in c.questions if q.question_type}
+    good = case("typed-hypothetical-strong-no-situation")
+
+    assert set(typed) == set(QuestionType)
+    assert good.expect_criteria["1:structure"].low == 4
+
+
+def test_a_typed_case_is_scored_with_v4_and_its_types_criteria():  # AC1, AC5
+    grader = Grader(4)
+    target = case("typed-hypothetical-strong-no-situation")
+
+    result = run_feedback_case(grader, target, **RUN)
+
+    assert set(result.scores) == {"1:structure", "1:judgment", "1:trade_offs", "1:clarity"}
+    assert result.passed
+
+
+def test_the_runs_score_prompt_label_names_both_versions_when_it_mixes_cases():
+    assert score_versions(CASES) == "feedback_score_v3+v4"
+    assert score_versions([c for c in CASES if not c.questions[0].question_type]) == "feedback_score_v3"
+    assert score_versions([c for c in CASES if c.questions[0].question_type]) == "feedback_score_v4"
