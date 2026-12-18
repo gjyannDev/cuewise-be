@@ -21,6 +21,25 @@ def test_owner_gets_session_and_first_question(client, auth_header, started):  #
     assert r.json() == created
 
 
+def test_detail_returns_the_show_format_hint_choice(client, auth_header, start_interview, make_user):  # AF3a AC2
+    owner = make_user()
+    created = start_interview(owner, show_format_hint=True).json()
+
+    r = client.get(f"{INTERVIEWS}/{created['session']['id']}", headers=auth_header(owner))
+
+    assert r.json()["session"]["show_format_hint"] is True
+
+
+def test_a_custom_interview_reads_show_format_hint_false(client, auth_header, start_custom, make_user):  # AF3a AC3
+    owner = make_user()
+    created = start_custom(owner).json()
+
+    r = client.get(f"{INTERVIEWS}/{created['session']['id']}", headers=auth_header(owner))
+
+    assert created["session"]["show_format_hint"] is False
+    assert r.json()["session"]["show_format_hint"] is False
+
+
 @pytest.mark.parametrize(
     ("overrides", "minutes", "count"),
     [({"question_count": None, "duration_minutes": 10}, 10, 6), ({"question_count": 4}, None, 4)],

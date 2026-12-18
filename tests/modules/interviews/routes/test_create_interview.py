@@ -77,6 +77,61 @@ def test_session_written_without_the_flag_reads_as_false(db, make_user):  # AC3,
     assert saved.use_profile is False
 
 
+# --- AF3a: the show_format_hint flag ---
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        pytest.param({}, False, id="omitted-is-false"),
+        pytest.param({"show_format_hint": False}, False, id="false"),
+        pytest.param({"show_format_hint": True}, True, id="true"),
+    ],
+)
+def test_show_format_hint_is_stored_and_returned(start_interview, make_user, db, overrides, expected):  # AC2, EC1
+    user = make_user()
+
+    r = start_interview(user, **overrides)
+
+    assert r.status_code == 201
+    assert r.json()["session"]["show_format_hint"] is expected
+    [saved] = _sessions(db, user)
+    assert saved.show_format_hint is expected
+
+
+@pytest.mark.parametrize("value", ["true", 1, 0, "yes"], ids=["string", "one", "zero", "word"])
+def test_a_non_boolean_show_format_hint_is_422(start_interview, make_user, db, value):  # AC2, EC2
+    user = make_user()
+
+    assert start_interview(user, show_format_hint=value).status_code == 422
+    assert _sessions(db, user) == []
+
+
+def test_a_null_show_format_hint_is_422(client, auth_header, make_user, db):  # AC2, EC2
+    user = make_user()
+    body = {"role": "backend", "level": "junior", "interview_type": "behavioral", "question_count": 3}
+
+    r = client.post(INTERVIEWS, json=body | {"show_format_hint": None}, headers=auth_header(user))
+
+    assert r.status_code == 422
+    assert _sessions(db, user) == []
+
+
+def test_session_written_before_the_hint_column_reads_false(db, make_user):  # AC1, EC4
+    user = make_user()
+    db.execute(
+        sql_text(
+            "INSERT INTO interview_sessions (id, user_id, role, level, interview_type, question_count) "
+            "VALUES (:id, :user_id, 'backend', 'junior', 'behavioral', 3)"
+        ),
+        {"id": uuid.uuid7().hex, "user_id": user.id.hex},
+    )
+    db.commit()
+
+    [saved] = _sessions(db, user)
+    assert saved.show_format_hint is False
+
+
 def test_start_creates_saved_session_and_returns_only_the_first_question(start_interview, make_user, db):  # AC2
     user = make_user()
 
@@ -95,6 +150,7 @@ def test_start_creates_saved_session_and_returns_only_the_first_question(start_i
         "duration_minutes",
         "job_description",
         "use_profile",
+        "show_format_hint",
         "mode",
         "status",
         "created_at",
@@ -113,7 +169,7 @@ def test_start_creates_saved_session_and_returns_only_the_first_question(start_i
     assert stored.position == 1
 
     current = body["current_question"]
-    assert set(current) == {"id", "position", "text", "category", "question_kind", "main_number"}  # AC16: no internal ids
+    assert set(current) == {"id", "position", "text", "category", "question_type", "question_kind", "main_number"}  # AC16: no internal ids
     assert current["position"] == 1
     assert current["id"] == str(stored.id)
     assert current["text"] == stored.text

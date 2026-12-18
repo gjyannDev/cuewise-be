@@ -56,12 +56,22 @@ class InterviewSession(UUIDPrimaryKeyMixin, Base):
     question_count: Mapped[int]
     # Minutes the candidate chose (5/10/15); null when the interview was started with a question count.
     duration_minutes: Mapped[int | None]
-    job_description: Mapped[str | None] = mapped_column(String(JOB_DESCRIPTION_MAX_LENGTH))
+    job_description: Mapped[str | None] = mapped_column(
+        String(JOB_DESCRIPTION_MAX_LENGTH)
+    )
     # Made once at start when the job description is long; sent instead of it on every call. Never returned by the API.
-    job_description_summary: Mapped[str | None] = mapped_column(String(SUMMARY_MAX_LENGTH))
+    job_description_summary: Mapped[str | None] = mapped_column(
+        String(SUMMARY_MAX_LENGTH)
+    )
     # Opt-in to the candidate profile (8d). Only the choice is stored: the profile itself is read live each turn,
     # so a profile DELETE really deletes. The server default makes rows from before this column read false.
-    use_profile: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    use_profile: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
+    # AF3a: the candidate chose to see the question's format card in Join Now. Display only; rows from before read false.
+    show_format_hint: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false()
+    )
     status: Mapped[str] = mapped_column(
         String(32),
         default=SessionStatus.in_progress,
@@ -74,8 +84,12 @@ class InterviewSession(UUIDPrimaryKeyMixin, Base):
         server_default=InterviewMode.generated.value,
     )
     # The question awaiting an answer; only ever moved by the compare-and-swap in the repository.
-    current_position: Mapped[int] = mapped_column(default=FIRST_POSITION, server_default=str(FIRST_POSITION))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    current_position: Mapped[int] = mapped_column(
+        default=FIRST_POSITION, server_default=str(FIRST_POSITION)
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class InterviewQuestion(UUIDPrimaryKeyMixin, Base):
@@ -84,7 +98,9 @@ class InterviewQuestion(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "interview_questions"
     __table_args__ = (UniqueConstraint("session_id", "position"),)
 
-    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_sessions.id", ondelete="CASCADE"))
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE")
+    )
     position: Mapped[int]
     text: Mapped[str] = mapped_column(Text)
     category: Mapped[str] = mapped_column(String(32))
@@ -101,13 +117,17 @@ class InterviewQuestion(UUIDPrimaryKeyMixin, Base):
     completion_tokens: Mapped[int | None]
     latency_ms: Mapped[int | None]
     # A main question opens a thread; a follow-up points at it and copies its category and main_number.
-    kind: Mapped[str] = mapped_column(String(16), default=QuestionKind.main, server_default=QuestionKind.main.value)
+    kind: Mapped[str] = mapped_column(
+        String(16), default=QuestionKind.main, server_default=QuestionKind.main.value
+    )
     parent_question_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("interview_questions.id", ondelete="CASCADE")
     )
     # "Question 3 of 5": stored so no response has to count rows. Defaults to position (true when there are no
     # follow-ups, as in every session from before them).
-    main_number: Mapped[int] = mapped_column(default=lambda ctx: ctx.get_current_parameters()["position"])
+    main_number: Mapped[int] = mapped_column(
+        default=lambda ctx: ctx.get_current_parameters()["position"]
+    )
     # The decide call's prompt when one ran for the turn that produced this question (prompt_version is the writer's).
     decision_prompt_version: Mapped[str | None] = mapped_column(String(64))
 
@@ -123,11 +143,17 @@ class InterviewMessage(UUIDPrimaryKeyMixin, Base):
     # One answer and one reaction per question in this slice; the backstop behind the compare-and-swap.
     __table_args__ = (UniqueConstraint("question_id", "role"),)
 
-    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_sessions.id", ondelete="CASCADE"))
-    question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("interview_questions.id", ondelete="CASCADE"))
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE")
+    )
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_questions.id", ondelete="CASCADE")
+    )
     role: Mapped[str] = mapped_column(String(32))
     content: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
     # Candidate rows only: the model's short running note about this answer (window_ledger sends it for old turns).
     note: Mapped[str | None] = mapped_column(String(NOTE_MAX_LENGTH))
     # LLM call metadata, legacy LLM-written reactions only (predefined reactions leave these null).
@@ -178,4 +204,6 @@ class InterviewFeedback(UUIDPrimaryKeyMixin, Base):
     # Set by each claim from the app's clock; a `generating` row older than the budget plus a margin may be taken over.
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

@@ -247,3 +247,108 @@ def test_the_streamed_turn_types_its_main_question_too(
         expected.value,
         TYPE_CATEGORY[expected].value,
     )
+
+
+# --- AF3a: the type reaches the client on every current_question ---
+
+
+def test_start_and_get_return_the_planned_type(
+    start_interview, make_user, client, auth_header, db
+):  # AF3a AC4
+    owner = make_user()
+    created = start_mixed(start_interview, owner)
+
+    fetched = client.get(
+        f"/api/v1/interviews/{created['session']['id']}", headers=auth_header(owner)
+    ).json()
+
+    expected = planned(db, created)[0].question_type.value
+    assert created["current_question"]["question_type"] == expected
+    assert fetched["current_question"]["question_type"] == expected
+
+
+def test_the_answer_returns_the_next_main_questions_type(
+    start_interview, make_user, answer, db
+):  # AF3a AC4
+    owner = make_user()
+    created = start_mixed(start_interview, owner)
+
+    body = answer(
+        owner, created["session"]["id"], created["current_question"]["id"]
+    ).json()
+
+    assert (
+        body["current_question"]["question_type"]
+        == planned(db, created)[1].question_type.value
+    )
+
+
+def test_a_follow_up_returns_its_main_questions_type(
+    start_interview, make_user, answer, llm, reply_json, decision_json
+):  # AF3a AC4, EC5
+    llm.script(reply_json(), json.dumps({"question": "And what did you learn?"}))
+    llm.script_decide(decision_json("follow_up", "partial_answer"))
+    owner = make_user()
+    created = start_mixed(start_interview, owner)
+
+    body = answer(
+        owner, created["session"]["id"], created["current_question"]["id"]
+    ).json()
+
+    assert body["current_question"]["question_kind"] == "follow_up"
+    assert (
+        body["current_question"]["question_type"]
+        == created["current_question"]["question_type"]
+    )
+
+
+def test_the_streamed_done_returns_the_next_questions_type(
+    start_interview, make_user, stream_answer, db
+):  # AF3a AC4
+    owner = make_user()
+    created = start_mixed(start_interview, owner)
+
+    streamed = stream_answer(
+        owner, created["session"]["id"], created["current_question"]["id"]
+    )
+
+    [done] = streamed.data("done")
+    assert (
+        done["current_question"]["question_type"]
+        == planned(db, created)[1].question_type.value
+    )
+
+
+def test_an_untyped_question_returns_null(
+    start_interview, make_user, client, auth_header, db
+):  # AF3a AC4, EC4
+    owner = make_user()
+    created = start_mixed(start_interview, owner)
+    [first] = rows(db, created["session"]["id"])
+    first.question_type = None
+    db.commit()
+
+    fetched = client.get(
+        f"/api/v1/interviews/{created['session']['id']}", headers=auth_header(owner)
+    ).json()
+
+    assert fetched["current_question"]["question_type"] is None
+
+
+def test_a_custom_interviews_questions_return_null(start_custom, make_user):  # AF3a AC4, EC4
+    created = start_custom(make_user()).json()
+
+    assert created["current_question"]["question_type"] is None
+
+
+def test_a_completed_interview_has_no_current_question(
+    start_interview, make_user, answer
+):  # AF3a EC11
+    owner = make_user()
+    created = start_interview(owner, question_count=1).json()
+
+    body = answer(
+        owner, created["session"]["id"], created["current_question"]["id"]
+    ).json()
+
+    assert body["current_question"] is None

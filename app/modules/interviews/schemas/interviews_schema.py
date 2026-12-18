@@ -145,6 +145,8 @@ class InterviewCreateIn(BaseModel):
     ] = None
     # Opt-in: send the stored résumé profile to the model on main questions. strict: "true" and 1 are refused.
     use_profile: bool = Field(default=False, strict=True)
+    # AF3a: show the question's format card in Join Now. Display only; strict like use_profile.
+    show_format_hint: bool = Field(default=False, strict=True)
 
     @field_validator("duration_minutes")
     @classmethod
@@ -209,6 +211,7 @@ class SessionOut(BaseModel):
     duration_minutes: int | None
     job_description: str | None
     use_profile: bool
+    show_format_hint: bool
     mode: InterviewMode
     status: SessionStatus
     created_at: datetime
@@ -221,6 +224,8 @@ class QuestionOut(BaseModel):
     position: int
     text: str
     category: QuestionCategory
+    # AF3a: the format card's type. Null for questions from before AF1 and for custom interviews.
+    question_type: QuestionType | None = None
     # Read from the row's `kind`; named so it can't be confused with a transcript item's kind.
     question_kind: QuestionKind = Field(validation_alias="kind")
     # The main question this belongs to ("Question 3 of 5"); a follow-up shares its main question's number.

@@ -2,7 +2,6 @@
 (older ones, custom ones) keeps v3 and rubric v1 (test_feedback_endpoint.py covers that path)."""
 
 import json
-import uuid
 
 import pytest
 from sqlalchemy import select
@@ -11,69 +10,21 @@ from app.modules.interviews.ai.calls.interviews_feedback import WriteText
 from app.modules.interviews.constants.interviews_constants import (
     FEEDBACK_RUBRIC_V2_VERSION,
     FeedbackStatus,
-    MessageRole,
-    QuestionKind,
 )
 from app.modules.interviews.constants.interviews_formats import (
-    TYPE_CATEGORY,
     TYPE_CRITERIA,
     QuestionType,
 )
 from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewFeedback,
-    InterviewMessage,
-    InterviewQuestion,
-    InterviewSession,
 )
+from tests.modules.interviews.conftest import QUOTE
 
-QUOTE = "reproduce the failure in staging first"
-ANSWER = f"I would {QUOTE}, then read the logs around the first error, and add a test that fails the same way."
 EMPTY = "Not sure."
 
 
 def url(session_id):
     return f"/api/v1/interviews/{session_id}/feedback"
-
-
-@pytest.fixture
-def typed_interview(db):
-    def _make(user, types, answers=None):
-        answers = answers or [ANSWER] * len(types)
-        session = InterviewSession(
-            id=uuid.uuid7(),
-            user_id=user.id,
-            role="backend",
-            level="junior",
-            interview_type="mixed",
-            question_count=len(types),
-            status="completed",
-            mode="generated",
-        )
-        db.add(session)
-        db.flush()
-        for number, (question_type, answer) in enumerate(zip(types, answers, strict=True), start=1):
-            question = InterviewQuestion(
-                id=uuid.uuid7(),
-                session_id=session.id,
-                position=number,
-                main_number=number,
-                kind=QuestionKind.main,
-                text=f"Typed question {number}?",
-                category=TYPE_CATEGORY[question_type].value,
-                question_type=question_type.value,
-            )
-            db.add(question)
-            db.flush()
-            db.add(
-                InterviewMessage(
-                    session_id=session.id, question_id=question.id, role=MessageRole.candidate, content=answer
-                )
-            )
-        session.current_position = len(types)
-        db.commit()
-        return session.id
-
-    return _make
 
 
 def score_json(types):

@@ -1,5 +1,6 @@
 import json
 import re
+import uuid
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
@@ -20,6 +21,11 @@ from app.ai.speech.speech_limits import SPEECH_PER_MINUTE, TRANSCRIPTIONS_PER_MI
 from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.modules.interviews.constants import interviews_format_copy as format_copy
+from app.modules.interviews.constants.interviews_constants import (
+    MessageRole,
+    QuestionKind,
+)
+from app.modules.interviews.constants.interviews_formats import TYPE_CATEGORY
 from app.modules.interviews.dependencies.interviews_live_dependencies import (
     get_live_token_limiter,
 )
@@ -31,6 +37,11 @@ from app.modules.interviews.dependencies.interviews_shared_dependencies import (
 from app.modules.interviews.dependencies.interviews_voice_dependencies import (
     get_speech_limiter,
     get_transcription_limiter,
+)
+from app.modules.interviews.dependencies.models.interviews_model import (
+    InterviewMessage,
+    InterviewQuestion,
+    InterviewSession,
 )
 from tests.fakes.fakes_chat import FakeChatModel
 from tests.fakes.fakes_clients import (
@@ -74,6 +85,52 @@ def delete_profile(db):
         db.commit()
 
     return _delete
+
+
+QUOTE = "reproduce the failure in staging first"
+ANSWER = f"I would {QUOTE}, then read the logs around the first error, and add a test that fails the same way."
+
+
+@pytest.fixture
+def typed_interview(db):
+    """A completed generated interview with one answered main question per given type (feedback tests)."""
+    def _make(user, types, answers=None):
+        answers = answers or [ANSWER] * len(types)
+        session = InterviewSession(
+            id=uuid.uuid7(),
+            user_id=user.id,
+            role="backend",
+            level="junior",
+            interview_type="mixed",
+            question_count=len(types),
+            status="completed",
+            mode="generated",
+        )
+        db.add(session)
+        db.flush()
+        for number, (question_type, answer) in enumerate(zip(types, answers, strict=True), start=1):
+            question = InterviewQuestion(
+                id=uuid.uuid7(),
+                session_id=session.id,
+                position=number,
+                main_number=number,
+                kind=QuestionKind.main,
+                text=f"Typed question {number}?",
+                category=TYPE_CATEGORY[question_type].value,
+                question_type=question_type.value,
+            )
+            db.add(question)
+            db.flush()
+            db.add(
+                InterviewMessage(
+                    session_id=session.id, question_id=question.id, role=MessageRole.candidate, content=answer
+                )
+            )
+        session.current_position = len(types)
+        db.commit()
+        return session.id
+
+    return _make
 
 
 @pytest.fixture

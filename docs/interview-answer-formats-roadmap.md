@@ -350,7 +350,7 @@ left Done when: no such page exists.
 it, next to the question, while answering; with it off the interview looks exactly as today.
 
 **What the user sees:** on the setup page, a "Show the format while I answer" switch (off by default, hidden for
-custom interviews). In the Join Now room, when it is on, a card next to the question: `Hypothetical · Approach →
+custom interviews). In the Join Now room and the live call, when it is on, a card next to the question: `Hypothetical · Approach →
 Steps → Validation`, with one short line on what each part is. Follow-ups show their main question's card.
 
 **Needs:** AF1 (a question knows its type). Not AF3: this slice marks nothing.
@@ -360,38 +360,52 @@ Steps → Validation`, with one short line on what each part is. Follow-ups show
   AF4b reuses the card.
 - **Where the choice is kept** (decided 2026-12-16, the maintainer): per interview, on the session. A non-null `show_format_hint` boolean on `interview_sessions` (default false, so old rows read false), accepted by
   `InterviewCreateIn` (optional, default false) and returned in `SessionOut`. Sent `true` for a custom interview: 422,
-  since pasted questions have no type.
+  since pasted questions have no type. How (checked 2026-12-18): custom interviews are created through
+  `CustomInterviewCreateIn`, a separate schema with `extra="forbid"`, so it gets no such field and the flag is refused
+  there whatever its value; custom sessions store false.
 - **What the API sends** (default): `QuestionOut` gains an optional `question_type` (null for untyped), always sent;
   the switch decides only whether the client shows it. It reaches the client wherever a question does (`InterviewOut`'s
-  and `AnswerOut`'s `current_question`; the streamed question events if they carry one).
+  and `AnswerOut`'s `current_question`). Checked 2026-12-18: `interview_questions.question_type` already exists (AF1)
+  and is copied to follow-ups, and every generated main question is typed (`plan_questions`), so no new data is
+  needed and a follow-up's card comes for free. The streamed answer sends only text in `question_delta` and the full
+  `AnswerOut` in `done`, so no stream event changes.
+- **The card while a question streams** (default): the card belongs to the current question; while the next question
+  streams it is hidden and it shows again with the `done` event's `current_question`. No type is guessed early.
 - **The card's copy** (default, same as AF4b): candidate-facing wording in the client's `constants.ts`, one entry per
   type, with the story card naming STAR, CAR, PAR, SOAR and SHARE as variants of one structure. It is not the text of
   `FORMAT_PART_DEFINITIONS`, which is written for the marking model. A test pairs each type's parts in the client list
   with `FORMAT_PARTS` so the two cannot drift.
-- **Which room** (default, the text-first rule): Join Now only; the live call does not show it.
+- **Which room** (changed 2026-12-18, by the user): Join Now and the live call. The call's card follows the saved interview, which is reread after each spoken turn.
 - **Effect on feedback and scoring** (default): none. The answer is scored and marked the same with the hint on or
   off; the flag is stored so a later progress view (AFP2) can tell hinted interviews from unhinted ones.
 - **Evals** (default): none. No prompt, rubric, model call or `ai/` folder changes, so the baseline rule does not apply.
 
 **Done when:**
-- BE tests cover: the flag stored on create and read back; omitted → false; `true` for a custom interview → 422; old
-  rows read false (migration); `question_type` returned for a typed question and null for an untyped one
+- BE tests cover: the flag stored on create and read back; omitted → false; a non-boolean (`"true"`, 1) → 422;
+  the flag sent for a custom interview → 422; old rows read false (migration); `question_type` returned for a typed
+  question, for its follow-up, and null for an untyped one, in both `InterviewOut` and `AnswerOut`
 - a migration adds `show_format_hint`; `alembic check` passes
 - client tests cover: the switch (off by default, hidden for custom), the card shown only with the switch on, a
-  follow-up showing its main question's card, no card on an untyped question, and the copy list matching the
-  backend's parts per type
-- one interview of each of two types run by hand in Join Now, switch on and off, with the steps written to the
+  follow-up showing its main question's card, no card on an untyped question, the card hidden while a question
+  streams, and the copy list matching the backend's parts per type
+- one interview of each of two types run by hand in Join Now and in the live call, switch on and off, with the steps written to the
   slice's learnings
 - BE: `uv run pytest`, ruff and `alembic check` pass; FE: `npm test`, `npm run lint`, `npx tsc --noEmit` and
-  `npm run build` pass; no eval, and the comparison file says why
+  `npm run build` pass; no eval, and the slice's learnings say why (no comparison file: there is nothing to compare)
 
-**Not included:** the hint in the live call (AFP1), per-part tips or the SOAR/SHARE angle on the card (the
+**Not included:** per-part tips or the SOAR/SHARE angle on the card (the
 feedback's lens tip, AF3), a hint that changes with the level, hiding the type in feedback, comparing scores with and
-without the hint, a global "always on" preference, running the migration (the maintainer does).
+without the hint, a global "always on" preference, a card on past questions in the transcript (`TranscriptItemOut`
+stays as it is), changing the switch once the interview has started, running the migration (the maintainer does).
 
 **Changed 2026-12-16:** added with `/slice AF3` at the maintainer's request: a hint shown while the question is asked,
 switched on or off before the interview starts. Own slice after AF3; the switch is a per-interview setup choice
 stored on the session; copy lives in the client like AF4b's card, which now reuses it.
+
+**Changed 2026-12-18:** hardened with `/slice AF3a` against the code: the custom 422 comes from
+`CustomInterviewCreateIn`'s `extra="forbid"`; `question_type` is already stored and copied to follow-ups, and the
+stream needs no new event; added the card's behaviour while a question streams; the no-eval reason goes in learnings,
+not a comparison file; transcript cards and mid-interview toggling are out.
 
 ### AF4: Drill mode
 

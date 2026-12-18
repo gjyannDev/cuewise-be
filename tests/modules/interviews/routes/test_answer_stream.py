@@ -212,6 +212,8 @@ def test_done_has_the_json_endpoints_shape_and_content(
         body["session"].pop("id")
         body["session"].pop("created_at", None)
         body["current_question"].pop("id")
+        # Planned from the session id, so two sessions can differ; the type is compared in test_question_types.py.
+        body["current_question"].pop("question_type")
         body["reaction"].pop("id")
         body["reaction"].pop("text")  # picked at random from the same pool
     assert done == json_body

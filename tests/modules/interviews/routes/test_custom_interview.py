@@ -100,11 +100,13 @@ def test_a_mixed_list_is_422(start_custom, make_user):  # AC2, EC6
         {"duration_minutes": 10},
         {"job_description": "A job."},
         {"use_profile": True},
+        {"show_format_hint": True},
+        {"show_format_hint": False},
         {"status": "completed"},
     ],
-    ids=lambda e: next(iter(e)),
+    ids=lambda e: next(iter(e)) + str(next(iter(e.values()))),
 )
-def test_an_extra_field_is_422(start_custom, make_user, extra):  # AC2, EC7
+def test_an_extra_field_is_422(start_custom, make_user, extra):  # AC2, EC7; AF3a AC3, EC3
     assert start_custom(make_user(), **extra).status_code == 422
 
 

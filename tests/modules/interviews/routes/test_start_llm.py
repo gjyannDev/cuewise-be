@@ -66,7 +66,7 @@ def test_the_llm_writes_the_first_question(
     current = r.json()["current_question"]
     assert current["text"] == "Tell me about a time you had to learn a new tool quickly."
     assert current["category"] == "behavioral" and current["position"] == 1
-    assert set(current) == {"id", "position", "text", "category", "question_kind", "main_number"}
+    assert set(current) == {"id", "position", "text", "category", "question_type", "question_kind", "main_number"}
     [q] = stored_questions(db, r.json()["session"]["id"])
     assert (q.source, q.prompt_version, q.model) == (
         "llm",
