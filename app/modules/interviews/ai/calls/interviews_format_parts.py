@@ -7,7 +7,7 @@ attempts within the time cap; any failure gives no result and never raises. Usag
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from app.ai.llm.llm_chat import ChatModel, complete_structured
@@ -47,20 +47,24 @@ def mark_format_parts(
     model: ChatModel,
     question_type: QuestionType,
     question: str,
-    answer: str,
+    answers: Sequence[str],
     *,
     max_tokens: int,
+    budget_seconds: float | None = None,
     clock: Callable[[], float],
     sleep: Callable[[float], None] = time.sleep,
     context: ContextManager = FORMAT_PARTS_CONTEXT,
 ) -> FormatPartsOutcome:
     """Transport errors are retried by the call helper (on `clock`, waiting with `sleep`), never by this loop; an
     empty reply is the helper's `LLMBadResponseError` and is not retried either."""
+    # The model reads the thread's answers together; each quote is still checked against the separate answers.
     built = context.build(
-        FORMAT_PARTS_TASK, FormatPartsInputs(question_type, question, answer)
+        FORMAT_PARTS_TASK,
+        FormatPartsInputs(question_type, question, "\n\n".join(answers)),
     )
     version = built.prompt_version
-    end = clock() + FORMAT_PARTS_TIME_CAP_SECONDS
+    cap = FORMAT_PARTS_TIME_CAP_SECONDS if budget_seconds is None else min(FORMAT_PARTS_TIME_CAP_SECONDS, budget_seconds)
+    end = clock() + cap
     results: list[LLMResult] = []
     for _, left in ReplyAttempts(lambda: end - clock()):
         try:
@@ -87,7 +91,7 @@ def mark_format_parts(
         results.append(reply)
         try:
             # The parser first, for its precise reason codes; then the schema, which an accepted reply must still fit.
-            parsed = parse_format_parts_reply(question_type, answer, reply.text)
+            parsed = parse_format_parts_reply(question_type, answers, reply.text)
             if outcome.value is None:
                 raise InvalidReplyError("schema")
         except InvalidReplyError as exc:

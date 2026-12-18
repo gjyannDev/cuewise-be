@@ -26,6 +26,7 @@ from app.modules.auth.models.auth_model import User
 
 from ..ai.calls.interviews_feedback import (
     FeedbackThread,
+    StoredPart,
     StoredResult,
     assess_evidence,
     build_threads,
@@ -37,9 +38,11 @@ from ..ai.calls.interviews_feedback import (
 from ..ai.calls.interviews_feedback_turn import (
     CallUsage,
     FeedbackGenerator,
+    ThreadMarks,
     log_feedback_summary,
 )
 from ..ai.context.interviews_context import FeedbackScoreInputs, FeedbackWriteInputs
+from ..ai.turn.interviews_turn_limits import Deadline
 from ..constants.interviews_constants import (
     FEEDBACK_RUBRIC_VERSION,
     FeedbackStatus,
@@ -52,6 +55,8 @@ from ..constants.interviews_constants import (
 )
 from ..dependencies.models.interviews_model import InterviewFeedback
 from ..repositories.interviews_repository import InterviewsRepository
+from ..utils.interviews_format_utils import lens_tip
+from ..utils.interviews_plan_utils import plan_questions
 from ..utils.interviews_session_utils import owned_session
 
 
@@ -65,6 +70,7 @@ class _Interview(NamedTuple):
     # The effective one: the stored summary when there is one, else the original.
     job_description: str | None
     summary_used: bool
+    question_count: int
     # A custom interview's feedback calls are traced without their text (the pasted questions are private).
     redact: bool
 
@@ -147,6 +153,7 @@ class FeedbackService:
             InterviewType(session.interview_type),
             session.job_description_summary or session.job_description,
             session.job_description_summary is not None,
+            session.question_count,
             session.mode == InterviewMode.custom,
         )
         existing = self.repo.get_feedback(session.id)
@@ -256,6 +263,8 @@ class FeedbackService:
         else:
             overall = compute_overall(stored.question_scores())
 
+        stored, marked = self._mark(interview, threads, stored, claim, deadline)
+
         written = self.generator.write(
             session_id,
             FeedbackWriteInputs(
@@ -284,12 +293,43 @@ class FeedbackService:
             text_source=source,
             score=score_results,
             write=written.results,
+            marked=marked,
             quotes_rejected=quotes_rejected,
             truncated=truncated,
             failure=written.failure,
         )
         scores = {q.main_number: {c.value: v for c, v in q.scores.items()} for q in stored.questions}
         return _Outcome(FeedbackStatus.generated, overall, source, quotes_rejected, scores)
+
+    def _mark(
+        self,
+        interview: _Interview,
+        threads: list[FeedbackThread],
+        stored: StoredResult,
+        claim: _Claim,
+        deadline: Deadline,
+    ) -> tuple[StoredResult, list[ThreadMarks]]:
+        """AF3: mark the typed threads that have no breakdown yet (a retry keeps the ones it already has), store them
+        before the write call, and never fail the feedback: a thread that could not be marked just has none."""
+        todo = {q.main_number for q in stored.questions if q.format_parts is None}
+        marked = self.generator.mark(
+            interview.session_id, [t for t in threads if t.main_number in todo], deadline
+        )
+        done = {m.main_number: m.result for m in marked if m.result is not None}
+        if not done:
+            return stored, marked
+        plan = plan_questions(interview.interview_type, interview.question_count, interview.session_id)
+        by_number = {t.main_number: t for t in threads}
+        marks = {}
+        for number, result in done.items():
+            parts = [StoredPart(part=m.part, state=m.state, quote=m.quote) for m in result.marks]
+            question_type = by_number[number].question_type
+            assert question_type is not None
+            variant = plan[number - 1].variant if number <= len(plan) else None
+            marks[number] = (parts, lens_tip(question_type, variant, {p.part: p.state for p in parts}))
+        stored = stored.with_marks(marks)
+        self._write(claim, result=stored.model_dump(mode="json"))
+        return stored, marked
 
     def _insufficient(
         self, claim: _Claim, session_id: uuid.UUID, usage: dict[str, Any], score_results: list[LLMResult] | None = None

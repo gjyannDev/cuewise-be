@@ -47,7 +47,7 @@ def test_a_valid_reply_for_every_type_gives_one_mark_per_part(question_type):
     answer = "alpha beta gamma delta epsilon zeta"
     text = reply(*((spec.part.value, True, "alpha beta gamma delta") for spec in FORMAT_PARTS[question_type]))
 
-    result = parse_format_parts_reply(question_type, answer, text)
+    result = parse_format_parts_reply(question_type, [answer], text)
 
     assert [m.part for m in result.marks] == [spec.part for spec in FORMAT_PARTS[question_type]]
     assert [m.required for m in result.marks] == [spec.required for spec in FORMAT_PARTS[question_type]]
@@ -58,7 +58,7 @@ def test_a_valid_reply_for_every_type_gives_one_mark_per_part(question_type):
 @pytest.mark.parametrize("text", ["not json at all", "[]", "{}", '{"parts": "x"}', '{"parts": [], "extra": 1}'])
 def test_a_reply_that_is_not_the_expected_object_is_invalid(text):  # EC1
     with pytest.raises(InvalidReplyError):
-        parse_format_parts_reply(QuestionType.story, STORY_ANSWER, text)
+        parse_format_parts_reply(QuestionType.story, [STORY_ANSWER], text)
 
 
 def test_a_part_the_type_does_not_have_is_invalid():  # EC1
@@ -70,18 +70,18 @@ def test_a_part_the_type_does_not_have_is_invalid():  # EC1
         ("approach", False, None),
     )
     with pytest.raises(InvalidReplyError) as unknown:
-        parse_format_parts_reply(QuestionType.story, STORY_ANSWER, text)
+        parse_format_parts_reply(QuestionType.story, [STORY_ANSWER], text)
     assert unknown.value.reason == "unknown_part"
 
     with pytest.raises(InvalidReplyError):
-        parse_format_parts_reply(QuestionType.story, STORY_ANSWER, reply(("banana", False, None)))
+        parse_format_parts_reply(QuestionType.story, [STORY_ANSWER], reply(("banana", False, None)))
 
 
 def test_a_missing_part_is_invalid():  # EC1
     text = reply(("context", True, CONTEXT_QUOTE), ("action", True, ACTION_QUOTE))
 
     with pytest.raises(InvalidReplyError) as missing:
-        parse_format_parts_reply(QuestionType.story, STORY_ANSWER, text)
+        parse_format_parts_reply(QuestionType.story, [STORY_ANSWER], text)
 
     assert missing.value.reason == "missing_part"
 
@@ -97,14 +97,14 @@ def test_a_repeated_part_is_invalid():  # EC1
     )
 
     with pytest.raises(InvalidReplyError) as repeated:
-        parse_format_parts_reply(QuestionType.story, STORY_ANSWER, text)
+        parse_format_parts_reply(QuestionType.story, [STORY_ANSWER], text)
 
     assert repeated.value.reason == "repeated_part"
 
 
 def test_a_made_up_quote_makes_the_part_missing_and_counts_one_invalid_quote():  # EC2
     result = parse_format_parts_reply(
-        QuestionType.story, STORY_ANSWER, story_reply(action=(True, "I rewrote the whole billing system overnight"))
+        QuestionType.story, [STORY_ANSWER], story_reply(action=(True, "I rewrote the whole billing system overnight"))
     )
 
     action = mark_of(result, FormatPart.action)
@@ -115,7 +115,7 @@ def test_a_made_up_quote_makes_the_part_missing_and_counts_one_invalid_quote(): 
 
 @pytest.mark.parametrize("quote", [None, "", "too short", "x" * 201])
 def test_a_missing_or_out_of_limit_quote_makes_the_part_missing(quote):  # EC2
-    result = parse_format_parts_reply(QuestionType.story, STORY_ANSWER, story_reply(result=(True, quote)))
+    result = parse_format_parts_reply(QuestionType.story, [STORY_ANSWER], story_reply(result=(True, quote)))
 
     assert mark_of(result, FormatPart.result).present is False
     assert result.invalid_quotes == 1
@@ -123,7 +123,7 @@ def test_a_missing_or_out_of_limit_quote_makes_the_part_missing(quote):  # EC2
 
 def test_a_quote_on_a_missing_part_is_ignored_without_error():  # EC3
     result = parse_format_parts_reply(
-        QuestionType.story, STORY_ANSWER, story_reply(lesson=(False, "something the model made up here"))
+        QuestionType.story, [STORY_ANSWER], story_reply(lesson=(False, "something the model made up here"))
     )
 
     lesson = mark_of(result, FormatPart.lesson)
@@ -134,7 +134,7 @@ def test_a_quote_on_a_missing_part_is_ignored_without_error():  # EC3
 def test_optional_story_parts_are_kept_as_marked():  # EC4
     answer = STORY_ANSWER + " It taught me to measure before I optimize."
     result = parse_format_parts_reply(
-        QuestionType.story, answer, story_reply(lesson=(True, "It taught me to measure before I optimize"))
+        QuestionType.story, [answer], story_reply(lesson=(True, "It taught me to measure before I optimize"))
     )
 
     lesson, obstacle = mark_of(result, FormatPart.lesson), mark_of(result, FormatPart.obstacle)
@@ -151,7 +151,7 @@ def test_a_car_story_with_situation_and_task_folded_together_has_context_present
         result=(True, "Builds went from 40 minutes to 12"),
     )
 
-    result = parse_format_parts_reply(QuestionType.story, car, text)
+    result = parse_format_parts_reply(QuestionType.story, [car], text)
 
     assert [m.part for m in result.marks if m.required and not m.present] == []
     assert mark_of(result, FormatPart.context).present
@@ -165,7 +165,7 @@ def test_a_transcript_quote_matches_despite_case_and_spacing():  # EC8
         result=(True, "timeouts went away"),
     )
 
-    result = parse_format_parts_reply(QuestionType.story, transcript, text)
+    result = parse_format_parts_reply(QuestionType.story, [transcript], text)
 
     assert mark_of(result, FormatPart.action).present
     assert mark_of(result, FormatPart.action).quote == "I Moved the slow report   to a Background queue"

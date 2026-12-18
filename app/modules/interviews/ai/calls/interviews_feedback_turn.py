@@ -10,9 +10,11 @@ and `parse_score_reply` still checks the reply text (quotes, criteria, caps); th
 `parse_write_reply`.
 """
 
+import contextvars
 import logging
 import uuid
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple, TypeVar
 
 from pydantic import BaseModel
@@ -26,15 +28,23 @@ from app.ai.prompts.prompts_context import (
 )
 from app.ai.tracing.tracing_tracer import REDACT_LABEL, Tracer
 from app.modules.interviews.ai.calls.interviews_feedback import (
+    FeedbackThread,
     ScoreResult,
     WriteText,
     parse_score_reply,
     parse_write_reply,
     rubric_version,
 )
+from app.modules.interviews.ai.calls.interviews_format_parts import mark_format_parts
 from app.modules.interviews.ai.context.interviews_context import (
     FeedbackScoreInputs,
     FeedbackWriteInputs,
+)
+from app.modules.interviews.ai.context.interviews_format_parts_context import (
+    FORMAT_PARTS_CONTEXT,
+)
+from app.modules.interviews.ai.reply.interviews_format_parts_reply import (
+    FormatPartsResult,
 )
 from app.modules.interviews.ai.reply.interviews_model_schemas import ModelScore
 from app.modules.interviews.ai.reply.interviews_reply import InvalidReplyError
@@ -47,14 +57,18 @@ from app.modules.interviews.ai.turn.interviews_turn_log import (
     log_result,
     sum_known,
 )
+from app.modules.interviews.constants import interviews_format_copy as format_copy
 from app.modules.interviews.constants.interviews_constants import (
     FEEDBACK_CHECKS,
+    FEEDBACK_MARK_STEP,
     FEEDBACK_SCORE_STEP,
     FEEDBACK_SCORE_TASK,
     FEEDBACK_WRITE_STEP,
     FEEDBACK_WRITE_TASK,
+    WRITE_RESERVE_SECONDS,
     TextSource,
 )
+from app.modules.interviews.constants.interviews_formats import PartState
 
 T = TypeVar("T")
 
@@ -149,6 +163,16 @@ class WriteOutcome(NamedTuple):
     failure: str | None
 
 
+class ThreadMarks(NamedTuple):
+    """One typed thread's marking: the checked result (None = no breakdown), every model reply with its usage, and
+    whether it was skipped for lack of time (no call made)."""
+
+    main_number: int
+    result: FormatPartsResult | None
+    results: list[LLMResult]
+    skipped: bool
+
+
 class _Attempts(NamedTuple):
     parsed: object | None
     results: list[LLMResult]
@@ -170,6 +194,8 @@ class FeedbackGenerator:
         score_temperature: float,
         clock: Callable[[], float],
         tracer: Tracer | None = None,
+        parts_context: ContextManager = FORMAT_PARTS_CONTEXT,
+        mark_max_tokens: int | None = None,
     ):
         self.model = model
         self.context = context
@@ -177,6 +203,8 @@ class FeedbackGenerator:
         self.write_max_tokens = write_max_tokens
         self.score_temperature = score_temperature
         self.clock = clock
+        self.parts_context = parts_context
+        self.mark_max_tokens = mark_max_tokens or score_max_tokens
         # Langfuse steps and checks (metadata only); the generations themselves come from the chat model's tracer.
         self.tracer = tracer or Tracer(None)
 
@@ -276,6 +304,58 @@ class FeedbackGenerator:
                 status_message=None if parsed is not None else f"template used ({attempts.failure})",
             )
             return WriteOutcome(parsed, attempts.results, built.prompt_version, attempts.failure)
+
+    def mark(
+        self, session_id: uuid.UUID, threads: Sequence[FeedbackThread], deadline: Deadline
+    ) -> list[ThreadMarks]:
+        """AF3: one marking call per typed thread with an answer, side by side on a few threads. It never raises: a
+        thread whose call fails, or that has no time, simply has no breakdown. The write call's time is kept back."""
+        eligible = [t for t in threads if t.question_type is not None and _answers(t)]
+        if not eligible:
+            return []
+        with self.tracer.step(
+            FEEDBACK_MARK_STEP,
+            metadata={"threads": len(eligible), "budget_left_ms": round(deadline.remaining() * 1000)},
+        ) as step:
+            workers = max(1, min(format_copy.MARK_MAX_WORKERS, len(eligible)))
+            with ThreadPoolExecutor(workers) as pool:
+                # Each worker runs in a copy of this context, so its generations nest under the step in the trace.
+                futures = [
+                    pool.submit(contextvars.copy_context().run, self._mark_one, t, deadline) for t in eligible
+                ]
+                marked = [f.result() for f in futures]
+            step.finish(
+                output={
+                    "marked": sum(m.result is not None for m in marked),
+                    "skipped": sum(m.skipped for m in marked),
+                    "failed": sum(m.result is None and not m.skipped for m in marked),
+                    "not_confirmed": sum(
+                        mark.state is PartState.not_confirmed for m in marked if m.result for mark in m.result.marks
+                    ),
+                }
+            )
+        return marked
+
+    def _mark_one(self, thread: FeedbackThread, deadline: Deadline) -> ThreadMarks:
+        left = deadline.remaining() - WRITE_RESERVE_SECONDS
+        if left < format_copy.MARK_MIN_SECONDS:
+            return ThreadMarks(thread.main_number, None, [], True)
+        assert thread.question_type is not None
+        try:
+            outcome = mark_format_parts(
+                self.model,
+                thread.question_type,
+                thread.question,
+                _answers(thread),
+                max_tokens=self.mark_max_tokens,
+                budget_seconds=left,
+                clock=self.clock,
+                context=self.parts_context,
+            )
+        except Exception as exc:  # noqa: BLE001  one thread's surprise must not cost the feedback its scores
+            llm_logger.warning("mark_failed", error=type(exc).__name__)
+            return ThreadMarks(thread.main_number, None, [], False)
+        return ThreadMarks(thread.main_number, outcome.result, outcome.llm_results, False)
 
     def _attempts(
         self,
@@ -377,6 +457,11 @@ class FeedbackGenerator:
         return _Attempts(None, results, failure, reasons, outcomes)
 
 
+def _answers(thread: FeedbackThread) -> list[str]:
+    """The thread's non-blank answers, main first, then the follow-ups."""
+    return [turn.answer for turn in thread.turns if turn.answer.strip()]
+
+
 def log_feedback_summary(
     *,
     outcome: str,
@@ -384,12 +469,14 @@ def log_feedback_summary(
     text_source: str | None = None,
     score: Sequence[LLMResult] = (),
     write: Sequence[LLMResult] = (),
+    marked: Sequence[ThreadMarks] = (),
     quotes_rejected: int = 0,
     truncated: int = 0,
     failure: str | None = None,
 ) -> None:
     """How one generation ended (generated, insufficient, failed) and what it cost. Metadata only, never text."""
     score_usage, write_usage = CallUsage.of(score), CallUsage.of(write)
+    mark_usage = CallUsage.of([r for m in marked for r in m.results])
     llm_logger.info(
         "feedback_summary",
         outcome=outcome,
@@ -401,6 +488,14 @@ def log_feedback_summary(
         write_tokens=sum_known([write_usage.prompt_tokens, write_usage.completion_tokens]),
         score_ms=score_usage.latency_ms,
         write_ms=write_usage.latency_ms,
+        marked=sum(m.result is not None for m in marked),
+        mark_skipped=sum(m.skipped for m in marked),
+        mark_failed=sum(m.result is None and not m.skipped for m in marked),
+        not_confirmed=sum(
+            mark.state is PartState.not_confirmed for m in marked if m.result for mark in m.result.marks
+        ),
+        mark_tokens=sum_known([mark_usage.prompt_tokens, mark_usage.completion_tokens]),
+        mark_ms=mark_usage.latency_ms,
         quotes_rejected=quotes_rejected,
         truncated=truncated,
         failure=failure or "-",

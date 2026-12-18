@@ -7,7 +7,7 @@ and no database. A reply that fails raises InvalidReplyError with a reason code,
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import NamedTuple
 
@@ -54,6 +54,9 @@ from app.modules.interviews.constants.interviews_constants import (
 )
 from app.modules.interviews.constants.interviews_formats import (
     TYPE_CRITERIA,
+    FormatPart,
+    LensTip,
+    PartState,
     QuestionType,
 )
 from app.modules.interviews.dependencies.models.interviews_model import (
@@ -419,6 +422,17 @@ class StoredEvidence(BaseModel):
     reason: str
 
 
+class StoredPart(BaseModel):
+    """AF3: one part of the question type's format as marked. The wording is built when read, so it can change later."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    part: FormatPart
+    state: PartState
+    # Only for a present part: the candidate's own words, verified against the answers.
+    quote: str | None = None
+
+
 class StoredQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -431,6 +445,9 @@ class StoredQuestion(BaseModel):
     scores: dict[Criterion, int]
     evidence: list[StoredEvidence]
     note: str | None = None
+    # AF3: the type's parts in order; None = not marked (untyped, blank, failed, or stored before AF3).
+    format_parts: list[StoredPart] | None = None
+    lens_tip: LensTip | None = None
 
 
 class StoredResult(BaseModel):
@@ -454,6 +471,19 @@ class StoredResult(BaseModel):
             )
             for q in self.questions
         ]
+
+    def with_marks(self, marks: Mapping[int, tuple[list[StoredPart], LensTip | None]]) -> StoredResult:
+        """The same result with each listed question's breakdown set (by main number); others stay as they are."""
+        return self.model_copy(
+            update={
+                "questions": [
+                    q.model_copy(update={"format_parts": marks[q.main_number][0], "lens_tip": marks[q.main_number][1]})
+                    if q.main_number in marks
+                    else q
+                    for q in self.questions
+                ]
+            }
+        )
 
     def with_text(self, text: WriteText) -> StoredResult:
         return StoredResult(

@@ -45,7 +45,12 @@ from ..constants.interviews_constants import (
     StreamEvent,
     TurnPhase,
 )
-from ..constants.interviews_formats import TYPE_CRITERIA, QuestionType
+from ..constants.interviews_formats import (
+    TYPE_CRITERIA,
+    FormatPart,
+    PartState,
+    QuestionType,
+)
 
 NonBlankStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
@@ -385,6 +390,18 @@ class FeedbackEvidenceOut(BaseModel):
     reason: str
 
 
+class FeedbackPartOut(BaseModel):
+    """One part of the question type's format. The wording is the app's own; the model writes none of it."""
+
+    part: FormatPart
+    label: str
+    state: PartState
+    # Only for a present part: the candidate's own words, verified against the answers.
+    quote: str | None
+    # Only for a missing part: one plain sentence on what the answer lacked.
+    note: str | None
+
+
 class FeedbackQuestionOut(BaseModel):
     main_number: int
     category: QuestionCategory
@@ -394,6 +411,10 @@ class FeedbackQuestionOut(BaseModel):
     scores: dict[Criterion, int]
     note: str | None
     evidence: list[FeedbackEvidenceOut]
+    # AF3: null for an untyped question; `format_parts` is also null when the answers were blank or marking failed.
+    question_type: QuestionType | None = None
+    format_parts: list[FeedbackPartOut] | None = None
+    lens_tip: str | None = None
 
 
 class FeedbackOut(BaseModel):

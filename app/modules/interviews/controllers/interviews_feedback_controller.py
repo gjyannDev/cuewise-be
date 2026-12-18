@@ -4,15 +4,22 @@ import uuid
 
 from app.modules.auth.models.auth_model import User
 
-from ..ai.calls.interviews_feedback import StoredResult
+from ..ai.calls.interviews_feedback import StoredQuestion, StoredResult
 from ..constants.interviews_constants import (
     FEEDBACK_INSUFFICIENT_MESSAGE,
     FeedbackStatus,
 )
+from ..constants.interviews_format_copy import (
+    LENS_TIP_TEXTS,
+    MISSING_SENTENCES,
+    PART_LABELS,
+)
+from ..constants.interviews_formats import PartState
 from ..dependencies.models.interviews_model import InterviewFeedback
 from ..schemas.interviews_schema import (
     FeedbackEvidenceOut,
     FeedbackOut,
+    FeedbackPartOut,
     FeedbackQuestionOut,
 )
 from ..services.interviews_feedback_service import FeedbackService
@@ -58,9 +65,29 @@ def feedback_out(feedback: InterviewFeedback) -> FeedbackOut:
                 scores=q.scores,
                 note=q.note,
                 evidence=[FeedbackEvidenceOut(criterion=e.criterion, quote=e.quote, reason=e.reason) for e in q.evidence],
+                question_type=q.question_type,
+                format_parts=_parts_out(q),
+                lens_tip=LENS_TIP_TEXTS[q.lens_tip] if q.lens_tip else None,
             )
             for q in (result.questions if result else [])
         ],
         rubric_version=feedback.rubric_version,
         created_at=feedback.created_at,
     )
+
+
+def _parts_out(question: StoredQuestion) -> list[FeedbackPartOut] | None:
+    if question.format_parts is None or question.question_type is None:
+        return None
+    # A stored part with no copy entry is left out: a changed part list must not fail the whole feedback read.
+    return [
+        FeedbackPartOut(
+            part=p.part,
+            label=PART_LABELS[question.question_type, p.part],
+            state=p.state,
+            quote=p.quote if p.state is PartState.present else None,
+            note=MISSING_SENTENCES.get((question.question_type, p.part)) if p.state is PartState.missing else None,
+        )
+        for p in question.format_parts
+        if (question.question_type, p.part) in PART_LABELS
+    ]

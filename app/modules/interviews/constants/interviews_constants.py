@@ -707,6 +707,7 @@ FEEDBACK_WRITE_TASK = "feedback_write"
 # Langfuse: each call is a step holding its attempts (generations) and the code's check of each reply (guardrails).
 FEEDBACK_SCORE_STEP = "score"
 FEEDBACK_WRITE_STEP = "write"
+FEEDBACK_MARK_STEP = "mark"
 FEEDBACK_CHECKS = {
     FEEDBACK_SCORE_TASK: "check-score-reply",
     FEEDBACK_WRITE_TASK: "check-write-reply",

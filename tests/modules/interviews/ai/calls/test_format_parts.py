@@ -40,7 +40,7 @@ def story_reply(**overrides) -> str:
 def run(model, answer=ANSWER):
     clock = Clock()
     return mark_format_parts(
-        model, QuestionType.story, QUESTION, answer, max_tokens=300, clock=clock, sleep=clock.sleep
+        model, QuestionType.story, QUESTION, [answer], max_tokens=300, clock=clock, sleep=clock.sleep
     )
 
 

@@ -1,9 +1,10 @@
 """The check on the format-parts call's reply (AF0): which parts of the question type's format the answer has.
 
 The model suggests; the code decides. The shape must be exact (each part of the type once, none else), and a part
-counts as present only when its quote is really in the answer, by the same rules the feedback call uses.
+counts as present only when its quote is really in one of the thread's answers, by the same rules the feedback call uses.
 """
 
+from collections.abc import Sequence
 from typing import NamedTuple
 
 from pydantic import ValidationError
@@ -13,6 +14,7 @@ from app.modules.interviews.ai.reply.interviews_model_schemas import ModelFormat
 from app.modules.interviews.constants.interviews_formats import (
     FORMAT_PARTS,
     FormatPart,
+    PartState,
     QuestionType,
 )
 from app.modules.interviews.utils.interviews_utils import quote_problem
@@ -21,9 +23,13 @@ from app.modules.interviews.utils.interviews_utils import quote_problem
 class PartMark(NamedTuple):
     part: FormatPart
     required: bool
-    # After the quote check: a present part with a bad quote is missing here.
-    present: bool
+    # After the quote check: a part the model called present with a bad quote is `not_confirmed`, not missing.
+    state: PartState
     quote: str | None  # only when present
+
+    @property
+    def present(self) -> bool:
+        return self.state is PartState.present
 
 
 class FormatPartsResult(NamedTuple):
@@ -33,7 +39,7 @@ class FormatPartsResult(NamedTuple):
 
 
 def parse_format_parts_reply(
-    question_type: QuestionType, answer: str, text: str
+    question_type: QuestionType, answers: Sequence[str], text: str
 ) -> FormatPartsResult:
     try:
         reply = ModelFormatParts.model_validate(load_object(text))
@@ -56,13 +62,13 @@ def parse_format_parts_reply(
     for spec in specs:
         raw = by_part[spec.part]
         if not raw.present:
-            marks.append(PartMark(spec.part, spec.required, False, None))
+            marks.append(PartMark(spec.part, spec.required, PartState.missing, None))
             continue
         claims += 1
         quote = (raw.quote or "").strip()
-        if quote_problem(quote, [answer]):
+        if quote_problem(quote, list(answers)):
             invalid += 1
-            marks.append(PartMark(spec.part, spec.required, False, None))
+            marks.append(PartMark(spec.part, spec.required, PartState.not_confirmed, None))
         else:
-            marks.append(PartMark(spec.part, spec.required, True, quote))
+            marks.append(PartMark(spec.part, spec.required, PartState.present, quote))
     return FormatPartsResult(tuple(marks), claims, invalid)

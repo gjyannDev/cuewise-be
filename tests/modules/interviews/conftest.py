@@ -19,6 +19,7 @@ from app.ai.realtime.realtime_limits import LIVE_TOKENS_PER_MINUTE
 from app.ai.speech.speech_limits import SPEECH_PER_MINUTE, TRANSCRIPTIONS_PER_MINUTE
 from app.core.rate_limit import RateLimiter
 from app.main import app
+from app.modules.interviews.constants import interviews_format_copy as format_copy
 from app.modules.interviews.dependencies.interviews_live_dependencies import (
     get_live_token_limiter,
 )
@@ -232,6 +233,8 @@ def llm():
         # End-of-interview feedback: unscripted, both reply with text that breaks their contract.
         score = FakeProvider()
         write = FakeProvider()
+        # AF3 marking of a typed answer's format parts: unscripted, it replies with an invalid marking (no breakdown).
+        parts = FakeProvider()
         summary = FakeChatModel()
         # The chat model the app gets (set below, once the handle exists: it routes each call through `route`).
         chat: _RoutedChatModel
@@ -258,7 +261,13 @@ def llm():
             self.write = FakeProvider(replies, on_call=on_call)
             return self.write
 
+        def script_parts(self, *replies, on_call=None):
+            self.parts = FakeProvider(replies, on_call=on_call)
+            return self.parts
+
         def route(self, system: str) -> FakeProvider:
+            if _PARTS_MARKER in system:
+                return self.parts
             if _SCORE_MARKER in system:
                 return self.score
             if _WRITE_MARKER in system:
@@ -274,6 +283,12 @@ def llm():
 
 
 @pytest.fixture(autouse=True)
+def _one_marking_worker(monkeypatch):
+    """One marking thread at a time, so scripted replies are consumed in thread order."""
+    monkeypatch.setattr(format_copy, "MARK_MAX_WORKERS", 1)
+
+
+@pytest.fixture(autouse=True)
 def _llm_by_default(llm):
     """There is no LLM-off mode: every interviews test has the scripted LLM, which writes valid questions unless the
     test scripts a failure."""
@@ -283,6 +298,7 @@ def _llm_by_default(llm):
 _DECISION_MARKER = prompt_registry().text("follow_up_decision_v1").splitlines()[1].split("{{")[0]
 _SCORE_MARKER = prompt_registry().text("feedback_score_v3").splitlines()[1].split("{{")[0]
 _WRITE_MARKER = prompt_registry().text("feedback_write_v2").splitlines()[1].split("{{")[0]
+_PARTS_MARKER = prompt_registry().text("format_parts_v1").splitlines()[1].split("{{")[0]
 _SUMMARY_MARKER = prompt_registry().text("job_description_summary_v2").splitlines()[1].split("{{")[0]
 
 

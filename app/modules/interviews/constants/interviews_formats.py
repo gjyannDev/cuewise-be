@@ -252,6 +252,18 @@ FORMAT_PART_DEFINITIONS: dict[tuple[QuestionType, FormatPart], str] = {
     ): "The result, the risks left or how it scales.",
 }
 
+class PartState(StrEnum):
+    present = "present"
+    missing = "missing"
+    # The model said present, but its quote is not in the answers: shown neutrally, never as a miss.
+    not_confirmed = "not_confirmed"
+
+
+class LensTip(StrEnum):
+    soar = "soar"
+    share = "share"
+
+
 FORMAT_PARTS_TASK = "format_parts"
 FORMAT_PARTS_ROUTE = "interviews/format_parts"
 FORMAT_PARTS_TIME_CAP_SECONDS = 15.0
