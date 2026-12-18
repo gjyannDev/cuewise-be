@@ -14,6 +14,7 @@ from app.modules.interviews.ai.reply.interviews_format_parts_reply import (
 from app.modules.interviews.constants.interviews_formats import (
     FORMAT_PARTS,
     FormatPart,
+    PartState,
     QuestionType,
 )
 from app.modules.interviews.tooling.evals import interviews_evals as evals_module
@@ -113,7 +114,12 @@ def outcome_for(case_id: str, present: set[FormatPart], invalid_quotes: int = 0,
     """What the model said for a case: those parts present, the rest missing."""
     case = CASES[case_id]
     marks = tuple(
-        PartMark(spec.part, spec.required, spec.part in present, "a quote" if spec.part in present else None)
+        PartMark(
+            spec.part,
+            spec.required,
+            PartState.present if spec.part in present else PartState.missing,
+            "a quote" if spec.part in present else None,
+        )
         for spec in FORMAT_PARTS[case.type]
     )
     result = FormatPartsResult(marks, len(present) + invalid_quotes, invalid_quotes)
@@ -302,7 +308,7 @@ def perfect_model(repeats: int = 1) -> FakeChatModel:
 
 def run_main(client, argv, chat_model):
     tracer = Tracer(client, propagate=lambda **_: nullcontext())
-    return main(["--task", "format_parts", *argv], chat_model=chat_model, tracer=tracer)
+    return main(["--task", "format_parts", "--cases", "af0", *argv], chat_model=chat_model, tracer=tracer)
 
 
 def test_main_posts_one_run_per_repeat_with_case_and_run_scores(lf, capsys):  # AC5
@@ -342,7 +348,7 @@ def test_a_failed_case_is_printed_with_the_part_that_disagrees(lf, capsys):
 
 
 def test_main_runs_and_prints_without_langfuse(capsys):  # EC11: the no-op tracer
-    assert main(["--task", "format_parts"], chat_model=perfect_model()) == 0
+    assert main(["--task", "format_parts", "--cases", "af0"], chat_model=perfect_model()) == 0
 
     assert "verdict: branch=all_types" in capsys.readouterr().out
 

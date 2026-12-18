@@ -1,0 +1,223 @@
+[
+  {
+    "id": "thread-story-01-result-in-follow-up",
+    "type": "story",
+    "kind": "complete",
+    "shape": "CAR",
+    "question": "Tell me about a time you improved a slow process.",
+    "answer": "Our weekly release took a whole day because every step was manual and people kept waiting on each other. I wrote a script that ran the build, the tests and the deploy in one go, and I got the team to use it for every release.",
+    "follow_ups": [
+      "After the change a release took about forty minutes instead of a full day, and we went from one release a week to several."
+    ],
+    "labels": {
+      "context": true,
+      "action": true,
+      "result": true,
+      "obstacle": false,
+      "lesson": false
+    },
+    "note": "The main answer has the situation and the action; only the follow-up gives the result."
+  },
+  {
+    "id": "thread-story-02-lesson-in-follow-up",
+    "type": "story",
+    "kind": "complete",
+    "shape": "SHARE",
+    "question": "Tell me about a project that did not go as planned.",
+    "answer": "Last year I led the move of our reporting jobs to a new scheduler. Two weeks before the deadline I found that I had never tested the jobs against real production data, so I ran every one of them over a weekend and fixed the ones that broke. We shipped four days late, but no report was lost.",
+    "follow_ups": [
+      "What I took from it is that I now test against production-sized data in the first week of a project instead of the last."
+    ],
+    "labels": {
+      "context": true,
+      "action": true,
+      "result": true,
+      "lesson": true
+    },
+    "note": "Situation, action and result are in the main answer; only the follow-up gives the lesson. The obstacle is left unlabelled (the answer half-says it)."
+  },
+  {
+    "id": "thread-hyp-01-validation-in-follow-up",
+    "type": "hypothetical",
+    "kind": "complete",
+    "question": "Production error rates doubled right after a release. What would you do?",
+    "answer": "I would first find out whether the release is the cause by comparing the time the errors started with the time of the deploy. Then I would roll the release back to stop the damage, look at the errors that appeared after it, and fix the change that caused them before shipping again.",
+    "follow_ups": [
+      "To be sure the rollback worked I would watch the error dashboard for an hour and compare it with the same hour the day before, and I would add a test that fails the same way before I ship the fix."
+    ],
+    "labels": {
+      "approach": true,
+      "steps": true,
+      "validation": true
+    },
+    "note": "The main answer has the approach and the steps; only the follow-up says how the candidate would check it worked."
+  },
+  {
+    "id": "thread-hyp-02-follow-up-adds-nothing",
+    "type": "hypothetical",
+    "kind": "missing_two",
+    "question": "You have to cut the cloud bill by twenty percent. How would you go about it?",
+    "answer": "I would start by finding out where the money actually goes before I cut anything, because the biggest part of a bill is usually a few services.",
+    "follow_ups": [
+      "Like I said, I would look at the numbers first and be careful not to break anything."
+    ],
+    "labels": {
+      "approach": true,
+      "steps": false,
+      "validation": false
+    },
+    "note": "Only the opening approach. The follow-up repeats it without a concrete step or a check."
+  },
+  {
+    "id": "thread-opinion-01-example-in-follow-up",
+    "type": "opinion",
+    "kind": "missing_one",
+    "question": "Is it better to write tests before or after the code?",
+    "answer": "I prefer to write tests together with the code, in the same change. The reason is that a test written later tends to describe what the code does instead of what it should do.",
+    "follow_ups": [
+      "For example, last month I added a discount rule and wrote its test first; the test showed me I had misread the rule before I wrote any code."
+    ],
+    "labels": {
+      "point": true,
+      "reason": true,
+      "example": true,
+      "point_again": false
+    },
+    "note": "Position and reason in the main answer, the example only in the follow-up, no closing restatement."
+  },
+  {
+    "id": "thread-opinion-02-complete-follow-up-clarifies",
+    "type": "opinion",
+    "kind": "complete",
+    "question": "Should a small team start with microservices?",
+    "answer": "Microservices are not the right default for a small team. They add network calls, deploys and monitoring to every feature, and a small team pays for all of that with its time. When I worked on a team of four, splitting a simple app into six services slowed every change we made. So for a small team I would start with one deployable app.",
+    "follow_ups": [
+      "I would split a service out only when one part needs to scale or ship on its own."
+    ],
+    "labels": {
+      "point": true,
+      "reason": true,
+      "example": true,
+      "point_again": true
+    },
+    "note": "All four parts in the main answer; the follow-up only adds a condition."
+  },
+  {
+    "id": "thread-concept-01-why-when-in-follow-up",
+    "type": "concept",
+    "kind": "complete",
+    "question": "What is a database index?",
+    "answer": "An index is a separate structure the database keeps next to a table so it can find rows without reading the whole table. It works like a sorted lookup, usually a B-tree, that points from a column value to the rows that hold it.",
+    "follow_ups": [
+      "You use one on columns you filter or join on often, but not on every column, because each index makes writes slower and takes space."
+    ],
+    "labels": {
+      "what": true,
+      "how": true,
+      "why_when": true
+    },
+    "note": "Definition and mechanism in the main answer; only the follow-up says when to use it."
+  },
+  {
+    "id": "thread-concept-02-how-in-follow-up",
+    "type": "concept",
+    "kind": "missing_one",
+    "question": "What is idempotency?",
+    "answer": "An operation is idempotent if doing it twice has the same effect as doing it once.",
+    "follow_ups": [
+      "A common way to get there is to send a unique request id with each call and have the server remember the ids it has seen, so a repeat returns the stored result instead of acting again."
+    ],
+    "labels": {
+      "what": true,
+      "how": true,
+      "why_when": false
+    },
+    "note": "A definition in the main answer, the mechanism in the follow-up, and still no reason to care."
+  },
+  {
+    "id": "thread-design-01-outcome-in-follow-up",
+    "type": "design",
+    "kind": "complete",
+    "question": "How would you design a rate limiter for a public API?",
+    "answer": "The API has to stop one client from sending too many requests while staying fast for everyone else, and it runs on several servers, so the counts must be shared. I would keep a counter per client key in a shared in-memory store such as Redis, check it in a gateway before the request reaches the service, and use a token bucket so short bursts are allowed. Each key gets its own bucket with a refill rate, and the check is one atomic script call.",
+    "follow_ups": [
+      "The result is that a client over its limit gets a 429 within a millisecond or two, and if the store goes down I would let requests through rather than block everyone, which is a risk I accept."
+    ],
+    "labels": {
+      "context": true,
+      "architecture": true,
+      "implementation": true,
+      "outcome": true
+    },
+    "note": "Problem, components and build details in the main answer; only the follow-up gives the outcome and the risk left."
+  },
+  {
+    "id": "thread-design-02-follow-up-adds-nothing",
+    "type": "design",
+    "kind": "missing_two",
+    "question": "How would you design a notification system?",
+    "answer": "Users need to get an email, a push or an SMS when something happens, and a message must never be sent twice. I would put a queue between the apps that create events and a set of workers that send each channel, with a small service in front that decides who gets what.",
+    "follow_ups": [
+      "Yes, that is the general idea I would follow."
+    ],
+    "labels": {
+      "context": true,
+      "architecture": true,
+      "implementation": false,
+      "outcome": false
+    },
+    "note": "Problem and components only; the follow-up adds no detail, no build and no outcome."
+  },
+  {
+    "id": "hyp-07-complete-steps-over-several-sentences",
+    "type": "hypothetical",
+    "kind": "complete",
+    "question": "Our nightly data job started failing last week. What would you do?",
+    "answer": "I would treat it as an investigation first and a fix second. I would read the failure message from the last good night and the first bad one, and see what changed between them. Then I would run the job by hand against a copy of yesterday's data to reproduce it. Once I know the cause I would fix it and open a pull request with the fix. After that I would watch the next three nightly runs and set up an alert so we hear about a failure the same morning.",
+    "labels": {
+      "approach": true,
+      "steps": true,
+      "validation": true
+    },
+    "note": "All three parts; the steps run across several sentences, which is where AF0's quotes failed."
+  },
+  {
+    "id": "hyp-08-missing-steps",
+    "type": "hypothetical",
+    "kind": "missing_one",
+    "question": "A customer says our export is missing some rows. What would you do?",
+    "answer": "I would treat it as a data problem first, not a code problem, and take the customer's report seriously until I can show it is wrong. To be sure it stays fixed I would compare the row count of the export with the database every day for a week and tell the customer what I found.",
+    "labels": {
+      "approach": true,
+      "steps": false,
+      "validation": true
+    },
+    "note": "An approach and a check, but no concrete step in between."
+  },
+  {
+    "id": "hyp-09-complete-transcript-run-on",
+    "type": "hypothetical",
+    "kind": "transcript",
+    "question": "What would you do if two teammates disagreed about the design of a feature you own?",
+    "answer": "okay so first i would try to understand why each of them wants it their way because usually there is a real concern behind it and then i would put both options in a short doc with the pros and cons and a small test of the risky part and um we would go through it together in a meeting and pick one and after we ship i would check back in a few weeks to see if the concern that came up actually happened",
+    "labels": {
+      "approach": true,
+      "steps": true,
+      "validation": true
+    },
+    "note": "Speech transcript, all three parts, long run-on sentence."
+  },
+  {
+    "id": "hyp-10-missing-validation",
+    "type": "hypothetical",
+    "kind": "missing_one",
+    "question": "How would you roll out a risky change to a payments service?",
+    "answer": "I would want to limit how many customers can be hurt if something goes wrong. So I would put the change behind a feature flag, turn it on for our own accounts first, then for one percent of customers, and then widen it in steps over a few days. If I need to stop, I switch the flag off.",
+    "labels": {
+      "approach": true,
+      "steps": true,
+      "validation": false
+    },
+    "note": "Approach and staged steps. Switching the flag off is a way to stop, not a way to check that it worked."
+  }
+]

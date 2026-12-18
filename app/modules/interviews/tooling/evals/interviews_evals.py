@@ -938,6 +938,12 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--cases",
+        choices=["af0", "af3", "all"],
+        default="all",
+        help="format_parts: af0 = AF0's 30 cases alone (re-runs its numbers), af3 = the thread and extra hypothetical cases, all (default) = both",
+    )
+    parser.add_argument(
         "--pause-seconds",
         type=_non_negative_seconds,
         default=None,

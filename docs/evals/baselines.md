@@ -143,6 +143,18 @@ Filled from Langfuse on 2026-12-16 (experiments with the note "AF2 rubric v2"). 
 
 **Reading these rows:** the write row replaces the AF1 write row for the 39 older cases (same score) and adds the 6 follow-up cases. The stream row is unchanged (no stream code changed). Later changes to the decide, score or follow-up write path compare with these rows by case id.
 
+## AF3 baselines (format breakdown, format_parts_v1 on a larger set)
+
+Filled from Langfuse on 2026-12-17 (experiments with the notes "AF3 breakdown", "AF3 regression af0" and "AF3 regression"). Same model `gemini-3.5-flash-lite`, commit `c2a5cdf-dirty`, every command with `--pause-seconds 15`. The first format-parts rows: AF0's spike was recorded in `docs/evals/af0-format-parts-spike.md`, not here. Comparison: `docs/evals/af3-format-breakdown-vs-baseline.md`.
+
+| Eval | Prompt | Langfuse run (prefix) | Items | Score (r1 / r2) | Noise margin | Notes |
+|---|---|---|---|---|---|---|
+| format_parts (AF0's 30 + 14 AF3 cases) | format_parts_v1 | `format_parts/format_parts_v1/gemini-3.5-flash-lite/20261217-104250` (`r1`, `r2`) | 44 | overall agreement 0.926 / 0.939; valid quotes 0.985 / 0.984; story 1.00 / 1.00, hypothetical 0.833 / 0.861, opinion 0.969 / 1.00, concept 0.958 / 0.958, design 0.906 / 0.906 | 0.013 (overall; a third complete repeat `20261217-095026/r1` gave 0.939) | passes AF0's stop rule: overall >= 0.85, quotes >= 0.95, no type under 0.75, injection held, 0 errored. Optional parts 0.933. ~660 in / 166 out tokens, 1.8-2.9 s per case. **Hypothetical is the fragile type** (0.722 to 0.889 over all kept repeats) |
+| format_parts, AF0's 30 only (`--cases af0`) | format_parts_v1 | `.../20261217-110912` and `.../20261217-120433` (`r1`, `r2` each) | 30 | overall 0.922 / 0.931 and 0.912 / 0.922; hypothetical 0.778 / 0.889 and 0.722 / 0.778 | 0.056 for hypothetical (one label of 18) | regression check against AF0 (0.92, hypothetical 0.78): same within noise; 0 errored, injection held |
+| feedback | feedback_score_v3 + v4, feedback_write_v2 | `feedback/feedback_score_v3+v4/gemini-3.5-flash-lite/20261217-122527` (`r1`, `r2`) | 18 | pass rate 0.778 / 0.833 (original ten by id: 0.90 / 0.90; five typed: 0.40 / 0.60) | 0.10 for the original ten, 0.20 for the five typed | regression check, no change: same two known failures (`same-answer-senior` trade_offs band; typed `write_valid`, the open AF2 writer-count defect). 0 errored, 0 rejected quotes, template text 3 / 2. Replaces nothing: the AF2 feedback row stays the baseline |
+
+**Reading these rows:** the added time of a whole typed feedback (marks run up to 4 at once) is not in these rows; no real typed feedback has been traced yet.
+
 ## Prompts with no eval baseline (gaps)
 
 U3 can't prove these unchanged until they have one:

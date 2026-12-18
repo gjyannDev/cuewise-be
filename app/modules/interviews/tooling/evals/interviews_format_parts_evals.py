@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal, NamedTuple
+from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
@@ -45,7 +45,11 @@ from app.modules.interviews.constants.interviews_formats import (
 from app.modules.interviews.tooling.evals.interviews_evals import DATASET_PREFIX
 
 FORMAT_PARTS_EVAL_CASES_PATH = MODULE_DIR / "data" / "format_parts_eval_cases.json"
+FORMAT_PARTS_THREAD_CASES_PATH = MODULE_DIR / "data" / "format_parts_thread_eval_cases.json"
 FORMAT_PARTS_DATASET = f"{DATASET_PREFIX}/format-parts"
+# AF3: the thread set needs this many cases per type that carry a follow-up answer.
+THREAD_CASES_PER_TYPE = 2
+CASE_SETS = ("af0", "af3", "all")
 CASES_PER_TYPE = 6
 # CAR, SOAR and SHARE are shapes of one STAR story: the set must show all three are marked the same way.
 STORY_SHAPES_REQUIRED = {"CAR", "SOAR", "SHARE"}
@@ -70,6 +74,8 @@ class FormatPartsCase(BaseModel):
     shape: Literal["STAR", "CAR", "SOAR", "SHARE"] | None = None
     question: str = Field(min_length=1)
     answer: str = Field(min_length=1)
+    # AF3: the answers to the follow-up question(s) of the thread, read together with `answer` as the app does.
+    follow_ups: list[Annotated[str, Field(min_length=1)]] = Field(default_factory=list)
     # Plain strings, so a wrong name reaches the check below and fails naming the case, not as a field error.
     # Every required part of the type has a label; the optional ones may be left out.
     labels: dict[str, bool]
@@ -91,6 +97,10 @@ class FormatPartsCase(BaseModel):
         if self.kind in wanted and absent != wanted[self.kind]:
             raise ValueError(f"{self.id}: kind {self.kind.value} wants {wanted[self.kind]} required parts missing, labels have {absent}")
         return self
+
+    @property
+    def answers(self) -> list[str]:
+        return [self.answer, *self.follow_ups]
 
     def label(self, part: FormatPart) -> bool | None:
         """True or False as labelled; None for an optional part left unlabelled."""
@@ -114,6 +124,27 @@ def load_format_parts_cases(path: Path = FORMAT_PARTS_EVAL_CASES_PATH) -> list[F
             raise ValueError(f"the set needs exactly one {single.value} case, found {kinds[single]}")
     if lacking := sorted(STORY_SHAPES_REQUIRED - {c.shape for c in cases}):
         raise ValueError(f"no story case with the shapes {lacking}")
+    return cases
+
+
+def load_thread_cases(path: Path = FORMAT_PARTS_THREAD_CASES_PATH) -> list[FormatPartsCase]:
+    """AF3's set: thread cases (a follow-up answer) and more hypothetical ones. Its own rules, not AF0's 6 per type."""
+    cases = TypeAdapter(list[FormatPartsCase]).validate_json(path.read_bytes())
+    if duplicate := [id_ for id_, n in Counter(c.id for c in cases).items() if n > 1]:
+        raise ValueError(f"duplicate case ids: {duplicate}")
+    threads = Counter(c.type for c in cases if c.follow_ups)
+    if lacking := sorted(t.value for t in QuestionType if threads[t] < THREAD_CASES_PER_TYPE):
+        raise ValueError(f"fewer than {THREAD_CASES_PER_TYPE} thread cases for {lacking}")
+    return cases
+
+
+def load_cases(which: str) -> list[FormatPartsCase]:
+    """`--cases`: AF0's set alone (its numbers can be re-run), AF3's alone, or both (the default)."""
+    af0 = load_format_parts_cases() if which in ("af0", "all") else []
+    af3 = load_thread_cases() if which in ("af3", "all") else []
+    cases = [*af0, *af3]
+    if duplicate := [id_ for id_, n in Counter(c.id for c in cases).items() if n > 1]:
+        raise ValueError(f"duplicate case ids across the sets: {duplicate}")
     return cases
 
 
@@ -289,7 +320,7 @@ def run_format_parts_case(
 ) -> CaseRun:
     """The app's own marking call, as the eval of any other call does: same messages, retries, time cap and labels."""
     outcome = mark_format_parts(
-        chat_model, case.type, case.question, case.answer, max_tokens=max_tokens, clock=time.monotonic, context=context
+        chat_model, case.type, case.question, case.answers, max_tokens=max_tokens, clock=time.monotonic, context=context
     )
     return CaseRun(score_case(case, outcome), outcome)
 
@@ -336,7 +367,12 @@ def format_parts_run_scores(runs: Sequence[CaseRun]) -> list[tuple[str, float]]:
 def _dataset_item(case: FormatPartsCase) -> dict[str, Any]:
     return {
         "id": f"format_parts:{case.id}",
-        "input": {"question_type": case.type.value, "question": case.question, "answer": case.answer},
+        "input": {
+            "question_type": case.type.value,
+            "question": case.question,
+            "answer": case.answer,
+            "follow_ups": case.follow_ups,
+        },
         "expected_output": {"labels": case.labels},
         "metadata": {"kind": case.kind.value, "note": case.note},
     }
@@ -365,7 +401,7 @@ def run_format_parts(
 ) -> Verdict:
     """One Langfuse experiment run per repeat, then the stop rule on all repeats. `--prompt` pins a prompt version
     (`format_parts_v2` once it exists); without it the route's version is sent."""
-    cases = load_format_parts_cases(FORMAT_PARTS_EVAL_CASES_PATH)
+    cases = load_cases(args.cases)
     version = args.prompt or prompt_registry().route(FORMAT_PARTS_ROUTE)
     context = build_format_parts_context(args.prompt)
     max_tokens = settings.score_max_tokens
