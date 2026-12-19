@@ -25,7 +25,14 @@ from app.modules.interviews.constants.interviews_constants import (
     MessageRole,
     QuestionKind,
 )
-from app.modules.interviews.constants.interviews_formats import TYPE_CATEGORY
+from app.modules.interviews.constants.interviews_formats import (
+    FORMAT_PARTS,
+    TYPE_CATEGORY,
+    QuestionType,
+)
+from app.modules.interviews.dependencies.interviews_drill_dependencies import (
+    get_drill_attempt_limiter,
+)
 from app.modules.interviews.dependencies.interviews_live_dependencies import (
     get_live_token_limiter,
 )
@@ -165,6 +172,72 @@ def start_custom(client, auth_header):
         return client.post("/api/v1/interviews/custom", json=body, headers=auth_header(user))
 
     return _start
+
+
+@pytest.fixture
+def start_drill(client, auth_header):
+    """POST a drill for `user`; any field can be overridden, or dropped by passing None."""
+
+    def _start(user, **overrides):
+        body = {"role": "backend", "level": "junior", "drill_type": "hypothetical"}
+        body = {k: v for k, v in (body | overrides).items() if v is not None}
+        return client.post("/api/v1/interviews/drills", json=body, headers=auth_header(user))
+
+    return _start
+
+
+def parts_reply(present=frozenset(), question_type=QuestionType.hypothetical) -> str:
+    """A marking reply (AF3's format-parts shape) claiming `present` parts with a quote that is in `ANSWER`."""
+    return json.dumps(
+        {
+            "parts": [
+                {"part": spec.part.value, "present": spec.part in present, "quote": QUOTE if spec.part in present else None}
+                for spec in FORMAT_PARTS[question_type]
+            ]
+        }
+    )
+
+
+@pytest.fixture(autouse=True)
+def fresh_drill_limiter():
+    """A roomy per-test drill-attempt limiter, so counts never leak between tests (one test makes it tight)."""
+    limiter = RateLimiter(limit=100, window_seconds=60)
+    app.dependency_overrides[get_drill_attempt_limiter] = lambda: limiter
+    yield limiter
+    app.dependency_overrides.pop(get_drill_attempt_limiter, None)
+
+
+@pytest.fixture
+def drill(start_drill, make_user):
+    """A started hypothetical drill: (owner, session id, first question as the API shows it)."""
+    owner = make_user()
+    created = start_drill(owner, drill_type="hypothetical").json()
+    return owner, created["session"]["id"], created["current_question"]
+
+
+@pytest.fixture
+def attempt(client, auth_header):
+    def _attempt(user, session_id, question_id, text=ANSWER, **overrides):
+        body = {"question_id": str(question_id), "answer": text} | overrides
+        return client.post(f"/api/v1/interviews/{session_id}/drill/attempts", json=body, headers=auth_header(user))
+
+    return _attempt
+
+
+@pytest.fixture
+def next_drill_question(client, auth_header):
+    def _next(user, session_id):
+        return client.post(f"/api/v1/interviews/{session_id}/drill/next", headers=auth_header(user))
+
+    return _next
+
+
+@pytest.fixture
+def read_drill(client, auth_header):
+    def _read(user, session_id):
+        return client.get(f"/api/v1/interviews/{session_id}/drill", headers=auth_header(user))
+
+    return _read
 
 
 @pytest.fixture

@@ -25,6 +25,7 @@ from ...constants.interviews_constants import (
     NOTE_MAX_LENGTH,
     SUMMARY_MAX_LENGTH,
     InterviewMode,
+    PracticeStyle,
     QuestionKind,
     QuestionSource,
     SessionStatus,
@@ -83,6 +84,14 @@ class InterviewSession(UUIDPrimaryKeyMixin, Base):
         default=InterviewMode.generated,
         server_default=InterviewMode.generated.value,
     )
+    # AF4a: a realistic interview or a drill (PracticeStyle); rows from before read interview.
+    practice_style: Mapped[str] = mapped_column(
+        String(16),
+        default=PracticeStyle.interview,
+        server_default=PracticeStyle.interview.value,
+    )
+    # AF4a: the one QuestionType of a drill; null for every interview. A plain string, like question_type.
+    drill_type: Mapped[str | None] = mapped_column(String(32))
     # The question awaiting an answer; only ever moved by the compare-and-swap in the repository.
     current_position: Mapped[int] = mapped_column(
         default=FIRST_POSITION, server_default=str(FIRST_POSITION)
@@ -162,6 +171,43 @@ class InterviewMessage(UUIDPrimaryKeyMixin, Base):
     prompt_tokens: Mapped[int | None]
     completion_tokens: Mapped[int | None]
     latency_ms: Mapped[int | None]
+
+
+class InterviewDrillAttempt(UUIDPrimaryKeyMixin, Base):
+    """AF4a: one answer to a drill question, marked at once. A drill allows several per question, which
+    `interview_messages` (one answer per question) cannot hold. Personal data (the answer, the quotes) never goes to a log."""
+
+    __tablename__ = "interview_drill_attempts"
+    __table_args__ = (
+        # The backstop behind the attempt limit: two attempts sent at once cannot both take the same number.
+        UniqueConstraint("question_id", "attempt_number"),
+        # The summary read: one drill's attempts in order (UUIDv7 id order).
+        Index("ix_interview_drill_attempts_session_id_id", "session_id", "id"),
+    )
+
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE")
+    )
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("interview_questions.id", ondelete="CASCADE")
+    )
+    attempt_number: Mapped[int]
+    answer: Mapped[str] = mapped_column(Text)
+    # False when the marking gave no result: the attempt still counts, and `parts` is null.
+    marked: Mapped[bool] = mapped_column(Boolean)
+    # [{part, state, quote}] in the format's order, assigned whole; null when unmarked.
+    parts: Mapped[list | None] = mapped_column(JSON)
+    # The fixed tip text the answer earned (see `drill_tip`); null when none.
+    tip: Mapped[str | None] = mapped_column(String(512))
+    # Usage of the marking call, summed over its attempts; null when no call ran.
+    model: Mapped[str | None] = mapped_column(String(128))
+    prompt_version: Mapped[str | None] = mapped_column(String(64))
+    prompt_tokens: Mapped[int | None]
+    completion_tokens: Mapped[int | None]
+    latency_ms: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
 
 
 class InterviewFeedback(UUIDPrimaryKeyMixin, Base):

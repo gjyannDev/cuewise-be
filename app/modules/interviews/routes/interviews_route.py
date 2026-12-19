@@ -20,6 +20,10 @@ from ..constants.interviews_constants import (
     SortDirection,
 )
 from ..dependencies.interviews_answer_dependencies import AnswerControllerDep
+from ..dependencies.interviews_drill_dependencies import (
+    DrillControllerDep,
+    limit_drill_attempt,
+)
 from ..dependencies.interviews_feedback_dependencies import (
     FeedbackControllerDep,
     limit_feedback,
@@ -42,6 +46,10 @@ from ..schemas.interviews_schema import (
     AnswerIn,
     AnswerOut,
     CustomInterviewCreateIn,
+    DrillAttemptIn,
+    DrillAttemptOut,
+    DrillCreateIn,
+    DrillOut,
     FeedbackOut,
     InterviewCreateIn,
     InterviewListOut,
@@ -118,6 +126,96 @@ def start_custom_interview(
 ) -> InterviewOut:
     """Start an interview from the candidate's own questions (1 to 10). No model runs, now or on any turn."""
     return ctrl.start_custom(user, data)
+
+
+@router.post(
+    "/drills",
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        409: {
+            "model": ErrorResponse,
+            "description": "CONFLICT: another start won the race; start again.",
+        },
+        503: {
+            "model": ErrorResponse,
+            "description": "INTERVIEWER_UNAVAILABLE: the first question could not be written; no drill was created, start again.",
+        },
+    },
+)
+def start_drill(
+    data: DrillCreateIn,
+    user: Annotated[User, require_permissions(Permission.interviews_create)],
+    ctrl: DrillControllerDep,
+) -> InterviewOut:
+    """Start a drill: 3 generated questions of one type, each answer marked at once, retries allowed. Replaces the
+    user's in-progress interview, like any start."""
+    return ctrl.start(user, data)
+
+
+@router.post(
+    "/{session_id}/drill/attempts",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_drill_attempt)],
+    responses={
+        404: {"model": ErrorResponse},
+        409: {
+            "model": ErrorResponse,
+            "description": "DRILL_ATTEMPTS_USED, QUESTION_NOT_CURRENT, SESSION_NOT_IN_PROGRESS or NOT_A_DRILL.",
+        },
+        429: {"model": ErrorResponse},
+    },
+)
+def drill_attempt(
+    session_id: uuid.UUID,
+    data: DrillAttemptIn,
+    user: Annotated[User, require_permissions(Permission.interviews_answer)],
+    ctrl: DrillControllerDep,
+) -> DrillAttemptOut:
+    """Mark one answer to the drill's current question (up to 3 per question). The request waits for the marking; if
+    marking is not available the attempt is still stored and counted (`marked` false, no parts)."""
+    return ctrl.attempt(user, session_id, data)
+
+
+@router.post(
+    "/{session_id}/drill/next",
+    status_code=status.HTTP_200_OK,
+    responses={
+        404: {"model": ErrorResponse},
+        409: {
+            "model": ErrorResponse,
+            "description": "DRILL_ANSWER_NEEDED, QUESTION_NOT_CURRENT, SESSION_NOT_IN_PROGRESS or NOT_A_DRILL.",
+        },
+        503: {
+            "model": ErrorResponse,
+            "description": "INTERVIEWER_UNAVAILABLE: the next question could not be written; the drill did not move, send `next` again.",
+        },
+    },
+)
+def drill_next(
+    session_id: uuid.UUID,
+    user: Annotated[User, require_permissions(Permission.interviews_answer)],
+    ctrl: DrillControllerDep,
+) -> InterviewOut:
+    """Move the drill to its next question (needs an attempt on the current one). After the third question it
+    completes the drill (`current_question` null)."""
+    return ctrl.next(user, session_id)
+
+
+@router.get(
+    "/{session_id}/drill",
+    status_code=status.HTTP_200_OK,
+    responses={
+        404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse, "description": "NOT_A_DRILL."},
+    },
+)
+def read_drill(
+    session_id: uuid.UUID,
+    user: Annotated[User, require_permissions(Permission.interviews_read_self)],
+    ctrl: DrillControllerDep,
+) -> DrillOut:
+    """The drill as it stands: its questions with their attempts and best attempt, to resume it or show its summary."""
+    return ctrl.get(user, session_id)
 
 
 @router.post(

@@ -22,6 +22,8 @@ ITEM_FIELDS = {
     "duration_minutes",
     "answered_count",
     "created_at",
+    "practice_style",
+    "drill_type",
 }
 
 
@@ -73,6 +75,8 @@ def test_an_item_has_only_the_table_fields(client, make_user, auth_header, start
         "duration_minutes": None,
         "answered_count": 0,
         "created_at": created["created_at"],
+        "practice_style": "interview",
+        "drill_type": None,
     }
     assert "Acme" not in r.text
     assert "user_id" not in r.text

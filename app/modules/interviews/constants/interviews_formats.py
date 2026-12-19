@@ -3,7 +3,12 @@
 from enum import StrEnum
 from typing import NamedTuple
 
-from .interviews_constants import Criterion, FollowUpGap, QuestionCategory
+from .interviews_constants import (
+    Criterion,
+    FollowUpGap,
+    InterviewType,
+    QuestionCategory,
+)
 
 
 class QuestionType(StrEnum):
@@ -26,6 +31,15 @@ TYPE_CATEGORY: dict[QuestionType, QuestionCategory] = {
     QuestionType.opinion: QuestionCategory.behavioral,
     QuestionType.concept: QuestionCategory.technical,
     QuestionType.design: QuestionCategory.technical,
+}
+
+# AF4a: a drill's interview type comes from its type (the session columns and the writer need one).
+DRILL_INTERVIEW_TYPE: dict[QuestionType, InterviewType] = {
+    QuestionType.story: InterviewType.behavioral,
+    QuestionType.hypothetical: InterviewType.behavioral,
+    QuestionType.opinion: InterviewType.behavioral,
+    QuestionType.concept: InterviewType.technical,
+    QuestionType.design: InterviewType.technical,
 }
 
 
@@ -251,6 +265,7 @@ FORMAT_PART_DEFINITIONS: dict[tuple[QuestionType, FormatPart], str] = {
         FormatPart.outcome,
     ): "The result, the risks left or how it scales.",
 }
+
 
 class PartState(StrEnum):
     present = "present"

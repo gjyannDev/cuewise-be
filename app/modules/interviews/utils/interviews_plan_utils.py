@@ -29,13 +29,17 @@ _STORY_VARIANTS = (VariantHint.challenge, VariantHint.failure)
 
 
 def plan_questions(
-    interview_type: InterviewType, question_count: int, session_id: uuid.UUID
+    interview_type: InterviewType,
+    question_count: int,
+    session_id: uuid.UUID,
+    drill_type: QuestionType | None = None,
 ) -> list[PlannedQuestion]:
     """One entry per main question. Shuffled blocks that hold every allowed type once are joined and cut to the
-    count, so a big count covers all types, a small one has all-different types, and a type never runs three times."""
+    count, so a big count covers all types, a small one has all-different types, and a type never runs three times.
+    AF4a: `drill_type` set plans only that type; a story still alternates its angles."""
     allowed = list(ALLOWED_TYPES[interview_type])
     rng = random.Random(session_id.int)
-    order: list[QuestionType] = []
+    order: list[QuestionType] = [drill_type] * question_count if drill_type else []
     while len(order) < question_count:
         block = allowed.copy()
         rng.shuffle(block)

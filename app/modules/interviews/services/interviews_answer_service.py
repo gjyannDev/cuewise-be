@@ -65,6 +65,7 @@ from ..utils.interviews_session_utils import (
     InterviewSetup,
     Thread,
     owned_session,
+    refuse_drill,
 )
 from ..utils.interviews_utils import QuestionTurn, interviewer_history, pick_reaction
 
@@ -160,7 +161,11 @@ class AnswerService:
         self.tracer = tracer or Tracer(None)
         # Decide, limits, write: one answer turn of the LLM interviewer (ai/turn/interviews_turn.py).
         self.interviewer = Interviewer(
-            chat_model, context, max_tokens=llm_max_tokens, budget_seconds=llm_budget_seconds, clock=clock
+            chat_model,
+            context,
+            max_tokens=llm_max_tokens,
+            budget_seconds=llm_budget_seconds,
+            clock=clock,
         )
 
     def answer(self, user: User, session_id: uuid.UUID, data: AnswerIn) -> TurnResult:
@@ -170,11 +175,15 @@ class AnswerService:
             if self.uses_interviewer(ctx):
                 try:
                     outcome = self.interviewer.answer_turn(
-                        ctx.setup.session_id, self.turn_inputs(ctx), last_main=ctx.last_main
+                        ctx.setup.session_id,
+                        self.turn_inputs(ctx),
+                        last_main=ctx.last_main,
                     )
                 except InterviewerFailedError as exc:
                     # Nothing is saved: the candidate sends the same answer again.
-                    raise InterviewerUnavailableError(INTERVIEWER_UNAVAILABLE_MESSAGE) from exc
+                    raise InterviewerUnavailableError(
+                        INTERVIEWER_UNAVAILABLE_MESSAGE
+                    ) from exc
         return self.finish_answer(ctx, outcome)
 
     def _answer_trace(self, ctx: TurnContext):
@@ -185,12 +194,15 @@ class AnswerService:
             input={"question_id": str(ctx.question_id), "answer": ctx.answer.content},
         )
 
-    def prepare_answer(self, user: User, session_id: uuid.UUID, data: AnswerIn) -> TurnContext:
+    def prepare_answer(
+        self, user: User, session_id: uuid.UUID, data: AnswerIn
+    ) -> TurnContext:
         """Every check and read of an answer turn, before any LLM call. Raises the usual errors (404, 409), so a
         streamed turn fails as plain HTTP before its stream opens. The read transaction is released on return."""
         # Bound here, the one entry of both the plain and the streamed turn: the SSE stream's lines carry it too.
         bind_log_context(session=str(session_id))
         session = owned_session(self.repo, user, session_id)
+        refuse_drill(session)
         if session.status != SessionStatus.in_progress:
             raise SessionNotInProgressError("This interview is not in progress")
         position = session.current_position
@@ -213,13 +225,17 @@ class AnswerService:
             session.job_description_summary,
             tuple(self.repo.reference_notes(session.id)),
             # Live, so a DELETE or replace takes effect on the next main question (AC9). None once it is deleted.
-            self.profiles.find_for_interview(user.id) if session.use_profile and self.profiles else None,
+            self.profiles.find_for_interview(user.id)
+            if session.use_profile and self.profiles
+            else None,
         )
         asked = self.repo.list_questions(session.id, position)
         saved = self.repo.list_messages(session.id)
         history = [
             *interviewer_history(asked[:-1], saved),
-            QuestionTurn(question.text, question.category, data.answer, kind=question.kind),
+            QuestionTurn(
+                question.text, question.category, data.answer, kind=question.kind
+            ),
         ]
         main = (
             question
@@ -227,7 +243,9 @@ class AnswerService:
             else next(q for q in asked if q.id == question.parent_question_id)
         )
         main_type = QuestionType(main.question_type) if main.question_type else None
-        thread = Thread(main.id, main.main_number, QuestionCategory(main.category), main_type)
+        thread = Thread(
+            main.id, main.main_number, QuestionCategory(main.category), main_type
+        )
         # Typed only when the interview's first main question was typed: one from before AF1 stays untyped to its end.
         plan = (
             plan_questions(setup.interview_type, setup.question_count, session.id)
@@ -246,7 +264,11 @@ class AnswerService:
             stored_next=self.repo.get_question(session.id, position + 1),
             custom=session.mode == InterviewMode.custom,
             previous_reaction=next(
-                (m.content for m in reversed(saved) if m.role == MessageRole.interviewer),
+                (
+                    m.content
+                    for m in reversed(saved)
+                    if m.role == MessageRole.interviewer
+                ),
                 None,
             ),
             answer=InterviewMessage(
@@ -256,8 +278,12 @@ class AnswerService:
                 content=data.answer,
             ),
             user_id=user.id,
-            planned=plan[thread.main_number] if thread.main_number < len(plan) else None,
-            thread_planned=plan[thread.main_number - 1] if 0 < thread.main_number <= len(plan) else None,
+            planned=plan[thread.main_number]
+            if thread.main_number < len(plan)
+            else None,
+            thread_planned=plan[thread.main_number - 1]
+            if 0 < thread.main_number <= len(plan)
+            else None,
         )
         self.repo.release()
         return ctx
@@ -268,7 +294,9 @@ class AnswerService:
         return not ctx.custom and ctx.stored_next is None
 
     def turn_inputs(self, ctx: TurnContext) -> InterviewerInputs:
-        return interviewer_inputs(ctx.setup, ctx.history, ctx.planned, ctx.thread_planned)
+        return interviewer_inputs(
+            ctx.setup, ctx.history, ctx.planned, ctx.thread_planned
+        )
 
     def completes_without_llm(self, ctx: TurnContext) -> bool:
         """For a turn that doesn't use the interviewer: a stored next question never completes; otherwise the last
@@ -288,7 +316,10 @@ class AnswerService:
         return Reaction(id=uuid.uuid7(), text=text)
 
     def finish_answer(
-        self, ctx: TurnContext, outcome: TurnOutcome | None, reaction: Reaction | None = None
+        self,
+        ctx: TurnContext,
+        outcome: TurnOutcome | None,
+        reaction: Reaction | None = None,
     ) -> TurnResult:
         """Turn the outcome into rows and save the whole turn in one commit. `reaction` is one already picked (and
         shown) by a streamed turn; otherwise it is picked here. Raises QuestionNotCurrentError on a lost race."""
@@ -303,9 +334,13 @@ class AnswerService:
             log_turn_summary(decision="skipped", action=action, source="custom")
         elif ctx.stored_next is not None:
             completes = False
-            log_turn_summary(decision="skipped", action=TurnAction.next_question, source="stored")
+            log_turn_summary(
+                decision="skipped", action=TurnAction.next_question, source="stored"
+            )
         else:
-            assert outcome is not None  # only a session with stored questions turns without the interviewer
+            assert (
+                outcome is not None
+            )  # only a session with stored questions turns without the interviewer
             answer.note = outcome.note
             completes = outcome.action == TurnAction.complete
             if outcome.action == TurnAction.follow_up and outcome.written is not None:
@@ -318,7 +353,10 @@ class AnswerService:
                     thread=thread,
                     decision_version=outcome.decision_prompt_version,
                 )
-            elif outcome.action == TurnAction.next_question and outcome.written is not None:
+            elif (
+                outcome.action == TurnAction.next_question
+                and outcome.written is not None
+            ):
                 new_question = llm_question(
                     outcome.written,
                     outcome.results,
@@ -328,7 +366,9 @@ class AnswerService:
                     decision_version=outcome.decision_prompt_version,
                 )
 
-        follows_up = new_question is not None and new_question.kind == QuestionKind.follow_up
+        follows_up = (
+            new_question is not None and new_question.kind == QuestionKind.follow_up
+        )
         # A follow-up comes straight after the answer; moving on or completing gets the predefined acknowledgement.
         if follows_up:
             reaction = None
@@ -356,9 +396,13 @@ class AnswerService:
         current = ctx.stored_next or new_question
         # The commit expired these rows: reload them here (a worker thread), not where the response is built.
         self.repo.refresh(ctx.session, current)
-        return TurnResult(session=ctx.session, reaction=reaction, current_question=current)
+        return TurnResult(
+            session=ctx.session, reaction=reaction, current_question=current
+        )
 
-    async def stream_answer(self, ctx: TurnContext, *, started_at: float) -> AsyncGenerator[AnswerEvent]:
+    async def stream_answer(
+        self, ctx: TurnContext, *, started_at: float
+    ) -> AsyncGenerator[AnswerEvent]:
         """The same turn as `answer`, as events: progress first, then the saved turn. Every stream ends with exactly
         one TurnSaved or TurnFailed. Nothing is saved before TurnSaved, so a client that leaves early (its stream is
         cancelled) leaves the session on the same question. `started_at` is the request's perf_counter time."""
@@ -375,7 +419,9 @@ class AnswerService:
                 pending: Reaction | None = None
                 if self.uses_interviewer(ctx):
                     turn = self.interviewer.stream_turn(
-                        ctx.setup.session_id, self.turn_inputs(ctx), last_main=ctx.last_main
+                        ctx.setup.session_id,
+                        self.turn_inputs(ctx),
+                        last_main=ctx.last_main,
                     )
                     async with aclosing(turn) as events:
                         async for event in events:
@@ -386,13 +432,21 @@ class AnswerService:
                                     yield event
                                 # A reaction introduces the question, so only when the action was known before
                                 # writing; a follow-up that fell back gets its reaction in `done` instead.
-                                case ActionKnown(action=action) if action != TurnAction.follow_up and writing_at is None:
-                                    reaction = pending = self.choose_reaction(ctx, completes=action == TurnAction.complete)
+                                case ActionKnown(action=action) if (
+                                    action != TurnAction.follow_up
+                                    and writing_at is None
+                                ):
+                                    reaction = pending = self.choose_reaction(
+                                        ctx, completes=action == TurnAction.complete
+                                    )
                                 case Delta():
                                     if pending is not None:
                                         yield ReactionChosen(pending)
                                         pending = None
-                                    if first_token_ms is None and writing_at is not None:
+                                    if (
+                                        first_token_ms is None
+                                        and writing_at is not None
+                                    ):
                                         first_token_ms = _elapsed_ms(writing_at)
                                     yield event
                                 case Reset():
@@ -404,9 +458,13 @@ class AnswerService:
                                         yield ReactionChosen(pending)
                                         pending = None
                 else:
-                    reaction = self.choose_reaction(ctx, completes=self.completes_without_llm(ctx))
+                    reaction = self.choose_reaction(
+                        ctx, completes=self.completes_without_llm(ctx)
+                    )
                     yield ReactionChosen(reaction)
-                done = await anyio.to_thread.run_sync(self.finish_answer, ctx, outcome, reaction)
+                done = await anyio.to_thread.run_sync(
+                    self.finish_answer, ctx, outcome, reaction
+                )
                 terminal = "done"
                 yield TurnSaved(done)
             except QuestionNotCurrentError as exc:

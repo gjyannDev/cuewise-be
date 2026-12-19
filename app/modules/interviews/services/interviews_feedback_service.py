@@ -57,7 +57,7 @@ from ..dependencies.models.interviews_model import InterviewFeedback
 from ..repositories.interviews_repository import InterviewsRepository
 from ..utils.interviews_format_utils import lens_tip
 from ..utils.interviews_plan_utils import plan_questions
-from ..utils.interviews_session_utils import owned_session
+from ..utils.interviews_session_utils import owned_session, refuse_drill
 
 
 class _Interview(NamedTuple):
@@ -139,13 +139,18 @@ class FeedbackService:
             raise FeedbackNotFoundError("No feedback for this interview yet")
         return feedback
 
-    def generate(self, user: User, session_id: uuid.UUID) -> tuple[InterviewFeedback, bool]:
+    def generate(
+        self, user: User, session_id: uuid.UUID
+    ) -> tuple[InterviewFeedback, bool]:
         """The feedback, generated now (True) or already stored (False). A stored result is returned before anything is
         claimed."""
         bind_log_context(session=str(session_id))
         session = owned_session(self.repo, user, session_id)
+        refuse_drill(session)
         if session.status != SessionStatus.completed:
-            raise InterviewNotCompletedError("Feedback is available once the interview is completed")
+            raise InterviewNotCompletedError(
+                "Feedback is available once the interview is completed"
+            )
         interview = _Interview(
             session.id,
             JobRole(session.role),
@@ -161,7 +166,8 @@ class FeedbackService:
             return existing, False
 
         threads = build_threads(
-            self.repo.list_session_questions(interview.session_id), self.repo.list_messages(interview.session_id)
+            self.repo.list_session_questions(interview.session_id),
+            self.repo.list_messages(interview.session_id),
         )
         rubric = rubric_version(threads)
         claim = self._claim(interview.session_id, existing, rubric)
@@ -182,7 +188,9 @@ class FeedbackService:
                 current = self.repo.get_feedback(interview.session_id)
                 if current is not None and current.status == FeedbackStatus.generated:
                     return current, False
-                raise FeedbackInProgressError("Feedback for this interview is already being generated") from None
+                raise FeedbackInProgressError(
+                    "Feedback for this interview is already being generated"
+                ) from None
             self.tracer.set_trace_output(outcome._asdict())
         if outcome.overall is not None:
             self.tracer.score(trace_id, "overall", outcome.overall)
@@ -194,7 +202,9 @@ class FeedbackService:
         assert feedback is not None
         return feedback, True
 
-    def _claim(self, session_id: uuid.UUID, existing: InterviewFeedback | None, rubric: str) -> _Claim:
+    def _claim(
+        self, session_id: uuid.UUID, existing: InterviewFeedback | None, rubric: str
+    ) -> _Claim:
         started_at = self.now()
         if existing is None:
             feedback_id = uuid.uuid7()
@@ -206,16 +216,28 @@ class FeedbackService:
                 started_at=started_at,
             )
             if not self.repo.insert_feedback(row):
-                raise FeedbackInProgressError("Feedback for this interview is already being generated")
+                raise FeedbackInProgressError(
+                    "Feedback for this interview is already being generated"
+                )
             return _Claim(feedback_id, started_at, None)
         feedback_id = existing.id
-        stored = None if existing.result is None else StoredResult.model_validate(existing.result)
-        stale_before = started_at - timedelta(seconds=self.budget_seconds + self.stale_margin_seconds)
+        stored = (
+            None
+            if existing.result is None
+            else StoredResult.model_validate(existing.result)
+        )
+        stale_before = started_at - timedelta(
+            seconds=self.budget_seconds + self.stale_margin_seconds
+        )
         if not self.repo.reclaim_feedback(session_id, started_at, stale_before):
-            raise FeedbackInProgressError("Feedback for this interview is already being generated")
+            raise FeedbackInProgressError(
+                "Feedback for this interview is already being generated"
+            )
         return _Claim(feedback_id, started_at, stored)
 
-    def _run(self, interview: _Interview, threads: list[FeedbackThread], claim: _Claim) -> _Outcome:
+    def _run(
+        self, interview: _Interview, threads: list[FeedbackThread], claim: _Claim
+    ) -> _Outcome:
         session_id = interview.session_id
         deadline = self.generator.deadline(self.budget_seconds)
         stored = claim.stored
@@ -223,7 +245,9 @@ class FeedbackService:
         quotes_rejected = truncated = 0
         if stored is None:
             if not assess_evidence(threads):
-                return self._insufficient(claim, session_id, {"rubric_version": rubric_version(threads)})
+                return self._insufficient(
+                    claim, session_id, {"rubric_version": rubric_version(threads)}
+                )
             scored = self.generator.score(
                 session_id,
                 FeedbackScoreInputs(
@@ -237,13 +261,23 @@ class FeedbackService:
                 ),
                 deadline,
             )
-            score_results, quotes_rejected, truncated = scored.results, scored.quotes_rejected, scored.truncated
+            score_results, quotes_rejected, truncated = (
+                scored.results,
+                scored.quotes_rejected,
+                scored.truncated,
+            )
             usage = _usage("score", scored.results) | {
                 "score_prompt_version": scored.prompt_version,
                 "rubric_version": rubric_version(threads),
             }
             if scored.result is None:
-                self._write(claim, status=FeedbackStatus.failed, failure_reason=scored.failure, finished_at=self.now(), **usage)
+                self._write(
+                    claim,
+                    status=FeedbackStatus.failed,
+                    failure_reason=scored.failure,
+                    finished_at=self.now(),
+                    **usage,
+                )
                 log_feedback_summary(
                     outcome="failed",
                     score=score_results,
@@ -251,14 +285,22 @@ class FeedbackService:
                     truncated=truncated,
                     failure=scored.failure,
                 )
-                return _Outcome(FeedbackStatus.failed, quotes_rejected=quotes_rejected, outcome="failed")
+                return _Outcome(
+                    FeedbackStatus.failed,
+                    quotes_rejected=quotes_rejected,
+                    outcome="failed",
+                )
             if not scored.result.enough_evidence:
                 return self._insufficient(claim, session_id, usage, score_results)
             stored = stored_scores(threads, scored.result.questions)
             overall = compute_overall(scored.result.questions)
             # Stored before the write call: a failed or crashed write never repeats the expensive score call.
             self._write(
-                claim, enough_evidence=True, overall=overall, result=stored.model_dump(mode="json"), **usage
+                claim,
+                enough_evidence=True,
+                overall=overall,
+                result=stored.model_dump(mode="json"),
+                **usage,
             )
         else:
             overall = compute_overall(stored.question_scores())
@@ -268,7 +310,12 @@ class FeedbackService:
         written = self.generator.write(
             session_id,
             FeedbackWriteInputs(
-                interview.role, interview.level, interview.interview_type, overall, stored, interview.redact
+                interview.role,
+                interview.level,
+                interview.interview_type,
+                overall,
+                stored,
+                interview.redact,
             ),
             [q.main_number for q in stored.questions],
             deadline,
@@ -298,8 +345,13 @@ class FeedbackService:
             truncated=truncated,
             failure=written.failure,
         )
-        scores = {q.main_number: {c.value: v for c, v in q.scores.items()} for q in stored.questions}
-        return _Outcome(FeedbackStatus.generated, overall, source, quotes_rejected, scores)
+        scores = {
+            q.main_number: {c.value: v for c, v in q.scores.items()}
+            for q in stored.questions
+        }
+        return _Outcome(
+            FeedbackStatus.generated, overall, source, quotes_rejected, scores
+        )
 
     def _mark(
         self,
@@ -313,26 +365,40 @@ class FeedbackService:
         before the write call, and never fail the feedback: a thread that could not be marked just has none."""
         todo = {q.main_number for q in stored.questions if q.format_parts is None}
         marked = self.generator.mark(
-            interview.session_id, [t for t in threads if t.main_number in todo], deadline
+            interview.session_id,
+            [t for t in threads if t.main_number in todo],
+            deadline,
         )
         done = {m.main_number: m.result for m in marked if m.result is not None}
         if not done:
             return stored, marked
-        plan = plan_questions(interview.interview_type, interview.question_count, interview.session_id)
+        plan = plan_questions(
+            interview.interview_type, interview.question_count, interview.session_id
+        )
         by_number = {t.main_number: t for t in threads}
         marks = {}
         for number, result in done.items():
-            parts = [StoredPart(part=m.part, state=m.state, quote=m.quote) for m in result.marks]
+            parts = [
+                StoredPart(part=m.part, state=m.state, quote=m.quote)
+                for m in result.marks
+            ]
             question_type = by_number[number].question_type
             assert question_type is not None
             variant = plan[number - 1].variant if number <= len(plan) else None
-            marks[number] = (parts, lens_tip(question_type, variant, {p.part: p.state for p in parts}))
+            marks[number] = (
+                parts,
+                lens_tip(question_type, variant, {p.part: p.state for p in parts}),
+            )
         stored = stored.with_marks(marks)
         self._write(claim, result=stored.model_dump(mode="json"))
         return stored, marked
 
     def _insufficient(
-        self, claim: _Claim, session_id: uuid.UUID, usage: dict[str, Any], score_results: list[LLMResult] | None = None
+        self,
+        claim: _Claim,
+        session_id: uuid.UUID,
+        usage: dict[str, Any],
+        score_results: list[LLMResult] | None = None,
     ) -> _Outcome:
         """Too little to assess (the code's pre-check, or the model's flag): final, with no scores invented."""
         self._write(
@@ -346,7 +412,9 @@ class FeedbackService:
         return _Outcome(FeedbackStatus.generated, outcome="insufficient")
 
     def _write(self, claim: _Claim, **values: Any) -> None:
-        if not self.repo.update_claimed_feedback(claim.feedback_id, claim.started_at, values):
+        if not self.repo.update_claimed_feedback(
+            claim.feedback_id, claim.started_at, values
+        ):
             raise _LostClaim
 
 

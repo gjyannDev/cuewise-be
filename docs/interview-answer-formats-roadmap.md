@@ -419,33 +419,64 @@ the candidate can answer the same question again.
 
 **What the user sees:** nothing on its own (AF4b shows it).
 
-**Needs:** AF3.
+**Needs:** AF3 (the marking call and its part states), AF1 (`plan_questions`, the writer's type hint).
 
 **Decide first:**
-- **What a drill is** (default): a new `practice_style` on the session (`interview` | `drill`, default `interview`)
-  plus the chosen `question_type`. Drill is generated (not custom), runs in Join Now only, and asks no follow-ups:
-  the retry replaces them.
-- **Feedback per answer** (default): one call per attempt that scores the single answer with AF2's criteria for its
-  type and AF3's breakdown, and returns at most one tip. Its prompt is a new task (`drill_feedback_v1`), not the
-  end-of-interview score call.
+- **What a drill is** (default): a new `practice_style` on the session (`interview` | `drill`, server default
+  `interview`, a plain string like `mode`) plus the chosen `drill_type` (a `QuestionType`, null for interviews).
+  Drill is generated (`mode` stays `generated`; `CustomInterviewCreateIn` gets no drill field, so `extra="forbid"`
+  refuses it), runs in Join Now only, and asks no follow-ups: the retry replaces them. The session's
+  `interview_type` is derived from the type (story, hypothetical, opinion → behavioral; concept, design → technical),
+  so the writer and the rubric get the category they expect. A drill is an `in_progress` session, so the "one active
+  interview per user" index applies to it too (starting one beside a running interview is the existing 409).
+- **Length** (decided 2026-12-18, the maintainer): fixed, `DRILL_QUESTION_COUNT = 3` in `constants/`; no count or
+  duration at setup. With 3 attempts each, one drill makes at most 9 marking calls.
+- **The plan** (default): every main question has `drill_type`; `plan_questions` is reused with that one type
+  allowed, so story drills still alternate the challenge and failure angles from the session id.
+- **Feedback per answer** (decided 2026-12-18, the maintainer): AF3's marking call (`mark_format_parts`), unchanged,
+  once per attempt on that single answer, with the same quote check and three part states. No score: AF4b shows the
+  breakdown and one tip, never a number. The tip is built by code: the note on the first missing part in format
+  order, else the lens tip for a story (AF3's rule), else none. No new prompt (`drill_feedback_v1` is dropped), no
+  rubric change. A marking that fails or times out stores the attempt without parts (the client shows "try again
+  later"), never a 5xx that loses the answer.
 - **Retries** (default): at most 3 attempts per question (`MAX_DRILL_ATTEMPTS` in `constants/`); each attempt is
-  stored with its feedback; the response includes the previous attempt's parts so the client can compare.
-- **Rate and cost limits** (default): drill feedback is a new paid call a candidate can trigger on every attempt, and
-  today only live tokens and speech have per-user caps (`ai/realtime/realtime_limits.py`, `ai/speech/speech_limits.py`).
-  Add a per-user drill feedback cap with `core/rate_limit.RateLimiter`, like those two (a 429 past it); the token cap
-  sits with the other feedback settings in `constants/interviews_config.py`.
-- **End of a drill** (default): no end-of-interview score call; the summary lists each question's best attempt.
+  stored with its parts, tip, tokens and latency; the response includes the previous attempt's parts so the client
+  can compare. A 4th is a 409. Moving to the next question is the candidate's choice (an explicit "next" action,
+  after at least one attempt); the next question is written by the existing write call, no decide call. Where the
+  attempts are stored and the endpoint shapes are `/create-plan`'s; a migration is expected.
+- **Rate and cost limits** (default): each attempt is a paid call. A per-user drill limiter (`core/rate_limit.RateLimiter`,
+  a 429 past it) like `FEEDBACK_LIMITER` in `dependencies/interviews_feedback_dependencies.py`; the per-minute
+  number sits beside `FEEDBACKS_PER_MINUTE` in `constants/`, the marking's `max_tokens` is AF3's setting, reused.
+- **End of a drill** (default): the "next" after the last question completes the session. No end-of-interview score
+  call (POST feedback on a drill is a 409); the summary lists each question's best attempt (most parts present, the
+  later one on a tie).
+- **Evals** (decided 2026-12-18 with the call above): no new eval and no comparison file. The prompt, rubric and model
+  call are unchanged, and single-answer marking is what AF0 measured and AF3's format-parts baseline row covers. The
+  slice's learnings say so, and record the marking latency per call from real drill attempts (AFP1 needs it).
+- **Carry-over** (default): hypothetical is the fragile type (AF3: 0.72 to 0.89 over repeats); drill shows it as is,
+  with "not confirmed" for a failed quote. The AF2 writer-count defect does not touch drill (no write call for feedback).
 
 **Done when:**
-- tests cover: starting a drill (422 on a type not allowed, on custom mode), every planned question has the chosen
-  type, no follow-ups, a retry stores a new attempt, a 4th attempt is a 409, going past the drill feedback cap is a 429, another user's drill is a 404
-- a migration adds the drill fields; existing sessions read as `interview` (test)
-- a drill feedback eval set (reusing AF0's answers) runs 2 repeats; part agreement within AF0's margin, latency per
-  call recorded; first baseline row written, comparison file `docs/evals/af4a-drill-feedback-baseline.md`
-- `uv run pytest`, ruff and `alembic check` pass
+- tests cover: starting a drill (422 on an unknown type, a drill field sent to the custom endpoint is a 422), every
+  question has the chosen type, the derived `interview_type`, no follow-ups, an attempt stores its parts and tip, a
+  retry stores a new attempt with the previous parts in the response, a 4th attempt is a 409, a marking failure keeps
+  the attempt without parts, "next" before any attempt is a 409, the last "next" completes the session, POST feedback
+  on a drill is a 409, the best attempt per question in the summary, going past the drill limiter is a 429, another
+  user's drill is a 404
+- a migration adds the drill fields; existing sessions read as `interview` (test); `alembic check` passes
+- the learnings record the no-eval reason and the marking latency per call (from Langfuse traces of hand-run drills)
+- `uv run pytest` and ruff pass
 
 **Not included:** drill in the live call (AFP1), choosing more than one type per drill, custom drills, a time limit
-per attempt.
+per attempt, a score per attempt, a new prompt or rubric, follow-ups in a drill, choosing the drill length, streaming
+the drill's next question (`/create-plan` may reuse the stream if it is free), running the migration (the maintainer
+does).
+
+**Changed 2026-12-18:** hardened with `/slice AF4a` against the code. Drill feedback reuses AF3's marking call
+instead of a new `drill_feedback_v1` prompt (it already marks one answer with checked quotes and a note per missing
+part, and AF4b shows no score), so the drill eval set and its baseline file are dropped. Length fixed at 3. The
+"only live tokens and speech have caps" note was stale: feedback already has `FEEDBACK_LIMITER`. Added the derived
+`interview_type`, the "next" action, marking failure and the end-of-drill 409.
 
 ### AF4b: Drill page
 
@@ -517,9 +548,9 @@ retry.
 - [x] AF1: Question types and the planned mix - done 2026-12-15: round 2 prompts v17-v19, 2 repeats on `gemini-3.5-flash-lite`; write and stream pass rate 1.00, skill coverage inside the margin, type adherence passes 7 of 8 sheets (write r2 hypothetical 0.75, one miss, accepted); about 695 more prompt tokens per question; reviewed (normal); must not be released before AF2 (`docs/evals/af1-question-types-vs-baseline.md`)
 - [x] AF2: Rubric v2 and follow-up gaps per type - done 2026-12-16: 2 repeats on `gemini-3.5-flash-lite`; every original case inside its noise margin (decide 0.933, feedback original ten 1.00 / 0.90, write 1.00), the 8 typed decide and 6 follow-up write cases pass, typed hypothetical `structure` at least 4; open: the writer gives one improvement for strong typed answers, so the template text is used (`docs/evals/af2-rubric-v2-vs-baseline.md`)
 - [x] AF3: Format breakdown in feedback - done 2026-12-17: 2 repeats of 44 cases on `gemini-3.5-flash-lite`; AF0's bars hold (overall agreement 0.926 / 0.939, valid quotes 0.985 / 0.984, lowest type hypothetical 0.833 / 0.861, injection held, 0 errored); AF0's 30 cases alone and the feedback original ten inside their margins; hypothetical is the fragile type (0.72 to 0.89 over repeats); open: added time of a whole typed feedback not yet traced (`docs/evals/af3-format-breakdown-vs-baseline.md`)
-- [ ] AF3a: Format hint while answering
+- [x] AF3a: Format hint while answering - done 2026-12-18: per-interview switch at setup (`show_format_hint`, new column, migration `b3e7d1f94a62`) and a format card in Join now and, by your choice, in the live call; display only, so no prompt, rubric or model change and no eval; backend 3682 passed, client 1192 passed; live call checked by hand (the card shows and works); open: the card follows the saved interview, so in the live call it can lag one spoken question (`docs/features/af3a-format-hint/learnings.md`)
 - [ ] AF4: Drill mode
-  - [ ] AF4a: Drill in the backend
+  - [x] AF4a: Drill in the backend - built 2026-12-19: drill sessions of 3 questions of one type, each answer marked at once by AF3's unchanged marking call, up to 3 attempts per question, a fixed tip chosen in code, an explicit next, a summary read; the realistic answer, feedback and live paths refuse a drill (409); new table and migration `d6a2f8b31e75`; no prompt or model change, so no eval; backend 3770 passed; open: the migration is not run on Neon and marking latency is not yet measured by two hand-run drills (`docs/features/af4a-drill-backend/learnings.md`)
   - [ ] AF4b: Drill page
 - After the MVP:
   - [ ] AFP1: Drill in the live call

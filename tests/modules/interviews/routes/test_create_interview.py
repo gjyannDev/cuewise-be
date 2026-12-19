@@ -152,6 +152,8 @@ def test_start_creates_saved_session_and_returns_only_the_first_question(start_i
         "use_profile",
         "show_format_hint",
         "mode",
+        "practice_style",
+        "drill_type",
         "status",
         "created_at",
     }

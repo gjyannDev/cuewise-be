@@ -102,3 +102,22 @@ def test_variant_hints_only_on_later_story_questions_and_alternate():
         assert stories[0].variant is None
         expected = [VariantHint.challenge, VariantHint.failure] * 5
         assert [entry.variant for entry in stories[1:]] == expected[: len(stories) - 1]
+
+
+@pytest.mark.parametrize("question_type", list(QuestionType))
+def test_a_drill_plan_has_only_its_one_type(question_type):  # AC3
+    plan = plan_questions(InterviewType.behavioral, 3, uuid.uuid4(), drill_type=question_type)
+
+    assert _types(plan) == [question_type] * 3
+
+
+def test_a_story_drill_plan_alternates_the_angles_as_an_interview_does():  # AC3, EC5
+    plan = plan_questions(InterviewType.behavioral, 3, uuid.uuid4(), drill_type=QuestionType.story)
+
+    assert [entry.variant for entry in plan] == [None, VariantHint.challenge, VariantHint.failure]
+
+
+def test_a_non_story_drill_plan_has_no_variants():
+    plan = plan_questions(InterviewType.technical, 3, uuid.uuid4(), drill_type=QuestionType.design)
+
+    assert all(entry.variant is None for entry in plan)

@@ -39,6 +39,7 @@ from ..constants.interviews_constants import (
     LevelGroup,
     MessageKind,
     MessageRole,
+    PracticeStyle,
     QuestionCategory,
     QuestionKind,
     SessionStatus,
@@ -200,6 +201,16 @@ class CustomInterviewCreateIn(BaseModel):
     ]
 
 
+class DrillCreateIn(BaseModel):
+    """AF4a: a drill is one question type; its length, interview type and every other setting are fixed by the server."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: JobRole
+    level: Level
+    drill_type: QuestionType
+
+
 class SessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -213,6 +224,9 @@ class SessionOut(BaseModel):
     use_profile: bool
     show_format_hint: bool
     mode: InterviewMode
+    # AF4a: `interview` for every realistic interview and every session from before drills.
+    practice_style: PracticeStyle
+    drill_type: QuestionType | None
     status: SessionStatus
     created_at: datetime
 
@@ -252,6 +266,8 @@ class InterviewListItemOut(BaseModel):
     # Main questions finished, 0..question_count; follow-ups don't count ("answered 2 of 5").
     answered_count: int
     created_at: datetime
+    practice_style: PracticeStyle
+    drill_type: QuestionType | None
 
 
 class InterviewListOut(Page[InterviewListItemOut]):
@@ -405,6 +421,51 @@ class FeedbackPartOut(BaseModel):
     quote: str | None
     # Only for a missing part: one plain sentence on what the answer lacked.
     note: str | None
+
+
+class DrillAttemptIn(AnswerIn):
+    """AF4a: one answer to the drill's current question; the same limits as an interview answer."""
+
+
+class DrillAttemptOut(BaseModel):
+    """The marked attempt. `parts` and `tip` are null when marking was not available (the attempt still counts)."""
+
+    attempt_number: int
+    attempts_left: int
+    marked: bool
+    parts: list[FeedbackPartOut] | None
+    # At most one, fixed text built by the code (the note of the first missing required part, or the story's lens tip).
+    tip: str | None
+    # The attempt before this one, for the before/after view; null on the first, or when it was not marked.
+    previous_parts: list[FeedbackPartOut] | None
+
+
+class DrillAttemptItemOut(BaseModel):
+    """One stored attempt in the drill read: its parts and tip, never the answer text."""
+
+    attempt_number: int
+    marked: bool
+    parts: list[FeedbackPartOut] | None
+    tip: str | None
+
+
+class DrillQuestionOut(BaseModel):
+    question: QuestionOut
+    attempts: list[DrillAttemptItemOut]
+    # The attempt number with the most required parts present (the later one on a tie); null when none was marked.
+    best_attempt: int | None
+    # Only the current question of a drill in progress can still take attempts; 0 for every other question.
+    attempts_left: int
+
+
+class DrillOut(BaseModel):
+    """A drill as it stands: resume it while in progress, or read its summary once completed."""
+
+    session: SessionOut
+    # None once the drill is completed.
+    current_question: QuestionOut | None
+    # Every question the drill has shown so far, in order.
+    questions: list[DrillQuestionOut]
 
 
 class FeedbackQuestionOut(BaseModel):

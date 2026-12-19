@@ -10,7 +10,9 @@ class AppError(Exception):
     code: ClassVar[str] = "INTERNAL_ERROR"
     headers: ClassVar[dict[str, str] | None] = None
 
-    def __init__(self, message: str, details: Any = None, headers: dict[str, str] | None = None):
+    def __init__(
+        self, message: str, details: Any = None, headers: dict[str, str] | None = None
+    ):
         super().__init__(message)
         self.message = message
         self.details = details
@@ -46,6 +48,30 @@ class SessionNotInProgressError(ConflictError):
 
 class QuestionNotCurrentError(ConflictError):
     code = "QUESTION_NOT_CURRENT"
+
+
+class DrillAttemptsUsedError(ConflictError):
+    """AF4a: the question already has its last allowed attempt."""
+
+    code = "DRILL_ATTEMPTS_USED"
+
+
+class DrillAnswerNeededError(ConflictError):
+    """AF4a: `next` needs at least one attempt on the current question."""
+
+    code = "DRILL_ANSWER_NEEDED"
+
+
+class DrillSessionError(ConflictError):
+    """AF4a: a realistic-interview endpoint (answer, feedback, live token) got a drill."""
+
+    code = "DRILL_SESSION"
+
+
+class NotADrillError(ConflictError):
+    """AF4a: a drill endpoint got a realistic interview."""
+
+    code = "NOT_A_DRILL"
 
 
 class InterviewNotCompletedError(ConflictError):

@@ -5,7 +5,7 @@ the transcript. Answer turns are in interviews_answer_service.py, voice answers 
 import time
 import uuid
 from collections.abc import Callable, Sequence
-from typing import NamedTuple
+from typing import NamedTuple, cast
 
 from app.ai.llm.llm_chat import ChatModel
 from app.ai.prompts.prompts_context import ContextManager
@@ -28,6 +28,7 @@ from ..constants.interviews_constants import (
     SUMMARY_THRESHOLD,
     HistorySortColumn,
     InterviewMode,
+    PracticeStyle,
     QuestionKind,
     QuestionSource,
     SessionStatus,
@@ -97,21 +98,33 @@ class InterviewsService:
         self.context = context
         # Writes the first question (ai/turn/interviews_turn.py).
         self.interviewer = Interviewer(
-            chat_model, context, max_tokens=llm_max_tokens, budget_seconds=llm_budget_seconds, clock=clock
+            chat_model,
+            context,
+            max_tokens=llm_max_tokens,
+            budget_seconds=llm_budget_seconds,
+            clock=clock,
         )
 
     def start(self, user: User, data: InterviewCreateIn) -> InterviewState:
         # The schema guarantees exactly one of the two; minutes become main questions here, the one place that rule lives.
         question_count = (
-            question_count_for_minutes(data.duration_minutes) if data.duration_minutes is not None else data.question_count
+            question_count_for_minutes(data.duration_minutes)
+            if data.duration_minutes is not None
+            else cast(int, data.question_count)
         )
         session = InterviewSession(
-            id=uuid.uuid7(), user_id=user.id, **(data.model_dump() | {"question_count": question_count})
+            id=uuid.uuid7(),
+            user_id=user.id,
+            **(data.model_dump() | {"question_count": question_count}),
         )
         # Every later log line of this request (summary, retrieval, first question) names the new interview.
         bind_log_context(session=str(session.id))
         # Read live, before any trace, model or embedding call: a refused start costs nothing and creates nothing.
-        profile = self.profiles.find_for_interview(user.id) if data.use_profile and self.profiles else None
+        profile = (
+            self.profiles.find_for_interview(user.id)
+            if data.use_profile and self.profiles
+            else None
+        )
         if data.use_profile and profile is None:
             raise ProfileRequiredError(PROFILE_REQUIRED_MESSAGE)
         setup = InterviewSetup(
@@ -124,7 +137,10 @@ class InterviewsService:
             profile=profile,
         )
         trace = self.tracer.trace(
-            "start-interview", user_id=str(user.id), session_id=str(session.id), input=data.model_dump(mode="json")
+            "start-interview",
+            user_id=str(user.id),
+            session_id=str(session.id),
+            input=data.model_dump(mode="json"),
         )
         # The app plans the mix of question types; the model only words each question (AF1).
         planned = plan_questions(data.interview_type, question_count, session.id)[0]
@@ -143,19 +159,36 @@ class InterviewsService:
                     setup.level,
                     summary=setup.job_description_summary,
                     job_description=setup.job_description,
-                    profile_query=profile_query_text(setup.profile) if setup.profile is not None else None,
+                    profile_query=profile_query_text(setup.profile)
+                    if setup.profile is not None
+                    else None,
                 )
                 setup = setup._replace(reference_notes=tuple(retrieval.notes))
                 note_refs = [
-                    InterviewSessionChunk(chunk_id=note.chunk_id, rank=note.rank, score=note.score, mode=retrieval.mode)
+                    InterviewSessionChunk(
+                        chunk_id=note.chunk_id,
+                        rank=note.rank,
+                        score=note.score,
+                        mode=retrieval.mode,
+                    )
                     for note in retrieval.notes
                 ]
             try:
-                written = self.interviewer.first_question(setup.session_id, interviewer_inputs(setup, [], planned))
+                written = self.interviewer.first_question(
+                    setup.session_id, interviewer_inputs(setup, [], planned)
+                )
             except InterviewerFailedError as exc:
                 # No interview exists yet: the candidate starts again.
-                raise InterviewerUnavailableError(INTERVIEWER_UNAVAILABLE_MESSAGE) from exc
-            first = llm_question(written, written.results, FIRST_POSITION, 1, question_type=planned.question_type)
+                raise InterviewerUnavailableError(
+                    INTERVIEWER_UNAVAILABLE_MESSAGE
+                ) from exc
+            first = llm_question(
+                written,
+                written.results,
+                FIRST_POSITION,
+                1,
+                question_type=planned.question_type,
+            )
             self.repo.start(session, [first], note_refs)
             return InterviewState(session, first)
 
@@ -200,10 +233,19 @@ class InterviewsService:
     ) -> HistoryPage:
         """The user's own interviews in the requested order: the history table. Under the default order (newest first)
         the in-progress one (at most one) is first."""
-        rows = self.repo.list_for_user(user.id, status, sort_by, sort_dir, page.limit, page.offset)
+        rows = self.repo.list_for_user(
+            user.id, status, sort_by, sort_dir, page.limit, page.offset
+        )
         counted = [
-            (s, answered_main_questions(SessionStatus(s.status), s.question_count, main_number))
-            for s, main_number in rows
+            (
+                s,
+                attempted
+                if s.practice_style == PracticeStyle.drill
+                else answered_main_questions(
+                    SessionStatus(s.status), s.question_count, main_number
+                ),
+            )
+            for s, main_number, attempted in rows
         ]
         return HistoryPage(counted, self.repo.count_for_user(user.id, status))
 
@@ -221,7 +263,10 @@ class InterviewsService:
         if not original or len(original) <= SUMMARY_THRESHOLD:
             return None
         return summarize_job_description(
-            self.chat_model, original, max_tokens=self.llm_max_tokens, context=self.context
+            self.chat_model,
+            original,
+            max_tokens=self.llm_max_tokens,
+            context=self.context,
         ).summary
 
     def _current_question(self, session: InterviewSession) -> InterviewQuestion | None:

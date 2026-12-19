@@ -28,6 +28,7 @@ from ..dependencies.models.interviews_knowledge_model import (
     KnowledgeChunk,
 )
 from ..dependencies.models.interviews_model import (
+    InterviewDrillAttempt,
     InterviewFeedback,
     InterviewMessage,
     InterviewQuestion,
@@ -45,7 +46,9 @@ _HISTORY_SORT_COLUMNS = {
 }
 
 
-def _history_filter(user_id: uuid.UUID, status: SessionStatus | None) -> list[ColumnElement[bool]]:
+def _history_filter(
+    user_id: uuid.UUID, status: SessionStatus | None
+) -> list[ColumnElement[bool]]:
     """The rows one user's history lists and counts: always only their own, optionally of one status."""
     conditions = [InterviewSession.user_id == user_id]
     if status is not None:
@@ -53,7 +56,9 @@ def _history_filter(user_id: uuid.UUID, status: SessionStatus | None) -> list[Co
     return conditions
 
 
-def _history_order(sort_by: HistorySortColumn, sort_dir: SortDirection) -> list[UnaryExpression]:
+def _history_order(
+    sort_by: HistorySortColumn, sort_dir: SortDirection
+) -> list[UnaryExpression]:
     """The requested column (its stored value, not the label), then `id desc` so ties are newest first and pages
     never overlap or skip a row."""
     column = _HISTORY_SORT_COLUMNS[sort_by]
@@ -120,10 +125,14 @@ class InterviewsRepository:
         )
         return [ReferenceNote(*row) for row in rows]
 
-    def get_for_user(self, session_id: uuid.UUID, user_id: uuid.UUID) -> InterviewSession | None:
+    def get_for_user(
+        self, session_id: uuid.UUID, user_id: uuid.UUID
+    ) -> InterviewSession | None:
         # Keyed on the owner too, so "missing" and "someone else's" are indistinguishable.
         return self.db.scalar(
-            select(InterviewSession).where(InterviewSession.id == session_id, InterviewSession.user_id == user_id)
+            select(InterviewSession).where(
+                InterviewSession.id == session_id, InterviewSession.user_id == user_id
+            )
         )
 
     def list_for_user(
@@ -134,10 +143,10 @@ class InterviewsRepository:
         sort_dir: SortDirection,
         limit: int,
         offset: int,
-    ) -> list[tuple[InterviewSession, int | None]]:
+    ) -> list[tuple[InterviewSession, int | None, int]]:
         """A page of the user's sessions in the requested order, each with the main-question number of the question it
-        waits on (None if that row is missing). One query: the number comes from a correlated subquery, not a query per
-        row."""
+        waits on (None if that row is missing) and the number of its questions with a drill attempt. One query: both
+        come from correlated subqueries, not a query per row."""
         current_main_number = (
             select(InterviewQuestion.main_number)
             .where(
@@ -146,33 +155,50 @@ class InterviewsRepository:
             )
             .scalar_subquery()
         )
+        attempted = (
+            select(func.count(func.distinct(InterviewDrillAttempt.question_id)))
+            .where(InterviewDrillAttempt.session_id == InterviewSession.id)
+            .scalar_subquery()
+        )
         rows = self.db.execute(
-            select(InterviewSession, current_main_number)
+            select(InterviewSession, current_main_number, attempted)
             .where(*_history_filter(user_id, status))
             .order_by(*_history_order(sort_by, sort_dir))
             .limit(limit)
             .offset(offset)
         )
-        return [(session, main_number) for session, main_number in rows]
+        return [(session, main_number, count) for session, main_number, count in rows]
 
     def count_for_user(self, user_id: uuid.UUID, status: SessionStatus | None) -> int:
         return (
-            self.db.scalar(select(func.count()).select_from(InterviewSession).where(*_history_filter(user_id, status)))
+            self.db.scalar(
+                select(func.count())
+                .select_from(InterviewSession)
+                .where(*_history_filter(user_id, status))
+            )
             or 0
         )
 
-    def get_question(self, session_id: uuid.UUID, position: int) -> InterviewQuestion | None:
+    def get_question(
+        self, session_id: uuid.UUID, position: int
+    ) -> InterviewQuestion | None:
         return self.db.scalar(
             select(InterviewQuestion).where(
-                InterviewQuestion.session_id == session_id, InterviewQuestion.position == position
+                InterviewQuestion.session_id == session_id,
+                InterviewQuestion.position == position,
             )
         )
 
-    def list_questions(self, session_id: uuid.UUID, up_to_position: int) -> list[InterviewQuestion]:
+    def list_questions(
+        self, session_id: uuid.UUID, up_to_position: int
+    ) -> list[InterviewQuestion]:
         return list(
             self.db.scalars(
                 select(InterviewQuestion)
-                .where(InterviewQuestion.session_id == session_id, InterviewQuestion.position <= up_to_position)
+                .where(
+                    InterviewQuestion.session_id == session_id,
+                    InterviewQuestion.position <= up_to_position,
+                )
                 .order_by(InterviewQuestion.position)
             )
         )
@@ -190,7 +216,9 @@ class InterviewsRepository:
             )
         )
 
-    def get_interviewer_reaction(self, session_id: uuid.UUID, message_id: uuid.UUID) -> InterviewMessage | None:
+    def get_interviewer_reaction(
+        self, session_id: uuid.UUID, message_id: uuid.UUID
+    ) -> InterviewMessage | None:
         """An interviewer reaction of this session; None for a candidate answer or another session's message."""
         return self.db.scalar(
             select(InterviewMessage).where(
@@ -204,7 +232,9 @@ class InterviewsRepository:
         # UUIDv7 ids are time-ordered, so id order is the order they were saved.
         return list(
             self.db.scalars(
-                select(InterviewMessage).where(InterviewMessage.session_id == session_id).order_by(InterviewMessage.id)
+                select(InterviewMessage)
+                .where(InterviewMessage.session_id == session_id)
+                .order_by(InterviewMessage.id)
             )
         )
 
@@ -214,7 +244,13 @@ class InterviewsRepository:
 
     def latest_sessions(self, limit: int) -> list[InterviewSession]:
         # UUIDv7 ids are time-ordered, so the highest ids are the newest interviews.
-        return list(self.db.scalars(select(InterviewSession).order_by(InterviewSession.id.desc()).limit(limit)))
+        return list(
+            self.db.scalars(
+                select(InterviewSession)
+                .order_by(InterviewSession.id.desc())
+                .limit(limit)
+            )
+        )
 
     def list_session_questions(self, session_id: uuid.UUID) -> list[InterviewQuestion]:
         return list(
@@ -229,7 +265,9 @@ class InterviewsRepository:
         """Every stored question, grouped by interview in creation order (UUIDv7), for the usage report script."""
         return list(
             self.db.scalars(
-                select(InterviewQuestion).order_by(InterviewQuestion.session_id, InterviewQuestion.position)
+                select(InterviewQuestion).order_by(
+                    InterviewQuestion.session_id, InterviewQuestion.position
+                )
             )
         )
 
@@ -280,10 +318,110 @@ class InterviewsRepository:
             raise
         return True
 
+    # --- drills (AF4a) ---
+
+    def list_attempts(self, question_id: uuid.UUID) -> list[InterviewDrillAttempt]:
+        return list(
+            self.db.scalars(
+                select(InterviewDrillAttempt)
+                .where(InterviewDrillAttempt.question_id == question_id)
+                .order_by(InterviewDrillAttempt.attempt_number)
+            )
+        )
+
+    def list_session_attempts(
+        self, session_id: uuid.UUID
+    ) -> list[InterviewDrillAttempt]:
+        """Every attempt of a drill in the order they were made (UUIDv7 ids are time-ordered)."""
+        return list(
+            self.db.scalars(
+                select(InterviewDrillAttempt)
+                .where(InterviewDrillAttempt.session_id == session_id)
+                .order_by(InterviewDrillAttempt.id)
+            )
+        )
+
+    def advance_drill(
+        self,
+        session_id: uuid.UUID,
+        next_question: InterviewQuestion | None,
+        expected_position: int,
+        *,
+        completes: bool,
+    ) -> bool:
+        """Move a drill on in one commit: to the next question, or to completed. A compare-and-swap like
+        `record_turn`: False (nothing saved) when another request moved the drill first, or it is not in progress."""
+        advance = (
+            {"status": SessionStatus.completed}
+            if completes
+            else {"current_position": InterviewSession.current_position + 1}
+        )
+        try:
+            result = cast(
+                CursorResult,
+                self.db.execute(
+                    update(InterviewSession)
+                    .where(
+                        InterviewSession.id == session_id,
+                        InterviewSession.status == SessionStatus.in_progress,
+                        InterviewSession.current_position == expected_position,
+                    )
+                    .values(**advance)
+                ),
+            )
+            if result.rowcount != 1:
+                self.db.rollback()
+                return False
+            if next_question is not None:
+                next_question.session_id = session_id
+                self.db.add(next_question)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return True
+
+    def record_attempt(
+        self, attempt: InterviewDrillAttempt, expected_position: int
+    ) -> bool:
+        """Save one attempt, only if the drill is still in progress on the question it was read at.
+
+        The guarded update writes nothing new (it sets the position to itself): it locks the session row, so a `next`
+        that moved the drill on makes this match zero rows. Two attempts sent at once for the same question both pass
+        that guard; the unique (question_id, attempt_number) lets only one insert, and the other gets False too.
+        """
+        try:
+            result = cast(
+                CursorResult,
+                self.db.execute(
+                    update(InterviewSession)
+                    .where(
+                        InterviewSession.id == attempt.session_id,
+                        InterviewSession.status == SessionStatus.in_progress,
+                        InterviewSession.current_position == expected_position,
+                    )
+                    .values(current_position=InterviewSession.current_position)
+                ),
+            )
+            if result.rowcount != 1:
+                self.db.rollback()
+                return False
+            self.db.add(attempt)
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            return False
+        except Exception:
+            self.db.rollback()
+            raise
+        return True
+
     # --- end-of-interview feedback ---
 
     def get_feedback(self, session_id: uuid.UUID) -> InterviewFeedback | None:
-        return self.db.scalar(select(InterviewFeedback).where(InterviewFeedback.session_id == session_id))
+        return self.db.scalar(
+            select(InterviewFeedback).where(InterviewFeedback.session_id == session_id)
+        )
 
     def insert_feedback(self, feedback: InterviewFeedback) -> bool:
         """The first claim of an interview's feedback. False when another request inserted first: the unique
@@ -296,7 +434,9 @@ class InterviewsRepository:
             return False
         return True
 
-    def reclaim_feedback(self, session_id: uuid.UUID, started_at: datetime, stale_before: datetime) -> bool:
+    def reclaim_feedback(
+        self, session_id: uuid.UUID, started_at: datetime, stale_before: datetime
+    ) -> bool:
         """Take over a `failed` row, or a `generating` one whose request died (started before `stale_before`).
 
         A compare-and-swap, like record_turn: the age check is part of the UPDATE (never done in Python), so of two
@@ -317,7 +457,12 @@ class InterviewsRepository:
                         ),
                     ),
                 )
-                .values(status=FeedbackStatus.generating, started_at=started_at, finished_at=None, failure_reason=None)
+                .values(
+                    status=FeedbackStatus.generating,
+                    started_at=started_at,
+                    finished_at=None,
+                    failure_reason=None,
+                )
                 # No in-Python evaluation against loaded rows: SQLite hands back timezone-naive datetimes, and the
                 # commit below expires every loaded object anyway.
                 .execution_options(synchronize_session=False)
@@ -356,6 +501,9 @@ class InterviewsRepository:
     def _abandon_in_progress(self, user_id: uuid.UUID) -> None:
         self.db.execute(
             update(InterviewSession)
-            .where(InterviewSession.user_id == user_id, InterviewSession.status == SessionStatus.in_progress)
+            .where(
+                InterviewSession.user_id == user_id,
+                InterviewSession.status == SessionStatus.in_progress,
+            )
             .values(status=SessionStatus.abandoned)
         )

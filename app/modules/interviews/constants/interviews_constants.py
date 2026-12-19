@@ -45,6 +45,13 @@ class InterviewMode(StrEnum):
     custom = "custom"
 
 
+class PracticeStyle(StrEnum):
+    """AF4a: a realistic interview, or a drill (one question type, retries, marking after every answer)."""
+
+    interview = "interview"
+    drill = "drill"
+
+
 class HistorySortColumn(StrEnum):
     """The history columns GET /interviews sorts by; the values are the response's field names."""
 
@@ -214,6 +221,11 @@ STREAM_PING_SECONDS = 15
 # Voice answers: the audio rules and the transcription limit live in `app/ai/speech` (shared by every speech feature).
 # Feedback generation spends two LLM calls (the first reads the whole interview); a retry is only needed after a failure.
 FEEDBACKS_PER_MINUTE = 3
+
+# AF4a drills: three questions of one type, up to three attempts each. Every attempt is one paid marking call.
+DRILL_QUESTION_COUNT = 3
+MAX_DRILL_ATTEMPTS = 3
+DRILL_ATTEMPTS_PER_MINUTE = 6
 
 # Job URL import (Slice 8b). Each request makes the server fetch a page someone else chose, so it is capped per user.
 JOB_URLS_PER_MINUTE = 10

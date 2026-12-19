@@ -11,9 +11,11 @@ from ..constants.interviews_constants import (
     InterviewType,
     JobRole,
     Level,
+    PracticeStyle,
     SessionStatus,
     SortDirection,
 )
+from ..constants.interviews_formats import QuestionType
 from ..dependencies.models.interviews_model import InterviewQuestion
 from ..schemas.interviews_schema import (
     CustomInterviewCreateIn,
@@ -63,18 +65,27 @@ class InterviewsController:
                 duration_minutes=s.duration_minutes,
                 answered_count=answered,
                 created_at=s.created_at,
+                practice_style=PracticeStyle(s.practice_style),
+                drill_type=QuestionType(s.drill_type) if s.drill_type else None,
             )
             for s, answered in history.rows
         ]
-        return InterviewListOut(items=items, total=history.total, limit=page.limit, offset=page.offset)
+        return InterviewListOut(
+            items=items, total=history.total, limit=page.limit, offset=page.offset
+        )
 
     def transcript(self, user: User, session_id: uuid.UUID) -> TranscriptOut:
         transcript = self.service.transcript(user, session_id)
-        return TranscriptOut(items=build_transcript(transcript.questions, transcript.messages))
+        return TranscriptOut(
+            items=build_transcript(transcript.questions, transcript.messages)
+        )
 
 
 def interview_out(state: InterviewState) -> InterviewOut:
-    return InterviewOut(session=SessionOut.model_validate(state.session), current_question=question_out(state.current_question))
+    return InterviewOut(
+        session=SessionOut.model_validate(state.session),
+        current_question=question_out(state.current_question),
+    )
 
 
 def question_out(question: InterviewQuestion | None) -> QuestionOut | None:

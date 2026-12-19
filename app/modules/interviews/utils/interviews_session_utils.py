@@ -6,7 +6,7 @@ Kept here (not in one service) so no service imports another.
 import uuid
 from typing import NamedTuple
 
-from app.core.errors import NotFoundError
+from app.core.errors import DrillSessionError, NotFoundError
 from app.modules.auth.models.auth_model import User
 from app.modules.profile.schemas.profile_schema import CandidateProfile
 
@@ -14,6 +14,7 @@ from ..constants.interviews_constants import (
     InterviewType,
     JobRole,
     Level,
+    PracticeStyle,
     QuestionCategory,
 )
 from ..constants.interviews_formats import QuestionType
@@ -49,8 +50,16 @@ class Thread(NamedTuple):
     question_type: QuestionType | None = None
 
 
-def owned_session(repo: InterviewsRepository, user: User, session_id: uuid.UUID) -> InterviewSession:
+def owned_session(
+    repo: InterviewsRepository, user: User, session_id: uuid.UUID
+) -> InterviewSession:
     session = repo.get_for_user(session_id, user.id)
     if session is None:
         raise NotFoundError("Interview not found")
     return session
+
+
+def refuse_drill(session: InterviewSession) -> None:
+    """A drill has no interview answers, feedback or live voice: those paths call this after `owned_session`."""
+    if session.practice_style == PracticeStyle.drill:
+        raise DrillSessionError("This is a drill, not an interview")

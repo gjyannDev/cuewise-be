@@ -18,7 +18,7 @@ from app.modules.auth.models.auth_model import User
 
 from ..constants.interviews_constants import SessionStatus
 from ..repositories.interviews_repository import InterviewsRepository
-from ..utils.interviews_session_utils import owned_session
+from ..utils.interviews_session_utils import owned_session, refuse_drill
 
 logger = get_logger("app.realtime")
 
@@ -27,7 +27,10 @@ _UNAVAILABLE = "Live voice isn't available right now"
 
 class LiveService:
     def __init__(
-        self, repo: InterviewsRepository, issuer: RoomTokenIssuer | None, dispatcher: AgentDispatcher | None
+        self,
+        repo: InterviewsRepository,
+        issuer: RoomTokenIssuer | None,
+        dispatcher: AgentDispatcher | None,
     ):
         self.repo = repo
         # None = LiveKit is not configured: the route answers 503.
@@ -41,6 +44,7 @@ class LiveService:
         if self.issuer is None or self.dispatcher is None:
             raise LiveVoiceUnavailableError(_UNAVAILABLE)
         session = owned_session(self.repo, user, session_id)
+        refuse_drill(session)
         if session.status != SessionStatus.in_progress:
             raise SessionNotInProgressError("This interview is not in progress")
         room, identity = str(session.id), str(user.id)
