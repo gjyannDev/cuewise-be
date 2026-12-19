@@ -332,12 +332,12 @@ class InterviewsRepository:
     def list_session_attempts(
         self, session_id: uuid.UUID
     ) -> list[InterviewDrillAttempt]:
-        """Every attempt of a drill in the order they were made (UUIDv7 ids are time-ordered)."""
+        """Every attempt of a drill, by attempt number then id, so one question's attempts come in attempt order."""
         return list(
             self.db.scalars(
                 select(InterviewDrillAttempt)
                 .where(InterviewDrillAttempt.session_id == session_id)
-                .order_by(InterviewDrillAttempt.id)
+                .order_by(InterviewDrillAttempt.attempt_number, InterviewDrillAttempt.id)
             )
         )
 

@@ -15,6 +15,9 @@ from app.modules.interviews.dependencies.models.interviews_model import (
     InterviewQuestion,
     InterviewSession,
 )
+from app.modules.interviews.repositories.interviews_repository import (
+    InterviewsRepository,
+)
 
 
 def _session(db, make_user, **extra) -> InterviewSession:
@@ -105,3 +108,19 @@ def test_two_attempts_cannot_take_the_same_number_for_a_question(db, make_user):
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
+
+
+def test_a_drills_attempts_are_listed_in_attempt_order_not_insert_order(db, make_user):  # R2
+    session = _session(db, make_user, practice_style=PracticeStyle.drill, drill_type="hypothetical")
+    question = _question(db, session)
+    for number in (2, 1):
+        db.add(
+            InterviewDrillAttempt(
+                session_id=session.id, question_id=question.id, attempt_number=number, answer="a", marked=False
+            )
+        )
+        db.commit()
+
+    listed = InterviewsRepository(db).list_session_attempts(session.id)
+
+    assert [a.attempt_number for a in listed] == [1, 2]

@@ -2,7 +2,7 @@
 
 ## Status
 Ready for PR (open items are maintainer-owned: see Tests Pending)
-Health Check: all present
+Health Check: all present (review level: low)
 Plan review: stale (recorded hash 6a422518, current 7be6b66b; HEAD unchanged at 8d2e8fd, verdict was ready, no blockers)
 Branch: feat/upgrade-question-format (current branch)
 
@@ -20,7 +20,8 @@ Branch: feat/upgrade-question-format (current branch)
 ### Done: all 8 steps built; next is `/review-feature low`
 - Step 8 done: `learnings.md` written (marking latency pending), roadmap Progress line added, `graphify update .` run.
 - Coverage: every AC and EC has a passing test, except AC8 (covered by the EC16/EC17 tests), AC14 (needs the maintainer's hand runs, recorded as pending in learnings.md) and AC15 (the gate commands below).
-- Final run: full `uv run pytest` 3770 passed, 10 skipped; ruff on `app` and `tests` clean.- Step 7 done: `refuse_drill` guard in the answer, feedback and live services; history list gains `practice_style`, `drill_type` and a drill's own `answered_count`.
+- Final run: full `uv run pytest` 3770 passed, 10 skipped; ruff on `app` and `tests` clean.
+- Step 7 done: `refuse_drill` guard in the answer, feedback and live services; history list gains `practice_style`, `drill_type` and a drill's own `answered_count`.
 
 **Blocker (if any):** none
 
@@ -42,7 +43,7 @@ Branch: feat/upgrade-question-format (current branch)
 - Ruff: no error in changed files; 46 errors left, all in old `alembic/versions` files (see Baseline Failures).
 
 ## Tests Pending
-- Migration `d6a2f8b31e75` not run (the maintainer runs it against Neon).
+- Migration `d6a2f8b31e75`: the maintainer reported running it against Neon on 2026-12-20 (not verified by Claude).
 - AC14: marking latency from hand-run drills (two types), after the maintainer sets `DIRECT_URL`, runs the migration and runs the drills
 - `alembic check` (maintainer)
 
@@ -136,7 +137,36 @@ Branch: feat/upgrade-question-format (current branch)
 One entry per `/debug` invocation (written by debug).
 
 ## Review
-Written by `/review-feature`.
+Written by `/review-feature`. Level: low. Date: 2026-12-20. Scope: the uncommitted AF4a diff (modified and new files) against `main`.
+
+### Findings
+| ID | Severity | Source | File:line | Finding | Status |
+|----|----------|--------|-----------|---------|--------|
+| R1 | should-fix | code-review | `alembic/env.py:13` | The Alembic config reads `settings.database_url` instead of `settings.direct_url`, so migrations run over the pooled Neon connection. The project rule (Neon note) is that migrations use the direct, non-pooled URL. This came in with commit `da27e53`, not AF4a, and the AF4a migration was applied without trouble, but the next migration can hang or fail on a pooled connection. | open |
+| R2 | nit | Claude (own read) | `app/modules/interviews/repositories/interviews_repository.py:332`; used in `interviews_drill_service.py:324`, `:350`, `:400` | `list_session_attempts` orders by the UUIDv7 `id`. The drill read, the `latest` answer per question in `next`, and the `best_attempt` tie-break all assume attempts of one question arrive in attempt order. UUIDv7 ids are time-ordered, so this holds today, but two rows created in the same millisecond have no guaranteed order. Ordering by `(attempt_number, id)` states the assumption in the query. | fixed (query now orders by `(attempt_number, id)`; new test `test_a_drills_attempts_are_listed_in_attempt_order_not_insert_order` failed first with `[2, 1]`, then passed; `tests/modules/interviews` plus `tests/test_layers.py` 2756 passed, 5 skipped; ruff on `app` and `tests` clean) |
+| R3 | nit | Claude (own read) | `app/modules/interviews/services/interviews_drill_service.py:321` | `next` narrows a possibly missing question with an `assert`. Python removes asserts under `-O`, and a failed assert would surface as a 500. The state is unreachable after the position check, so a typed domain error would be tidier, not safer. | open |
+| R4 | nit | Claude (own read) | `interviews_repository.py`, `interviews_feedback_service.py`, `interviews_answer_service.py`, `interviews_service.py`, `errors.py` and others | An editor formatter rewrapped existing files to about 88 columns (the project uses 120). The diff of those files carries unrelated line changes, for example about 118 changed lines in `interviews_feedback_service.py` of which 3 are AF4a. No behavior change; tests and ruff pass. | open |
+| R5 | nit | security-review (own analysis) | `interviews_route.py` (`GET /{id}`, transcript, transcriptions, question and message speech, messages) | These realistic-session endpoints accept the id of a drill session and are not guarded by `refuse_drill`. They are read-only, owner-checked (a stranger gets 404), and expose only the owner's own data, so the risk is low. The guarded paths are the ones that write or call a model (answer, feedback, live token). | open |
+| R6 | should-fix | traceability | spec AC14 | Marking latency from hand-run drills (two question types) is not recorded yet. `learnings.md` marks it **pending**. Only the maintainer can produce it, via the Langfuse `drill-attempt` traces. | open (maintainer) |
+
+No blockers. No high-confidence security finding: authorization is by permission plus `owned_session`, inputs are validated (`extra="forbid"`, length checks), only the ORM is used, and the answer text never reaches logs or traces.
+
+### Check results
+| Check | Result |
+|-------|--------|
+| ruff on `app` and `tests` | pass ("All checks passed!"), re-run 2026-12-20 after the `cast` fix in `interviews_service.py` |
+| Full test suite | not re-run: green 3770 passed, 10 skipped recorded on the final diff; after the `cast` fix, `tests/modules/interviews` and `tests/test_layers.py` re-run: 2755 passed, 5 skipped |
+| IDE type diagnostics | `interviews_service.py` clean after the fix (two `int \| None` errors on `question_count`, present in `HEAD` too); two unrelated hints in files AF4a did not author (`llm_chat.py`, `interviews_feedback_service.py`) |
+| Type checker (separate run) | not run: low level |
+| Static security scan | not run: low level |
+| Dependency audit | not run: low level (no dependency added) |
+| Migration up/down/up round trip | not run: low level; the migration was rendered offline and the maintainer applied it to Neon |
+| `code-review` | run at level low; one finding (R1) |
+| `security-review` | own analysis, no high-confidence finding (R5 is a nit) |
+| `llm-security` | not run: no prompt file or LLM call code changed |
+| `simplify` | not run: low level |
+| Project rules | pass: layers (enforced by `tests/test_layers.py`), UUID primary keys, `response_model` on every route, no answer text logged, no prompt text in code, migration builds on the previous head (single head `d6a2f8b31e75`) |
+| Traceability | every AC and EC has a passing test except AC14 (R6); AC8 is covered by the EC16 and EC17 tests; AC15 is the gate commands above |
 
 ## Skills Consulted During Implementation
 | Step | Skill | Why |
