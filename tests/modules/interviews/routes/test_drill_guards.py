@@ -1,4 +1,4 @@
-"""AF4a step 7: a drill is refused by the realistic answer, feedback and live-voice paths, and shows up in the history list.
+"""AF4a step 7: a drill is refused by the realistic answer and feedback paths (AFP1: the live token is issued), and shows up in the history list.
 
 Seam: the HTTP endpoints with the scripted LLM fakes; the stored rows are read back where a guard must change nothing.
 """
@@ -20,7 +20,9 @@ def code(response) -> str:
     return response.json()["error"]["code"]
 
 
-def complete_drill(owner, session_id, question, attempt, next_drill_question, llm) -> None:
+def complete_drill(
+    owner, session_id, question, attempt, next_drill_question, llm
+) -> None:
     """Answer once per question and move on until the drill is completed."""
     llm.script_parts(*[parts_reply({FormatPart.approach})] * 3)
     for _ in range(3):
@@ -38,7 +40,9 @@ def count(db, model) -> int:
 # --- EC16: the realistic answer endpoints ---
 
 
-def test_a_realistic_answer_to_a_drill_is_refused_before_any_model_call(drill, answer, llm, db):  # EC16
+def test_a_realistic_answer_to_a_drill_is_refused_before_any_model_call(
+    drill, answer, llm, db
+):  # EC16
     owner, session_id, question = drill
     calls = len(llm.fake.calls)
 
@@ -49,7 +53,9 @@ def test_a_realistic_answer_to_a_drill_is_refused_before_any_model_call(drill, a
     assert count(db, InterviewMessage) == 0
 
 
-def test_a_streamed_answer_to_a_drill_is_refused_as_plain_http(client, auth_header, drill, llm, db):  # EC16
+def test_a_streamed_answer_to_a_drill_is_refused_as_plain_http(
+    client, auth_header, drill, llm, db
+):  # EC16
     owner, session_id, question = drill
     calls = len(llm.fake.calls)
 
@@ -68,7 +74,9 @@ def test_a_streamed_answer_to_a_drill_is_refused_as_plain_http(client, auth_head
 # --- EC17: feedback ---
 
 
-def test_feedback_for_a_drill_in_progress_is_refused(client, auth_header, drill, llm, db):  # EC17
+def test_feedback_for_a_drill_in_progress_is_refused(
+    client, auth_header, drill, llm, db
+):  # EC17
     owner, session_id, _ = drill
     calls = len(llm.fake.calls)
 
@@ -86,7 +94,9 @@ def test_feedback_for_a_completed_drill_is_refused_and_none_exists(
     complete_drill(owner, session_id, question, attempt, next_drill_question, llm)
     calls = len(llm.fake.calls) + len(llm.parts.calls)
 
-    posted = client.post(f"{INTERVIEWS}/{session_id}/feedback", headers=auth_header(owner))
+    posted = client.post(
+        f"{INTERVIEWS}/{session_id}/feedback", headers=auth_header(owner)
+    )
     read = client.get(f"{INTERVIEWS}/{session_id}/feedback", headers=auth_header(owner))
 
     assert posted.status_code == 409 and code(posted) == "DRILL_SESSION"
@@ -95,20 +105,35 @@ def test_feedback_for_a_completed_drill_is_refused_and_none_exists(
     assert count(db, InterviewFeedback) == 0
 
 
-# --- EC-L1: live voice ---
+# --- EC-L1 (AFP1: lifted for the token, kept for answers and feedback): live voice ---
 
 
-def test_a_live_token_for_a_drill_is_refused_and_nothing_is_dispatched(live_token, drill, live):  # EC-L1
+def test_the_owner_of_a_drill_in_progress_gets_a_live_token_and_the_agent_is_dispatched(
+    live_token, drill, live
+):  # AFP1 AC1
     owner, session_id, _ = drill
 
     r = live_token(owner, session_id)
 
-    assert r.status_code == 409 and code(r) == "DRILL_SESSION"
-    assert live.fake.calls == []
+    assert r.status_code == 200
+    assert live.dispatcher.rooms == [session_id]
+
+
+def test_a_live_token_for_a_completed_drill_is_refused_without_a_dispatch(
+    live_token, drill, attempt, next_drill_question, llm, live
+):  # AFP1 EC10
+    owner, session_id, question = drill
+    complete_drill(owner, session_id, question, attempt, next_drill_question, llm)
+
+    r = live_token(owner, session_id)
+
+    assert r.status_code == 409 and code(r) == "SESSION_NOT_IN_PROGRESS"
     assert live.dispatcher.rooms == []
 
 
-def test_a_strangers_live_token_request_for_a_drill_is_still_a_404(live_token, drill, make_user, live):  # EC-L1
+def test_a_strangers_live_token_request_for_a_drill_is_still_a_404(
+    live_token, drill, make_user, live
+):  # EC-L1
     _, session_id, _ = drill
     stranger = make_user(email="stranger@example.com")
 
@@ -132,8 +157,14 @@ def test_the_history_lists_drills_and_interviews_with_their_style(
     items = {i["id"]: i for i in history(client, auth_header, owner).json()["items"]}
 
     assert set(items) == {interview, drill_id}
-    assert items[interview]["practice_style"] == "interview" and items[interview]["drill_type"] is None
-    assert items[drill_id]["practice_style"] == "drill" and items[drill_id]["drill_type"] == "design"
+    assert (
+        items[interview]["practice_style"] == "interview"
+        and items[interview]["drill_type"] is None
+    )
+    assert (
+        items[drill_id]["practice_style"] == "drill"
+        and items[drill_id]["drill_type"] == "design"
+    )
     assert items[drill_id]["question_count"] == 3
 
 
@@ -176,7 +207,12 @@ def test_an_interviews_answered_count_is_unchanged(
     created = start_interview(owner, question_count=3).json()
     llm.script_decide()
     if answered_questions:
-        assert answer(owner, created["session"]["id"], created["current_question"]["id"]).status_code == 201
+        assert (
+            answer(
+                owner, created["session"]["id"], created["current_question"]["id"]
+            ).status_code
+            == 201
+        )
 
     [item] = history(client, auth_header, owner).json()["items"]
 
@@ -184,7 +220,9 @@ def test_an_interviews_answered_count_is_unchanged(
     assert item["answered_count"] == answered_questions
 
 
-def test_a_drill_of_another_user_is_not_listed(client, auth_header, drill, make_user):  # EC25
+def test_a_drill_of_another_user_is_not_listed(
+    client, auth_header, drill, make_user
+):  # EC25
     stranger = make_user(email="stranger@example.com")
 
     assert history(client, auth_header, stranger).json()["items"] == []

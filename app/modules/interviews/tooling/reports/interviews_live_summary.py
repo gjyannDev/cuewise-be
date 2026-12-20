@@ -34,6 +34,8 @@ STAGES: tuple[tuple[str, str], ...] = (
     ("decide_ms", "Decide"),
     ("write_ms", "Write"),
     ("save_ms", "Save"),
+    ("mark_ms", "Drill: marking the answer"),
+    ("next_ms", "Drill: writing the next question"),
     ("submit_to_question_audio_ms", "Submitted to question audio"),
     ("question_tts_ttfb_ms", "  of which TTS first byte"),
     ("speech_end_to_ack_audio_ms", "Speech end to acknowledgement audio"),
@@ -86,7 +88,9 @@ class LiveUsage:
 class LiveSummary:
     records: int  # every `live_turn_timing` line read
     measured: int  # the turns the p50/p90 are over
-    left_out: dict[str, int] = field(default_factory=dict)  # reason -> turns, each turn counted once
+    left_out: dict[str, int] = field(
+        default_factory=dict
+    )  # reason -> turns, each turn counted once
     completed_kept: int = 0  # measured turns that completed the interview (their question line is the closing)
     stages: dict[str, Stat] = field(default_factory=dict)
     usage: LiveUsage | None = None
@@ -97,7 +101,9 @@ class LiveSummary:
         return self.measured >= MIN_MEASURED_TURNS
 
 
-def summarize_live(events: Iterable[LogEvent], *, session: str | None = None) -> LiveSummary:
+def summarize_live(
+    events: Iterable[LogEvent], *, session: str | None = None
+) -> LiveSummary:
     """p50/p90 per stage over the turns that ran undisturbed. A turn that was a repeat, hit an outage, was talked over
     or had no acknowledgement is kept in the log but left out here and counted once, by the first reason that applies
     (a repeat has no acknowledgement and a different shape; an outage ends the call; the rest follow)."""
@@ -114,7 +120,9 @@ def summarize_live(events: Iterable[LogEvent], *, session: str | None = None) ->
     for name, _ in STAGES:
         values = sorted(v for f in measured if (v := _ms(f.get(name))) is not None)
         if values:
-            stages[name] = Stat(percentile(values, 50), percentile(values, 90), len(values))
+            stages[name] = Stat(
+                percentile(values, 50), percentile(values, 90), len(values)
+            )
     return LiveSummary(
         records=len(timings),
         measured=len(measured),
@@ -149,7 +157,13 @@ def _counts(events: list[LogEvent]) -> TurnTakingCounts | None:
 def _left_out_reason(fields: dict[str, str]) -> str | None:
     if fields.get("kind") == "repeat":
         return "repeat"
-    for flag, reason in (("outage", "outage"), ("interrupted", "interrupted"), ("ack_missing", "ack missing")):
+    if fields.get("kind") == "drill_choice":
+        return "drill choice"
+    for flag, reason in (
+        ("outage", "outage"),
+        ("interrupted", "interrupted"),
+        ("ack_missing", "ack missing"),
+    ):
         if fields.get(flag) == "true":
             return reason
     return None
@@ -172,7 +186,13 @@ def _usage(events: list[LogEvent]) -> LiveUsage | None:
     if not calls or minutes <= 0:
         return None
     sessions = {f.get("session") for f in calls}
-    llm = [f for e in events if e.event == "llm_call" and e.request == "-" and (f := e.fields).get("session") in sessions]
+    llm = [
+        f
+        for e in events
+        if e.event == "llm_call"
+        and e.request == "-"
+        and (f := e.fields).get("session") in sessions
+    ]
 
     def per_minute(fields: list[dict[str, str]], name: str) -> float:
         return round(sum(_ms(f.get(name)) or 0 for f in fields) / minutes, 1)
@@ -193,12 +213,17 @@ def _usage(events: list[LogEvent]) -> LiveUsage | None:
 
 def _models(calls: list[dict[str, str]], name: str) -> tuple[str, ...]:
     """The log writes a list as its text, `['deepgram/nova-3']`; read the names back."""
-    return tuple(sorted({m for f in calls for m in re.findall(r"'([^']+)'", f.get(name, ""))}))
+    return tuple(
+        sorted({m for f in calls for m in re.findall(r"'([^']+)'", f.get(name, ""))})
+    )
 
 
 def render(summary: LiveSummary) -> str:
     """Plain text, like U8a's summary: one `p50 / p90` row per stage, so the two runs compare stage by stage."""
-    left = ", ".join(f"{reason} {count}" for reason, count in summary.left_out.items()) or "none"
+    left = (
+        ", ".join(f"{reason} {count}" for reason, count in summary.left_out.items())
+        or "none"
+    )
     lines = [
         (
             f"{summary.records} turns logged, {summary.measured} measured, "
@@ -213,9 +238,14 @@ def render(summary: LiveSummary) -> str:
     lines += ["", f"{'Stage (ms)':<46}{'p50 / p90':>14}{'n':>5}"]
     for name, label in STAGES:
         stat = summary.stages.get(name)
-        lines.append(f"{label:<46}{f'{stat.p50} / {stat.p90}' if stat else 'n/a':>14}{stat.n if stat else 0:>5}")
+        lines.append(
+            f"{label:<46}{f'{stat.p50} / {stat.p90}' if stat else 'n/a':>14}{stat.n if stat else 0:>5}"
+        )
     if usage := summary.usage:
-        stt, tts, llm = (", ".join(models) or "-" for models in (usage.stt_models, usage.tts_models, usage.llm_models))
+        stt, tts, llm = (
+            ", ".join(models) or "-"
+            for models in (usage.stt_models, usage.tts_models, usage.llm_models)
+        )
         lines += [
             "",
             f"Usage per conversation minute ({usage.calls} call(s), {usage.call_minutes} min):",
@@ -251,13 +281,29 @@ def render(summary: LiveSummary) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="p50/p90 per stage and usage per minute of the live interview runs.")
+    parser = argparse.ArgumentParser(
+        description="p50/p90 per stage and usage per minute of the live interview runs."
+    )
     parser.add_argument("logs", nargs="*", type=Path, default=[Path("logs/app.log")])
-    parser.add_argument("--since", help="only lines at or after this UTC time, as in the log (e.g. 2026-12-09T08:00)")
+    parser.add_argument(
+        "--since",
+        help="only lines at or after this UTC time, as in the log (e.g. 2026-12-09T08:00)",
+    )
     parser.add_argument("--session", help="only this interview's session id")
     args = parser.parse_args(argv)
-    lines = [line for path in args.logs for line in path.read_text(encoding="utf-8", errors="replace").splitlines()]
-    print(render(summarize_live(parse_log(lines_since(lines, args.since) if args.since else lines), session=args.session)))
+    lines = [
+        line
+        for path in args.logs
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines()
+    ]
+    print(
+        render(
+            summarize_live(
+                parse_log(lines_since(lines, args.since) if args.since else lines),
+                session=args.session,
+            )
+        )
+    )
 
 
 def lines_since(lines: Iterable[str], since: str) -> Iterator[str]:

@@ -538,19 +538,59 @@ Later slices, only if the first ones show a need.
 
 **Goal:** a drill can run in the live voice call, with spoken feedback after each answer.
 
-**What the user sees:** the drill choice in the live call; the agent reads a short tip after each answer and offers a
-retry.
+**What the user sees:** the drill lobby offers the live call beside Join now; in the call the agent asks each drill
+question, says a short tip after each answer and asks "try again, or next question?"; the call screen shows the
+breakdown and the before/after of AF4b; after the last question the call ends on the drill summary.
 
-**Needs:** AF4b, and AF4a's drill feedback latency (recorded) short enough for a spoken turn.
+**Needs:** AF4b; AF4a's migration `d6a2f8b31e75` on Neon (maintainer); **AF4a's marking latency, still open
+(2026-12-20, the maintainer):** p50 and p90 of the `drill-attempt` traces in Langfuse from hand-run drills. The bar is
+**p90 at or under 5301 ms** (U8a's real voice turn p90, Run B), the instant acknowledgement covering the wait. Over the
+bar, AFP1 stops before `/create-plan` and goes back to the maintainer.
 
 **Decide first:**
-- **What is spoken** (the tip only, the breakdown on screen).
-- **How a retry is asked for out loud** (a phrase list, like `LIVE_REPEAT_PHRASES`).
+- **What is spoken** (decided 2026-12-20, the maintainer): AF4a's fixed tip only, as the API sends it; an unmarked
+  attempt (`marked: false`) gets a fixed "couldn't check that one" line. The breakdown and the before/after are on the
+  call screen, not spoken. All spoken lines are fixed text in `constants/` (no model-written speech, no new prompt).
+- **Retry or next by voice** (decided 2026-12-20, the maintainer): after the tip the agent asks "try again, or next
+  question?". A short reply (at most `LIVE_REPEAT_MAX_WORDS` words) matching a new retry phrase list starts a new
+  attempt; one matching a new next phrase list moves on; a longer reply counts as a new attempt. After the third
+  attempt the agent moves on by itself. Retry phrases are checked before `LIVE_REPEAT_PHRASES`, which overlap ("one
+  more time", "say it again"); "repeat the question" still repeats the question.
+- **Entry** (decided 2026-12-20, the maintainer): the drill lobby (AF4b, Join now only today) also offers the live
+  call; no setup field, no migration. The live token (`issue_token`) stops refusing drills; `open_call` has no drill check
+  today, so the agent must branch on `practice_style` and send a drill to the drill turn, since the realistic
+  `voice_turn` hits `refuse_drill` in `prepare_answer`. The realistic answer and feedback paths keep `refuse_drill`
+  (409 `DRILL_SESSION`).
+- **Where the drill turn lives** (default): the agent calls `DrillService` (`attempt`, `next`), never a repository,
+  beside the realistic `voice_turn`; the split between the agent and a live drill turn service is `/create-plan`'s.
+- **Rate and cost** (default): a drill caps itself at 9 marking calls (3 questions, 3 attempts) and one active session
+  per user; the agent calls the service, not the route, so `limit_drill_attempt` does not apply. The call keeps the
+  live token's limits and the voice cost per minute of U8b2b.
+- **Evals** (default): none. No prompt, rubric or model change; the tip is AF4a's code-chosen text. The learnings say
+  why. If a spoken line is ever model-written, the baseline rule applies.
+- **Carry-over:** U8c1's short answers can wait out the full 6 s end-of-turn hold, so short retry and next replies may
+  feel slow (record it, don't fix it here); AF3a's live card can lag one spoken question; hypothetical stays the fragile
+  type (AF3).
 
 **Done when:**
-- a drill runs end to end in the live call (checked by hand) and the latency per turn is written to the learnings
+- AF4a's marking latency (p50, p90) is written to AF4a's learnings and is under the bar above
+- backend tests cover: a live token for a drill, the realistic answer and feedback paths still 409 on a drill, a drill
+  voice turn stores an attempt and speaks the tip, an unmarked attempt speaks the fixed line, retry and next phrases
+  (and their precedence over repeat), a long reply counted as an attempt, the auto move after 3 attempts, the last
+  question ending the call
+- client tests cover: the live call offered in the drill lobby, the breakdown and before/after on the call screen,
+  the end on the drill summary
+- a story drill and a hypothetical drill run by hand in the live call; latency per turn (speech end to tip audio, with
+  the marking stage) written to `docs/features/afp1-*/learnings.md`
+- `uv run pytest`, ruff, `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass; no eval, and why
 
-**Not included:** a different voice or agent per format.
+**Not included:** a different voice or agent per format; speaking the breakdown; follow-ups in a drill; a new prompt,
+rubric or model call; a setup field for live or text; drill limiter changes; fixing U8c1's end-of-turn hold; running
+the migration (the maintainer does).
+
+**Changed 2026-12-20:** hardened with `/slice AFP1`: the latency bar (U8a p90) is an open Need, spoken text is the tip
+only, retry/next phrases with precedence over repeat, entry from the drill lobby, the guard lifted on the live path
+only.
 
 ### AFP2: Progress per format
 

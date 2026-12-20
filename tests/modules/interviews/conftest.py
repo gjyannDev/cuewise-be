@@ -1,6 +1,7 @@
 import json
 import re
 import uuid
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any, NamedTuple
 
@@ -28,6 +29,7 @@ from app.modules.interviews.constants.interviews_constants import (
 from app.modules.interviews.constants.interviews_formats import (
     FORMAT_PARTS,
     TYPE_CATEGORY,
+    FormatPart,
     QuestionType,
 )
 from app.modules.interviews.dependencies.interviews_drill_dependencies import (
@@ -186,7 +188,10 @@ def start_drill(client, auth_header):
     return _start
 
 
-def parts_reply(present=frozenset(), question_type=QuestionType.hypothetical) -> str:
+def parts_reply(
+    present: Iterable[FormatPart] = frozenset(),
+    question_type: QuestionType = QuestionType.hypothetical,
+) -> str:
     """A marking reply (AF3's format-parts shape) claiming `present` parts with a quote that is in `ANSWER`."""
     return json.dumps(
         {

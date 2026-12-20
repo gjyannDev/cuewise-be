@@ -18,9 +18,17 @@ from app.modules.interviews.tooling.reports.interviews_log import parse_log
 S1, S2 = "01a2582b-9eea-717f-a86d-73476867f39b", "01a2582b-9eea-717f-a86d-000000000002"
 
 
-def log_line(event: str, *, request: str = "-", logger: str = "app.live_agent", **fields) -> str:
+def log_line(
+    event: str, *, request: str = "-", logger: str = "app.live_agent", **fields
+) -> str:
     return json.dumps(
-        {"event": event, "logger": logger, "level": "info", "timestamp": "2026-12-09T08:00:00Z", "request_id": request}
+        {
+            "event": event,
+            "logger": logger,
+            "level": "info",
+            "timestamp": "2026-12-09T08:00:00Z",
+            "request_id": request,
+        }
         | fields
     )
 
@@ -61,12 +69,33 @@ def test_interrupted_repeat_outage_and_ack_missing_turns_are_left_out_and_counte
         turn(decide_ms=9000, outage=True),
         turn(decide_ms=9000, interrupted=True),
         turn(decide_ms=9000, ack_missing=True),
-        turn(decide_ms=9000, kind="repeat", interrupted=True),  # one reason only: the first that applies
+        turn(
+            decide_ms=9000, kind="repeat", interrupted=True
+        ),  # one reason only: the first that applies
     )
 
     assert result.records == 7 and result.measured == 2
-    assert result.left_out == {"repeat": 2, "outage": 1, "interrupted": 1, "ack missing": 1}
+    assert result.left_out == {
+        "repeat": 2,
+        "outage": 1,
+        "interrupted": 1,
+        "ack missing": 1,
+    }
     assert result.stages["decide_ms"] == Stat(p50=100, p90=300, n=2)
+
+
+def test_the_drill_stages_are_summarised_and_a_retry_or_next_reply_is_left_out_as_a_drill_choice():  # AFP1 AC12
+    result = summary(
+        turn(mark_ms=2000, next_ms="-"),
+        turn(mark_ms=4000, next_ms="-"),
+        turn(mark_ms="-", next_ms=3000, kind="drill_choice"),
+    )
+
+    assert result.measured == 2 and result.left_out == {"drill choice": 1}
+    assert (
+        result.stages["mark_ms"] == Stat(p50=2000, p90=4000, n=2)
+        and "next_ms" not in result.stages
+    )
 
 
 def test_a_completed_turn_is_kept_and_marked():  # EC21
@@ -86,7 +115,12 @@ def test_fewer_than_the_wanted_turns_is_shown_as_a_count_not_an_error():  # EC22
 def test_a_log_with_no_live_turns_summarizes_to_zero_and_renders():  # EC22
     result = summary(log_line("live_turn_submitted", chars=40))
 
-    assert result.records == 0 and result.measured == 0 and result.stages == {} and result.usage is None
+    assert (
+        result.records == 0
+        and result.measured == 0
+        and result.stages == {}
+        and result.usage is None
+    )
     assert "0 measured" in render(result)
 
 
@@ -110,9 +144,17 @@ def test_usage_per_minute_counts_the_calls_own_llm_lines_and_nothing_else():  # 
     usage = result.usage
     assert usage is not None and usage.calls == 1 and usage.call_minutes == 2.0
     assert usage.stt_audio_seconds_per_minute == 50.0
-    assert usage.tts_characters_per_minute == 300.0 and usage.tts_audio_seconds_per_minute == 20.0
-    assert usage.llm_prompt_tokens_per_minute == 500.0 and usage.llm_completion_tokens_per_minute == 30.0
-    assert usage.stt_models == ("deepgram/nova-3",) and usage.tts_models == ("deepgram/aura-2",)
+    assert (
+        usage.tts_characters_per_minute == 300.0
+        and usage.tts_audio_seconds_per_minute == 20.0
+    )
+    assert (
+        usage.llm_prompt_tokens_per_minute == 500.0
+        and usage.llm_completion_tokens_per_minute == 30.0
+    )
+    assert usage.stt_models == ("deepgram/nova-3",) and usage.tts_models == (
+        "deepgram/aura-2",
+    )
     assert usage.llm_models == ("gemini-x",)
 
 
@@ -122,13 +164,21 @@ def test_the_turn_taking_counts_are_summed_over_the_calls_in_range():  # AC10
         log_line("live_call_usage", session=S2, call_seconds=60.0, wait_phrases=1, repeat_restarts=0, turn_detector_timeouts=2),
     )  # fmt: skip
 
-    assert result.counts == TurnTakingCounts(calls=2, wait_phrases=3, repeat_restarts=1, turn_detector_timeouts=2)
+    assert result.counts == TurnTakingCounts(
+        calls=2, wait_phrases=3, repeat_restarts=1, turn_detector_timeouts=2
+    )
 
 
 def test_a_call_logged_before_the_counts_existed_adds_zeros():  # AC10
-    result = summary(log_line("live_call_usage", session=S1, call_seconds=60.0, stt_audio_seconds=50.0))
+    result = summary(
+        log_line(
+            "live_call_usage", session=S1, call_seconds=60.0, stt_audio_seconds=50.0
+        )
+    )
 
-    assert result.counts == TurnTakingCounts(calls=1, wait_phrases=0, repeat_restarts=0, turn_detector_timeouts=0)
+    assert result.counts == TurnTakingCounts(
+        calls=1, wait_phrases=0, repeat_restarts=0, turn_detector_timeouts=0
+    )
 
 
 def test_a_log_with_no_calls_has_no_counts_and_the_table_leaves_them_out():  # AC10
@@ -148,24 +198,54 @@ def test_the_rendered_counts_name_the_numbers_and_hold_no_text():  # AC10, revie
 
     text = render(result)
 
-    assert result.counts == TurnTakingCounts(1, 3, 1, 2, turn_detector_fallbacks=1, discarded_speech=4)
+    assert result.counts == TurnTakingCounts(
+        1, 3, 1, 2, turn_detector_fallbacks=1, discarded_speech=4
+    )
     assert "1 call(s)" in text
-    assert "wait phrases 3" in text and "repeat restarts 1" in text and "end-of-turn model timeouts 2" in text
+    assert (
+        "wait phrases 3" in text
+        and "repeat restarts 1" in text
+        and "end-of-turn model timeouts 2" in text
+    )
     assert "cloud detector fallbacks 1" in text and "discarded speech 4" in text
 
 
 def test_the_question_counts_are_summed_over_the_calls():  # U8c2 AC5
     result = summary(
-        log_line("live_call_usage", session=S1, call_seconds=60.0, questions_spoken=6, questions_interrupted=2),
-        log_line("live_call_usage", session=S2, call_seconds=60.0, questions_spoken=4, questions_interrupted=1),
+        log_line(
+            "live_call_usage",
+            session=S1,
+            call_seconds=60.0,
+            questions_spoken=6,
+            questions_interrupted=2,
+        ),
+        log_line(
+            "live_call_usage",
+            session=S2,
+            call_seconds=60.0,
+            questions_spoken=4,
+            questions_interrupted=1,
+        ),
     )
 
-    assert (result.counts.questions_spoken, result.counts.questions_interrupted) == (10, 3)
+    assert result.counts is not None
+    assert (result.counts.questions_spoken, result.counts.questions_interrupted) == (
+        10,
+        3,
+    )
 
 
 def test_the_rendered_counts_show_the_interrupted_share_of_questions_spoken():  # AC5
     text = render(
-        summary(log_line("live_call_usage", session=S1, call_seconds=60.0, questions_spoken=10, questions_interrupted=3))
+        summary(
+            log_line(
+                "live_call_usage",
+                session=S1,
+                call_seconds=60.0,
+                questions_spoken=10,
+                questions_interrupted=3,
+            )
+        )
     )
 
     assert "interrupted questions 3 of 10 (30%)" in text
@@ -173,17 +253,31 @@ def test_the_rendered_counts_show_the_interrupted_share_of_questions_spoken():  
 
 
 def test_calls_logged_before_the_question_counts_add_zero_and_the_share_is_not_available():  # AC5, EC10
-    result = summary(log_line("live_call_usage", session=S1, call_seconds=60.0, wait_phrases=1))
+    result = summary(
+        log_line("live_call_usage", session=S1, call_seconds=60.0, wait_phrases=1)
+    )
 
-    assert (result.counts.questions_spoken, result.counts.questions_interrupted) == (0, 0)
+    assert result.counts is not None
+    assert (result.counts.questions_spoken, result.counts.questions_interrupted) == (
+        0,
+        0,
+    )
     assert "interrupted questions n/a" in render(result)
 
 
 def test_the_share_rounds_a_half_up_and_says_it_covers_only_the_calls_that_logged_the_counts():  # review R5, R6
     text = render(
         summary(
-            log_line("live_call_usage", session=S1, call_seconds=60.0, questions_spoken=8, questions_interrupted=1),
-            log_line("live_call_usage", session=S2, call_seconds=60.0, wait_phrases=1),  # from before U8c2
+            log_line(
+                "live_call_usage",
+                session=S1,
+                call_seconds=60.0,
+                questions_spoken=8,
+                questions_interrupted=1,
+            ),
+            log_line(
+                "live_call_usage", session=S2, call_seconds=60.0, wait_phrases=1
+            ),  # from before U8c2
         )
     )
 
@@ -200,15 +294,29 @@ def test_the_rendered_table_has_a_p50_p90_row_per_stage_and_no_text():  # AC12
 
 
 def test_since_keeps_only_the_stamped_lines_at_or_after_the_time():  # code-derived: --since
-    early = log_line("live_turn_timing").replace("2026-12-09T08:00:00Z", "2026-12-09T07:59:59Z")
+    early = log_line("live_turn_timing").replace(
+        "2026-12-09T08:00:00Z", "2026-12-09T07:59:59Z"
+    )
     late = log_line("live_turn_timing")
 
-    kept = list(lines_since([early, late, "Traceback (most recent call last):", "2026-12-08 07:00:00 INFO [-] x: y"], "2026-12-09T08:00"))
+    kept = list(
+        lines_since(
+            [
+                early,
+                late,
+                "Traceback (most recent call last):",
+                "2026-12-08 07:00:00 INFO [-] x: y",
+            ],
+            "2026-12-09T08:00",
+        )
+    )
 
     assert kept == [late]
 
 
-def test_the_command_reads_the_log_files_and_prints_the_summary(tmp_path, capsys):  # code-derived: main
+def test_the_command_reads_the_log_files_and_prints_the_summary(
+    tmp_path, capsys
+):  # code-derived: main
     log = tmp_path / "app.log"
     log.write_text("\n".join([turn(), turn(outage=True)]), encoding="utf-8")
 

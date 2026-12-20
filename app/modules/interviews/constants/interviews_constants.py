@@ -662,6 +662,48 @@ LIVE_FILLER_WORDS: frozenset[str] = frozenset(
     }
 )
 
+
+class DrillReply(StrEnum):
+    """AFP1: what a short spoken reply means after a drill answer (see `classify_drill_reply`)."""
+
+    answer = "answer"
+    retry = "retry"
+    next = "next"
+    repeat = "repeat"
+
+
+# AFP1: a short reply with one of these phrases, after a drill answer, asks for another attempt / the next question. One-word
+# phrases count only as the whole reply ("Next I would check the logs" stays an answer). Several phrases are also in
+# LIVE_REPEAT_PHRASES ("one more time"); once the question has an attempt, retry wins, before one the question is repeated.
+DRILL_RETRY_PHRASES: tuple[str, ...] = (
+    "try again",
+    "try it again",
+    "let me try again",
+    "go again",
+    "another try",
+    "another go",
+    "one more time",
+    "say it again",
+    "retry",
+)
+DRILL_NEXT_PHRASES: tuple[str, ...] = (
+    "next question",
+    "next one",
+    "next please",
+    "move on",
+    "go on",
+    "skip",
+    "next",
+)
+# AFP1: fixed lines the agent speaks in a drill (data, not model text; the tip itself is AF4a's code-chosen text).
+DRILL_CHOICE_LINE = "Try again, or next question?"
+DRILL_GO_AHEAD_LINE = "Okay, go ahead."
+DRILL_ALL_PARTS_LINE = "No required part was missing."
+DRILL_UNMARKED_LINE = "I couldn't check that one."
+DRILL_MOVE_ON_LINE = "That was your last try, so let's move on."
+DRILL_TRY_FIRST_LINE = "Give this one a try first."
+DRILL_CLOSING_LINE = "That was the last question. Your summary is on the screen."
+
 # --- End-of-interview feedback: a score call (closed JSON), then a write call (plain text) ---
 CATEGORY_CRITERIA: dict[QuestionCategory, tuple[Criterion, ...]] = {
     QuestionCategory.behavioral: (

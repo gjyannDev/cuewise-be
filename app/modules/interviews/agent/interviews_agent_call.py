@@ -61,7 +61,9 @@ class Room(Protocol):
 
 
 class TurnSource(Protocol):
-    def voice_turn(self, call: CallOpened, answer_text: str) -> AsyncGenerator[VoiceEvent]: ...
+    def voice_turn(
+        self, call: CallOpened, answer_text: str
+    ) -> AsyncGenerator[VoiceEvent]: ...
 
 
 Sleep = Callable[[float], Awaitable[None]]
@@ -72,7 +74,9 @@ Clock = Callable[[], float]
 class _Timing:
     """Wall-clock stamps of one submitted answer, from the candidate's side, for the timing record."""
 
-    speech_ended_at: float | None  # the candidate stopped speaking (LiveKit's stamp; None when it gave none)
+    speech_ended_at: (
+        float | None
+    )  # the candidate stopped speaking (LiveKit's stamp; None when it gave none)
     transcript_at: float | None  # its transcript reached the call
     submitted_at: float  # the gathering silence ended and the turn started
 
@@ -83,9 +87,15 @@ def _ms(start: float | None, end: float | None) -> int | None:
 
 
 class _State(StrEnum):
-    opening = auto()  # the fixed opening line is playing: speech now is a greeting, not an answer
-    listening = auto()  # the question is playing or the candidate is answering: speech is gathered
-    turn_running = auto()  # an answer was submitted: speech is discarded until the turn ends
+    opening = (
+        auto()
+    )  # the fixed opening line is playing: speech now is a greeting, not an answer
+    listening = (
+        auto()
+    )  # the question is playing or the candidate is answering: speech is gathered
+    turn_running = (
+        auto()
+    )  # an answer was submitted: speech is discarded until the turn ends
     completed = auto()  # the interview is complete: speech is ignored
     closed = auto()  # the candidate left or the call failed
 
@@ -173,7 +183,9 @@ class InterviewCall:
         speech over the opening line."""
         began, self._utterance_epoch = self._utterance_epoch, None
         began_at, self._utterance_at = self._utterance_at, None
-        if began_at is None:  # no speaking event came first (the voice detector missed it)
+        if (
+            began_at is None
+        ):  # no speaking event came first (the voice detector missed it)
             began_at = self._clock()
         too_early = (began is not None and began < self._question_epoch) or (
             began_at - self._question_started_at < self._early
@@ -289,7 +301,9 @@ class InterviewCall:
             async with aclosing(self._turns.voice_turn(call, text)) as events:
                 async for event in events:
                     if isinstance(event, Acknowledge):
-                        acknowledgement = asyncio.create_task(self._speak(event.text, interruptible=False))
+                        acknowledgement = asyncio.create_task(
+                            self._speak(event.text, interruptible=False)
+                        )
                     else:
                         closing = event
             if acknowledgement is not None:
@@ -299,27 +313,49 @@ class InterviewCall:
             logger.exception("live_turn_crashed")
             await self._outage()
         finally:
-            logger.info("live_turn_done", outcome=type(closing).__name__, discarded=self._discarded)
-            self._log_timing(timing, closing, acknowledged, question)
+            logger.info(
+                "live_turn_done",
+                outcome=type(closing).__name__,
+                discarded=self._discarded,
+            )
+            self._log_timing(
+                timing,
+                closing,
+                acknowledged,
+                question,
+                asked=acknowledgement is not None,
+            )
             self._discarded = 0
 
     def _log_timing(
-        self, t: _Timing, closing: VoiceEvent | None, acknowledged: Played | None, question: Played | None
+        self,
+        t: _Timing,
+        closing: VoiceEvent | None,
+        acknowledged: Played | None,
+        question: Played | None,
+        *,
+        asked: bool,
     ) -> None:
         """One line per submitted turn: numbers (ms), flags and codes, never what was said. `question` is the first line
-        spoken after the turn (the lead-in for a repeat); `acknowledged` the acknowledgement."""
+        spoken after the turn (the lead-in for a repeat; the tip for a drill answer); `acknowledged` the acknowledgement;
+        `asked` whether the turn asked for one (a drill reply that only asks to retry or move on does not)."""
         repeat = isinstance(closing, RepeatRequested)
+        drill_choice = (
+            not repeat
+            and not asked
+            and isinstance(closing, SpeakAfterSave | QuestionMoved)
+        )
         stages = getattr(closing, "stages", None) or TurnStages()
         ack_at = acknowledged.started_at if acknowledged else None
         question_at = question.started_at if question else None
         logger.info(
             "live_turn_timing",
-            kind="repeat" if repeat else "answer",
+            kind="repeat" if repeat else "drill_choice" if drill_choice else "answer",
             outcome=type(closing).__name__,
             interrupted=self._discarded > 0 or bool(question and question.interrupted),
             completed=bool(getattr(closing, "completed", False)),
             outage=isinstance(closing, Outage) or self._failed,
-            ack_missing=not repeat and ack_at is None,
+            ack_missing=not repeat and not drill_choice and ack_at is None,
             speech_end_to_stt_ms=_ms(t.speech_ended_at, t.transcript_at),
             stt_to_submit_ms=_ms(t.transcript_at, t.submitted_at),
             submit_to_ack_audio_ms=_ms(t.submitted_at, ack_at),
@@ -330,27 +366,48 @@ class InterviewCall:
             decide_ms=stages.decide_ms,
             write_ms=stages.write_ms,
             save_ms=stages.save_ms,
+            mark_ms=stages.mark_ms,
+            next_ms=stages.next_ms,
             ack_tts_ttfb_ms=_ms(0, acknowledged.tts_ttfb if acknowledged else None),
             question_tts_ttfb_ms=_ms(0, question.tts_ttfb if question else None),
         )
 
-    async def _after_turn(self, call: CallOpened, closing: VoiceEvent | None) -> Played | None:
+    async def _after_turn(
+        self, call: CallOpened, closing: VoiceEvent | None
+    ) -> Played | None:
         """Speak what the turn ended with. Returns how its first line went (the question; for a repeat, the lead-in)."""
         if self._state == _State.closed:
             return None
         played: Played | None = None
         match closing:
-            case SpeakAfterSave(
-                text=text, completed=completed, question_id=question_id, question_text=question_text
-            ) | QuestionMoved(text=text, completed=completed, question_id=question_id, question_text=question_text):
+            case (
+                SpeakAfterSave(
+                    text=text,
+                    completed=completed,
+                    question_id=question_id,
+                    question_text=question_text,
+                )
+                | QuestionMoved(
+                    text=text,
+                    completed=completed,
+                    question_id=question_id,
+                    question_text=question_text,
+                )
+            ):
                 if question_id is not None:
                     # The question alone (what a repeat speaks), not the reaction `text` may start with.
-                    self._call = dataclasses.replace(call, question_id=question_id, question_text=question_text or text)
+                    self._call = dataclasses.replace(
+                        call,
+                        question_id=question_id,
+                        question_text=question_text or text,
+                    )
                 # Set before speaking: speech over the question is the start of the next answer.
                 self._state = _State.completed if completed else _State.listening
                 self._question_started()
                 if text:
-                    played = await self._speak(text, interruptible=True, question=not completed)
+                    played = await self._speak(
+                        text, interruptible=True, question=not completed
+                    )
                 if completed:
                     # Played to the end, or cut short by the candidate: the interview is over either way. The client
                     # sees the agent leave and opens the feedback page.
@@ -378,7 +435,9 @@ class InterviewCall:
                 await self._outage()
         return played
 
-    async def _speak(self, text: str, *, interruptible: bool, question: bool = False) -> Played | None:
+    async def _speak(
+        self, text: str, *, interruptible: bool, question: bool = False
+    ) -> Played | None:
         """None when the call is over or the line could not be spoken (that is the outage path). A `question` line is
         counted once, after it returns: as interrupted when the candidate cut it short, unless the call ended (LiveKit
         also interrupts the speech it is closing, and that is a leave, not a barge-in)."""
@@ -393,7 +452,9 @@ class InterviewCall:
             return None
         if question:
             self._questions_spoken += 1
-            self._questions_interrupted += played.interrupted and self._state != _State.closed
+            self._questions_interrupted += (
+                played.interrupted and self._state != _State.closed
+            )
         if played.interrupted and line == self._question_epoch:
             self._line_cut_short = True
         return played

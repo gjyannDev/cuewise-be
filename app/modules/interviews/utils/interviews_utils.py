@@ -15,6 +15,8 @@ from app.ai.llm.llm_contract import ChatMessage
 from ..constants.interviews_constants import (
     CATEGORY_CRITERIA,
     CLOSING_REACTIONS,
+    DRILL_NEXT_PHRASES,
+    DRILL_RETRY_PHRASES,
     FEEDBACK_ITEM_MAX_LENGTH,
     FEEDBACK_NOTE_MAX_LENGTH,
     FEEDBACK_RUBRIC_PATH,
@@ -42,6 +44,7 @@ from ..constants.interviews_constants import (
     STRENGTHS_COUNT,
     SUMMARY_MAX_LENGTH,
     SUMMARY_MAX_WORDS,
+    DrillReply,
     InterviewType,
     JobRole,
     Level,
@@ -348,7 +351,9 @@ def typed_feedback_score_values(
     """feedback_score_v4's values: the same names as v3's, but the criteria and rubric are those of the question types
     this interview type can have (so a behavioral interview never carries the design anchors)."""
     types = ALLOWED_TYPES[interview_type]
-    return feedback_score_values(role=role, level=level, interview_type=interview_type) | {
+    return feedback_score_values(
+        role=role, level=level, interview_type=interview_type
+    ) | {
         "criteria": "\n".join(
             f"  {t.value}: " + ", ".join(f'"{c.value}"' for c in TYPE_CRITERIA[t])
             for t in types
@@ -584,6 +589,45 @@ def is_repeat_request(text: str) -> bool:
     return len(words.split()) <= LIVE_REPEAT_MAX_WORDS and any(
         phrase in f" {words} " for phrase in _REPEAT_PHRASES
     )
+
+
+_DRILL_RETRY_PHRASES = tuple(
+    tuple(_plain_words(p).split()) for p in DRILL_RETRY_PHRASES
+)
+_DRILL_NEXT_PHRASES = tuple(tuple(_plain_words(p).split()) for p in DRILL_NEXT_PHRASES)
+
+
+def _says_one_of(words: list[str], phrases: tuple[tuple[str, ...], ...]) -> bool:
+    """A listed phrase among `words` (leading filler like "okay" ignored). A one-word phrase counts only as the whole
+    reply, so "next I would check the logs" is not a request."""
+    while words and words[0] in LIVE_FILLER_WORDS:
+        words = words[1:]
+    for phrase in phrases:
+        size = len(phrase)
+        if size == 1:
+            if words == list(phrase):
+                return True
+        elif any(
+            tuple(words[i : i + size]) == phrase for i in range(len(words) - size + 1)
+        ):
+            return True
+    return False
+
+
+def classify_drill_reply(text: str, has_attempt: bool) -> DrillReply:
+    """AFP1: what a spoken reply to a drill question means. A reply over `LIVE_REPEAT_MAX_WORDS` words is an answer. Once
+    the question has an attempt the order is retry, next, repeat (so "one more time" is a retry); before one it is
+    repeat, retry, next (so "one more time" repeats the question). Whatever matches none is an answer."""
+    words = _plain_words(text).split()
+    if len(words) > LIVE_REPEAT_MAX_WORDS:
+        return DrillReply.answer
+    if not has_attempt and is_repeat_request(text):
+        return DrillReply.repeat
+    if _says_one_of(words, _DRILL_RETRY_PHRASES):
+        return DrillReply.retry
+    if _says_one_of(words, _DRILL_NEXT_PHRASES):
+        return DrillReply.next
+    return DrillReply.repeat if is_repeat_request(text) else DrillReply.answer
 
 
 _WAIT_PHRASES = tuple(

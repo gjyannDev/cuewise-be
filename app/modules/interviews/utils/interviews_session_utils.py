@@ -60,6 +60,6 @@ def owned_session(
 
 
 def refuse_drill(session: InterviewSession) -> None:
-    """A drill has no interview answers, feedback or live voice: those paths call this after `owned_session`."""
+    """A drill has no interview answers or feedback: those paths call this after `owned_session`. Live voice is allowed (AFP1)."""
     if session.practice_style == PracticeStyle.drill:
         raise DrillSessionError("This is a drill, not an interview")
