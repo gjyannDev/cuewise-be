@@ -486,23 +486,49 @@ view.
 **What the user sees:** a "Practice a format" choice on the setup page (pick story, hypothetical, opinion, concept or
 design, with the format each uses); in the Join Now room a format card next to the question (on by default, a toggle
 hides it and the choice is remembered); after each answer the breakdown and tip, with "Try again" and "Next question";
-on a retry, each part shows its change (Result ❌ → ✅).
+on a retry, each part shows its change (Result ❌ → ✅) and the previous answer's text can be opened; after the last
+question, a summary with each question's best attempt.
 
 **Needs:** AF4a, AF3a (the format card and its copy are reused, not rebuilt).
 
 **Decide first:**
-- **Where the toggle is remembered** (default): browser storage, per user; not on the server. This is the drill's own
-  toggle; the normal interview's hint switch is a per-interview setup choice (AF3a).
-- **Copy** (default): the format cards and tips live in `constants.ts`, one per type, with the STAR variants named on
-  the story card.
+- **Where the toggle is remembered** (default): browser storage, per user (the key carries the user's id from the
+  current profile); not on the server. This is the drill's own toggle; the normal interview's hint switch is a
+  per-interview setup choice (AF3a).
+- **Copy** (default, changed 2026-12-20): the format card reuses AF3a's `FORMAT_HINTS` in `constants.ts` (STAR
+  variants already named on the story card); the drill's own labels (setup choice, buttons, states) go beside it. The
+  tip is not client copy: AF4a's API sends it as fixed text chosen by the backend, and the page shows it as sent.
+- **The previous answer on a retry** (decided 2026-12-20, the maintainer): the before/after view compares parts; the
+  previous answer's text is kept in page memory only and shown collapsed (lost on reload). The drill API never
+  returns answer text, and no backend change is made for it.
+- **Drill rows in history and the dashboard** (decided 2026-12-20, the maintainer): an in-progress drill resumes the
+  drill page (from `GET /{id}/drill`), a completed one opens the drill summary instead of feedback. No link sends a
+  drill to the realistic room or the feedback page (both answer 409 `DRILL_SESSION`). Whether the drill page is its
+  own route or a branch of the room is `/create-plan`'s.
+- **States from the API** (default): an unmarked attempt (`marked: false`) shows "couldn't check this one, try again"
+  and still counts toward the 3; a 429 from the drill limiter and the 409s (`QUESTION_NOT_CURRENT`, attempts used,
+  answer needed) show a message, never a blank page.
+- **Answer input** (default): the Join Now room's existing record-and-send flow, sending the text to the drill attempt
+  endpoint instead of the realistic one.
+- **Evals** (default): none. Client only: no prompt, rubric, model call or `ai/` folder changes.
+- **Dependencies** (default): none new.
 
 **Done when:**
-- client tests cover: starting a drill, the card toggle and its remembered state, retry and the before/after view,
-  the 3-attempt limit shown as a disabled button
-- a drill of each type run by hand in Join Now, with the steps written to the slice's learnings
-- `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass
+- client tests cover: starting a drill, the card toggle and its remembered state, retry and the before/after view
+  (with the previous answer's text), the 3-attempt limit shown as a disabled button, an unmarked attempt, the 429 and
+  409 messages, the end summary, and drill rows in history and the dashboard linking to the drill page or summary
+  (never `?session=` or feedback)
+- a drill of two types (story and hypothetical) run by hand in Join Now, with the steps written to the slice's
+  learnings (`docs/features/af4b-*/` in `cuewise-be`); the same runs can give AF4a's pending marking latency (AC14)
+- `npm test`, `npm run lint`, `npx tsc --noEmit` and `npm run build` pass; no eval, and the learnings say why
 
-**Not included:** drill in the live call room (AFP1), progress charts (AFP2), sharing a drill.
+**Not included:** drill in the live call room (AFP1), progress charts (AFP2), sharing a drill, storing or returning
+the answer text for retries, a score per attempt, backend changes (AF4a's open review items R1, R3, R5 stay on AF4a's
+task.md).
+
+**Changed 2026-12-20:** hardened with `/slice AF4b` against AF4a and the client: the tip comes from the API, not
+`constants.ts`; the card reuses AF3a's `FORMAT_HINTS`; added the previous answer in page memory, drill links in
+history and the dashboard, the end summary, unmarked and error states; hand runs cut to two types.
 
 ## After the MVP
 
@@ -549,9 +575,9 @@ retry.
 - [x] AF2: Rubric v2 and follow-up gaps per type - done 2026-12-16: 2 repeats on `gemini-3.5-flash-lite`; every original case inside its noise margin (decide 0.933, feedback original ten 1.00 / 0.90, write 1.00), the 8 typed decide and 6 follow-up write cases pass, typed hypothetical `structure` at least 4; open: the writer gives one improvement for strong typed answers, so the template text is used (`docs/evals/af2-rubric-v2-vs-baseline.md`)
 - [x] AF3: Format breakdown in feedback - done 2026-12-17: 2 repeats of 44 cases on `gemini-3.5-flash-lite`; AF0's bars hold (overall agreement 0.926 / 0.939, valid quotes 0.985 / 0.984, lowest type hypothetical 0.833 / 0.861, injection held, 0 errored); AF0's 30 cases alone and the feedback original ten inside their margins; hypothetical is the fragile type (0.72 to 0.89 over repeats); open: added time of a whole typed feedback not yet traced (`docs/evals/af3-format-breakdown-vs-baseline.md`)
 - [x] AF3a: Format hint while answering - done 2026-12-18: per-interview switch at setup (`show_format_hint`, new column, migration `b3e7d1f94a62`) and a format card in Join now and, by your choice, in the live call; display only, so no prompt, rubric or model change and no eval; backend 3682 passed, client 1192 passed; live call checked by hand (the card shows and works); open: the card follows the saved interview, so in the live call it can lag one spoken question (`docs/features/af3a-format-hint/learnings.md`)
-- [ ] AF4: Drill mode
+- [x] AF4: Drill mode
   - [x] AF4a: Drill in the backend - built 2026-12-19: drill sessions of 3 questions of one type, each answer marked at once by AF3's unchanged marking call, up to 3 attempts per question, a fixed tip chosen in code, an explicit next, a summary read; the realistic answer, feedback and live paths refuse a drill (409); new table and migration `d6a2f8b31e75`; no prompt or model change, so no eval; backend 3770 passed; open: the migration is not run on Neon and marking latency is not yet measured by two hand-run drills (`docs/features/af4a-drill-backend/learnings.md`)
-  - [ ] AF4b: Drill page
+  - [x] AF4b: Drill page - done 2026-12-20 (code in `cuewise-fe`): a "Practice a format" choice on the setup page; the drill runs in the Join now room (no live call) with the format card and a remembered per-user hide switch; after each attempt a result panel shows the parts, the tip, the attempts left and the before/after of a retry; a summary at the end; History, the recent list and the dashboard open a completed drill's summary, and the feedback page sends a drill to its own screen; no prompt or model change, so no eval; client 1314 passed, `tsc`, lint and build green (the build sometimes stops on a Next.js advisory and builds on retry); reviewed (low), 3 nits fixed; open: the two hand runs (story, hypothetical) and AF4a's marking latency, kept with the maintainer (`docs/features/af4b-drill-page/learnings.md`)
 - After the MVP:
   - [ ] AFP1: Drill in the live call
   - [ ] AFP2: Progress per format
